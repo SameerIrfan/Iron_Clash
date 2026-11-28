@@ -1,0 +1,7 @@
+{
+  "name": "com.ironclash.core",
+  "version": "0.1.0",
+  "displayName": "IRON CLASH Core",
+  "description": "Shared, engine-independent game logic for IRON CLASH: combat simulation, rules, economy and social systems.",
+  "unity": "6000.3"
+}

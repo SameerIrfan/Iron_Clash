@@ -1,0 +1,48 @@
+{
+  "energy": {
+    "frame": "energy-frame.png",
+    "fill": "energy-fill.png",
+    "fill_anchor_px_from_frame_top_left": [
+      13,
+      13
+    ],
+    "fill_progress_axis": "x"
+  },
+  "final_blow": {
+    "track": "final-blow-track.png",
+    "needle": "final-blow-needle.png",
+    "needle_center_x_range_px": [
+      20,
+      748
+    ],
+    "needle_center_y_px": 40,
+    "feedback_intervals_when_centered": {
+      "good": [
+        [
+          0.23,
+          0.39
+        ],
+        [
+          0.61,
+          0.77
+        ]
+      ],
+      "excellent": [
+        [
+          0.39,
+          0.47
+        ],
+        [
+          0.53,
+          0.61
+        ]
+      ],
+      "perfect": [
+        [
+          0.47,
+          0.53
+        ]
+      ]
+    }
+  }
+}

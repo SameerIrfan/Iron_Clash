@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Shared game logic for IRON CLASH: combat simulation, rules, economy, social.
+    Sources live in Core/Runtime (the Unity package com.ironclash.core); this project only
+    compiles them for .NET so the build output never lands inside the Unity package folder.
+    The same source files are used by:
+      - the Unity client (as the local package com.ironclash.core),
+      - the dedicated .NET game server,
+      - the unit tests in Core.Tests.
+    Keep it free of UnityEngine references and at C# 9 so Unity can compile it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>IronClash.Core</RootNamespace>
+    <AssemblyName>IronClash.Core</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Core\Runtime\**\*.cs" />
+  </ItemGroup>
+</Project>

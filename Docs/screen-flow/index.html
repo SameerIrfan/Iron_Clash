@@ -1,0 +1,291 @@
+<title>Iron Clash Screen Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one column, workshop clipboard — flow diagram first, then the screen register, then open decisions. */
+:root {
+  --bg: #eef0f2;
+  --panel: #ffffff;
+  --fg: #16191d;
+  --muted: #5b636c;
+  --line: #c9ced4;
+  --hazard: #c98a00;
+  --hazard-soft: #fff3cf;
+  --red: #c62f20;
+  --blue: #1f5fd6;
+  --display: "Saira Condensed", "Arial Narrow", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171b; --panel: #1c2026; --fg: #e8eaed; --muted: #9aa3ad; --line: #39414b;
+    --hazard: #f2b632; --hazard-soft: #3a2f12; --red: #ff6a57; --blue: #6c9dff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171b; --panel: #1c2026; --fg: #e8eaed; --muted: #9aa3ad; --line: #39414b;
+  --hazard: #f2b632; --hazard-soft: #3a2f12; --red: #ff6a57; --blue: #6c9dff; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 34px; }
+header { display: grid; gap: 8px; }
+.tag { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--hazard); }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(34px, 6vw, 52px); line-height: 1; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 0 0 12px; letter-spacing: .02em; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--muted); }
+.status { display: inline-flex; align-items: center; gap: 8px; width: fit-content; font-family: var(--mono); font-size: 12px; padding: 4px 10px; border: 1px solid var(--hazard); background: var(--hazard-soft); color: var(--fg); border-radius: 3px; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--hazard); }
+figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: grid; gap: 12px; }
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--fg); }
+figcaption { color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+.key { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--muted); }
+.key i.loop { border-top: 3px solid var(--hazard); }
+.key i.once { border-top: 2px dashed var(--muted); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--mono); font-weight: 500; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td:first-child { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; width: 2.5em; }
+td.name { font-weight: 600; white-space: nowrap; }
+tr.group td { font-family: var(--display); font-weight: 600; font-size: 17px; letter-spacing: .03em; color: var(--hazard); padding-top: 18px; border-bottom: 1px solid var(--hazard); }
+.tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px 8px; overflow-x: auto; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.cols > * { min-width: 0; }
+ul.settings { margin: 0; padding-left: 18px; columns: 2 220px; column-gap: 28px; }
+ul.settings li { break-inside: avoid; margin-bottom: 4px; }
+ol.decide { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: d; }
+ol.decide li { counter-increment: d; display: grid; grid-template-columns: 34px 1fr; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+ol.decide li::before { content: counter(d); font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1; color: var(--hazard); }
+ol.decide b { font-weight: 600; }
+.rec { font-family: var(--mono); font-size: 11.5px; color: var(--hazard); text-transform: uppercase; letter-spacing: .06em; }
+footer { color: var(--muted); font-size: 13px; }
+code { font-family: var(--mono); font-size: 12.5px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="tag">Phase 7 · UI/UX, onboarding and presentation</div>
+    <h1>Iron Clash screen flow</h1>
+    <p class="lede">Every screen from GDD section 18, plus those the economy, daily rewards and friends features need, and how a player moves between them. The screens get built once you approve this map.</p>
+    <div class="status">Approved 26 Nov 2026 · recommended choices · now being built</div>
+  </header>
+
+  <figure>
+    <div class="scroll">
+    <svg viewBox="0 0 1000 690" role="img" aria-label="Screen flow: first launch goes Splash, First Fight, Name your robot, then Home. Home links to nine hub screens and to Play. Play runs Mode select, Searching, Versus intro, Battle, Results, and back to Home or Play again.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+        <marker id="arY" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--hazard)"/></marker>
+      </defs>
+      <g font-family="Inter, system-ui, sans-serif" font-size="13" fill="currentColor">
+
+        <!-- First launch lane -->
+        <text x="20" y="22" font-size="11" letter-spacing="1.2" fill="var(--muted)">FIRST LAUNCH ONLY</text>
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="20" y="34" width="140" height="44" rx="4"/>
+          <rect x="200" y="34" width="140" height="44" rx="4"/>
+          <rect x="380" y="34" width="160" height="44" rx="4"/>
+          <rect x="580" y="34" width="160" height="44" rx="4"/>
+        </g>
+        <text x="90" y="61" text-anchor="middle">Launch</text>
+        <text x="270" y="61" text-anchor="middle">Splash</text>
+        <text x="460" y="54" text-anchor="middle">First Fight</text>
+        <text x="460" y="70" text-anchor="middle" font-size="11" fill="var(--muted)">90 s tutorial</text>
+        <text x="660" y="61" text-anchor="middle">Name your robot</text>
+        <g stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" fill="none">
+          <line x1="160" y1="56" x2="198" y2="56" marker-end="url(#ar)"/>
+          <line x1="340" y1="56" x2="378" y2="56" marker-end="url(#ar)"/>
+          <line x1="540" y1="56" x2="578" y2="56" marker-end="url(#ar)"/>
+          <path d="M660 78 L660 160 L552 238" marker-end="url(#ar)"/>
+          <path d="M270 78 L270 140 L448 238" marker-end="url(#ar)"/>
+        </g>
+        <text x="300" y="132" font-size="11" fill="var(--muted)">returning player</text>
+
+        <!-- Home -->
+        <rect x="410" y="240" width="180" height="66" rx="6" fill="var(--hazard-soft)" stroke="var(--hazard)" stroke-width="2.2"/>
+        <text x="500" y="268" text-anchor="middle" font-family="Saira Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="22">HOME</text>
+        <text x="500" y="290" text-anchor="middle" font-size="11" fill="var(--muted)">3D robot · big PLAY · top bar</text>
+
+        <!-- Left hub column -->
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="20" y="150" width="200" height="48" rx="4"/>
+          <rect x="20" y="214" width="200" height="48" rx="4"/>
+          <rect x="20" y="278" width="200" height="48" rx="4"/>
+          <rect x="20" y="342" width="200" height="48" rx="4"/>
+        </g>
+        <text x="34" y="171" font-weight="600">Garage</text>
+        <text x="34" y="188" font-size="11" fill="var(--muted)">add-ons · upgrade · paint</text>
+        <text x="34" y="235" font-weight="600">Workshop</text>
+        <text x="34" y="252" font-size="11" fill="var(--muted)">repair queue · speed-up</text>
+        <text x="34" y="299" font-weight="600">Inventory</text>
+        <text x="34" y="316" font-size="11" fill="var(--muted)">robots · add-ons · materials</text>
+        <text x="34" y="363" font-weight="600">Crafting</text>
+        <text x="34" y="380" font-size="11" fill="var(--muted)">fusion, odds shown</text>
+        <g stroke="currentColor" stroke-width="1.4" fill="none">
+          <line x1="408" y1="262" x2="222" y2="174" marker-end="url(#ar)"/>
+          <line x1="408" y1="268" x2="222" y2="238" marker-end="url(#ar)"/>
+          <line x1="408" y1="276" x2="222" y2="302" marker-end="url(#ar)"/>
+          <line x1="408" y1="284" x2="222" y2="366" marker-end="url(#ar)"/>
+          <path d="M120 198 L120 212" marker-end="url(#ar)"/>
+          <path d="M120 326 L120 340" marker-end="url(#ar)"/>
+        </g>
+        <text x="128" y="209" font-size="10.5" fill="var(--muted)">repair</text>
+        <text x="128" y="337" font-size="10.5" fill="var(--muted)">fuse</text>
+
+        <!-- Right hub column -->
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="780" y="120" width="200" height="48" rx="4"/>
+          <rect x="780" y="182" width="200" height="48" rx="4"/>
+          <rect x="780" y="244" width="200" height="48" rx="4"/>
+          <rect x="780" y="306" width="200" height="48" rx="4"/>
+          <rect x="780" y="368" width="200" height="48" rx="4"/>
+          <rect x="780" y="440" width="200" height="44" rx="4"/>
+        </g>
+        <text x="794" y="141" font-weight="600">Shop</text>
+        <text x="794" y="158" font-size="11" fill="var(--muted)">5 tabs · rotating featured</text>
+        <text x="794" y="203" font-weight="600">Daily Rewards</text>
+        <text x="794" y="220" font-size="11" fill="var(--muted)">7-day calendar · spin</text>
+        <text x="794" y="265" font-weight="600">Profile</text>
+        <text x="794" y="282" font-size="11" fill="var(--muted)">stats · collection · links</text>
+        <text x="794" y="327" font-weight="600">Settings</text>
+        <text x="794" y="344" font-size="11" fill="var(--muted)">also from Pause</text>
+        <text x="794" y="389" font-weight="600">Friends</text>
+        <text x="794" y="406" font-size="11" fill="var(--muted)">add by tag · Facebook</text>
+        <text x="880" y="467" text-anchor="middle">Friendly lobby</text>
+        <g stroke="currentColor" stroke-width="1.4" fill="none">
+          <line x1="592" y1="262" x2="778" y2="146" marker-end="url(#ar)"/>
+          <line x1="592" y1="266" x2="778" y2="206" marker-end="url(#ar)"/>
+          <line x1="592" y1="272" x2="778" y2="268" marker-end="url(#ar)"/>
+          <line x1="592" y1="278" x2="778" y2="330" marker-end="url(#ar)"/>
+          <line x1="592" y1="284" x2="778" y2="390" marker-end="url(#ar)"/>
+          <line x1="880" y1="416" x2="880" y2="438" marker-end="url(#ar)"/>
+        </g>
+        <text x="888" y="432" font-size="10.5" fill="var(--muted)">invite · room code</text>
+
+        <!-- Battle loop lane -->
+        <text x="20" y="508" font-size="11" letter-spacing="1.2" fill="var(--hazard)">CORE LOOP</text>
+        <g fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="20" y="520" width="140" height="44" rx="4"/>
+          <rect x="196" y="520" width="140" height="44" rx="4"/>
+          <rect x="372" y="520" width="140" height="44" rx="4"/>
+          <rect x="724" y="520" width="140" height="44" rx="4"/>
+          <rect x="196" y="604" width="140" height="44" rx="4"/>
+        </g>
+        <rect x="548" y="520" width="140" height="44" rx="4" fill="none" stroke="var(--hazard)" stroke-width="2.2"/>
+        <text x="90" y="547" text-anchor="middle">Mode select</text>
+        <text x="266" y="547" text-anchor="middle">Searching</text>
+        <text x="442" y="547" text-anchor="middle">Versus intro</text>
+        <text x="618" y="540" text-anchor="middle" font-weight="600">Battle</text>
+        <text x="618" y="556" text-anchor="middle" font-size="11" fill="var(--muted)">Final Blow · Pause</text>
+        <text x="794" y="540" text-anchor="middle">Results</text>
+        <text x="794" y="556" text-anchor="middle" font-size="11" fill="var(--muted)">rewards · condition</text>
+        <text x="266" y="631" text-anchor="middle">Practice setup</text>
+
+        <g stroke="var(--hazard)" stroke-width="2.4" fill="none">
+          <path d="M440 308 L120 516" marker-end="url(#arY)"/>
+          <line x1="160" y1="542" x2="194" y2="542" marker-end="url(#arY)"/>
+          <line x1="336" y1="542" x2="370" y2="542" marker-end="url(#arY)"/>
+          <line x1="512" y1="542" x2="546" y2="542" marker-end="url(#arY)"/>
+          <line x1="688" y1="542" x2="722" y2="542" marker-end="url(#arY)"/>
+          <path d="M794 566 L794 674 L90 674 L90 568" marker-end="url(#arY)"/>
+          <path d="M760 518 L572 310" marker-end="url(#arY)"/>
+        </g>
+        <text x="236" y="420" fill="var(--hazard)" font-weight="600">PLAY</text>
+        <text x="420" y="668" text-anchor="middle" font-size="11" fill="var(--hazard)">play again</text>
+        <text x="690" y="412" font-size="11" fill="var(--hazard)">home · garage · repair</text>
+        <text x="176" y="534" text-anchor="middle" font-size="10.5" fill="var(--muted)">Quick</text>
+
+        <g stroke="currentColor" stroke-width="1.4" fill="none">
+          <path d="M90 566 L90 626 L194 626" marker-end="url(#ar)"/>
+          <path d="M336 626 L442 626 L442 566" marker-end="url(#ar)"/>
+          <path d="M880 486 L880 500 L442 500 L442 518" marker-end="url(#ar)"/>
+        </g>
+        <text x="100" y="600" font-size="10.5" fill="var(--muted)">Practice</text>
+      </g>
+    </svg>
+    </div>
+    <div class="key">
+      <span><i class="loop"></i>core loop: Home → Play → Battle → Results</span>
+      <span><i></i>always available</span>
+      <span><i class="once"></i>first launch only</span>
+    </div>
+    <figcaption>Home is the hub: every screen is one tap away and every screen returns to it. The core loop runs along the bottom; Practice and Friendly matches join it at Versus intro. A top bar on hub screens shows the profile, coins, special cash and settings. Confirm dialogs, reward pop-ups, purchase sheets, offline errors and "update required" can appear over any screen.</figcaption>
+  </figure>
+
+  <section>
+    <h2>Screen register</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>#</th><th>Screen</th><th>What it does</th><th>Reached from</th><th>Your art used</th></tr></thead>
+        <tbody>
+          <tr class="group"><td></td><td colspan="4">First launch</td></tr>
+          <tr><td>1</td><td class="name">Splash</td><td>Logo while the game loads (cold start under 10 s)</td><td>Launch</td><td>Graffiti logo, title background</td></tr>
+          <tr><td>2</td><td class="name">First Fight</td><td>Scripted 90 s fight: move, attack, dodge a hazard, Final Blow</td><td>First launch</td><td>Battle HUD set</td></tr>
+          <tr><td>3</td><td class="name">Name your robot</td><td>Player name (Name#1234) and the starter robot</td><td>First Fight</td><td>Panel, buttons, avatars</td></tr>
+          <tr class="group"><td></td><td colspan="4">Core loop</td></tr>
+          <tr><td>4</td><td class="name">Home</td><td>Hub: big PLAY button, current robot in 3D, all other screens</td><td>Everywhere</td><td>Title background, menu icons, currencies</td></tr>
+          <tr><td>5</td><td class="name">Mode select</td><td>Quick Match and Practice; Ranked shown locked</td><td>Home</td><td>Tabs, buttons, play icon</td></tr>
+          <tr><td>6</td><td class="name">Searching</td><td>Matchmaking with cancel and a time estimate</td><td>Mode select</td><td>Panel</td></tr>
+          <tr><td>7</td><td class="name">Practice setup</td><td>Opponent robot, arena, AI difficulty</td><td>Mode select</td><td>Selection pictures, arena plates</td></tr>
+          <tr><td>8</td><td class="name">Versus intro</td><td>Red vs blue robots and names while the arena loads</td><td>Searching, Practice setup, Friendly lobby</td><td>Portraits, selection pictures</td></tr>
+          <tr><td>9</td><td class="name">Battle</td><td>The fight (built: concept HUD, banners, controls)</td><td>Versus intro</td><td>All battle art</td></tr>
+          <tr><td>10</td><td class="name">Pause</td><td>Resume, settings, leave (a loss online)</td><td>Battle</td><td>Pause icon</td></tr>
+          <tr><td>11</td><td class="name">Results</td><td>Result, stats, rewards, condition, repair, Final Blow rating</td><td>Battle</td><td>Banners, results background</td></tr>
+          <tr class="group"><td></td><td colspan="4">Hub screens</td></tr>
+          <tr><td>12</td><td class="name">Garage</td><td>Rotate the robot; base weapon and 2 add-on slots; condition; switch robot</td><td>Home, Results</td><td>Garage background, rarity badges</td></tr>
+          <tr><td>13</td><td class="name">Add-on picker</td><td>Weapon or shield for a slot, live preview on the robot</td><td>Garage</td><td>Weapon pictures</td></tr>
+          <tr><td>14</td><td class="name">Upgrade</td><td>Level up the robot: cost, before and after stats</td><td>Garage, Inventory</td><td>Upgrade icon, currencies</td></tr>
+          <tr><td>15</td><td class="name">Paint</td><td>Colours, pattern, finish, decals, number plate (cosmetic only)</td><td>Garage</td><td>Panel, tabs</td></tr>
+          <tr><td>16</td><td class="name">Workshop</td><td>Repair queue: time left, cost, speed-up with special cash or an ad</td><td>Home, Garage, Results</td><td>Wrench icon</td></tr>
+          <tr><td>17</td><td class="name">Shop</td><td>Robots, Weapons, Cosmetics, Currency, Repair; rotating items</td><td>Home, top bar</td><td>Shop background, currencies</td></tr>
+          <tr><td>18</td><td class="name">Inventory</td><td>Robots, add-ons and materials; item detail</td><td>Home</td><td>Inventory icon, rarity badges</td></tr>
+          <tr><td>19</td><td class="name">Crafting</td><td>Fuse two items; shows result, tier and odds before you confirm</td><td>Home, Inventory</td><td>Panel, rarity badges</td></tr>
+          <tr><td>20</td><td class="name">Daily Rewards</td><td>7-day login calendar, daily spin with odds, optional ad</td><td>Home (badge when ready)</td><td>Currencies</td></tr>
+          <tr><td>21</td><td class="name">Friends</td><td>Friends, requests, add by tag, Facebook friends, invite, room code</td><td>Home</td><td>Friends icon, avatars</td></tr>
+          <tr><td>22</td><td class="name">Friendly lobby</td><td>Both players ready up; no rank or damage at stake</td><td>Friends, invite</td><td>Portraits</td></tr>
+          <tr><td>23</td><td class="name">Profile</td><td>Level, XP, rank, stats, collection, achievements, linked accounts</td><td>Home, top bar</td><td>Avatars, leaderboards icon</td></tr>
+          <tr><td>24</td><td class="name">Settings</td><td>Listed below</td><td>Top bar, Pause</td><td>Settings icon, tabs</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Settings</h2>
+      <ul class="settings">
+        <li>Graphics quality (auto-detected)</li>
+        <li>Music and effects volume</li>
+        <li>Haptics on or off</li>
+        <li>Control size</li>
+        <li>Left-handed layout</li>
+        <li>Language (English at launch)</li>
+        <li>Text size</li>
+        <li>Reduce screen shake</li>
+        <li>Link Google Play Games</li>
+        <li>Link Facebook</li>
+        <li>Privacy policy</li>
+        <li>Support contact</li>
+        <li>Delete account (Google Play requires it)</li>
+        <li>Credits and licences</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Decisions</h2>
+      <ol class="decide">
+        <li><div><b>Home layout.</b> Big PLAY bottom-right with your robot in 3D centre stage. <span class="rec">Approved</span></div></li>
+        <li><div><b>"Special ability" button</b> from the GDD's battle HUD: Boost fills that slot for now. <span class="rec">Approved</span></div></li>
+        <li><div><b>Friends</b> is its own Home button. <span class="rec">Approved</span></div></li>
+        <li><div><b>First Fight</b> is forced on first launch. <span class="rec">Approved</span></div></li>
+        <li><div><b>Orientation</b> is landscape everywhere, menus included. <span class="rec">Approved</span></div></li>
+      </ol>
+    </section>
+  </div>
+
+  <footer>Source: <code>Docs/ScreenFlow.md</code> in the repository. Ranked mode appears locked until after launch.</footer>
+</div>

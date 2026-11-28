@@ -1,0 +1,9 @@
+{
+  "base": "joystick-base.png",
+  "knob": "joystick-knob.png",
+  "knob_display_diameter_as_fraction_of_base": 0.58,
+  "default_center_normalized": [
+    0.5,
+    0.5
+  ]
+}

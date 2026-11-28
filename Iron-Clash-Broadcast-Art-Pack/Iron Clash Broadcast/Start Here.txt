@@ -1,0 +1,75 @@
+IRON CLASH
+Broadcast art pack
+
+The look uses electric cobalt and scarlet teams, worn gray steel,
+hazard-yellow paint, cyan and magenta overspray, and bright match lighting.
+The concept shows layout and visual style with RoboRage and IronCrusher.
+
+GOOGLE PLAY
+
+google-play/iron-clash-broadcast-app-icon-512.png
+512 × 512, 32-bit sRGB PNG with a full-square image and an alpha channel.
+
+google-play/iron-clash-broadcast-feature-1024x500.png
+1024 × 500, 24-bit sRGB PNG for the feature graphic slot.
+
+The game needs captured screenshots for the listing. For landscape
+phones, capture three 1920 × 1080 frames from a playable Android build
+to target Google's recommendations in layouts that use screenshots.
+Google requires at least two screenshots to publish the listing.
+The broadcast concept is an art mockup.
+
+Suggested capture order
+1. A multiplayer clash with both robots and the live health HUD.
+2. A second stage with a different camera composition or lighting.
+3. A garage or roster screen if the release build includes one.
+
+Google Play preview asset guidelines
+https://support.google.com/googleplay/android-developer/answer/9866151
+
+ANDROID LAUNCHER
+
+android-launcher/ contains 432 × 432 adaptive icon layers.
+Import as background and foreground layers in the Android project.
+
+Android adaptive icon guide
+https://developer.android.com/develop/ui/compose/system/icon_design_adaptive
+
+IN-GAME ART
+
+decals/
+Use iron-clash-crown-graffiti.png with alpha enabled. It is a flat
+texture designed for the floor projection. Place on a decal projector
+or thin arena floor plane. Start with a width around 40% of the center
+lane and opacity around 80%, then adjust for the floor material and
+camera. The preview board shows the same texture projected onto all
+three arena plates.
+
+arenas/ and menus/
+Three 1920 × 1080 arenas use the elevated three-quarter broadcast view
+in the reference. They are background plates. The garage leaves the
+left side open for controls and the right side for the robot preview.
+Define movement, collision, lighting and hazards in the game engine.
+
+robots/
+RoboRage and IronCrusher follow the red versus blue reference.
+Yard Dog is an additional original selection sprite. All are 768 × 768
+transparent fixed-view renders for selection screens or prototypes.
+A moving 3D camera calls for separate models and rigging.
+
+broadcast-hud/
+The left red and right blue frame PNGs have clear portrait sockets and
+dark fields for live player names and health. The timer frame has fields
+for the timer and round number. Position portrait PNGs behind the frames,
+health fill over the recessed health area, and render actual names, time
+and round as UI text. Use a clipped mask on the lime health fill to show
+the live value. The art contains no baked player or match information.
+
+hud-controls/ and effects/
+Each group contains six individual 256 × 256 transparent PNGs, a
+768 × 512 atlas, and a JSON file listing each frame's [x, y, width, height]
+in pixels from the atlas's top-left corner. Effects are single-frame
+overlays. Use game-engine animation for movement and timing.
+
+Image Generation Prompts.json records the built-in ImageGen prompts used
+to develop the art.

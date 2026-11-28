@@ -1,0 +1,151 @@
+scenario,day,robots_owned,matches_wanted,matches_played,wins,wait_minutes,sessions_cut_short_per_day,ads_used,coins_earned,repair_coins,repair_demand,starter_matches,coin_balance
+"A: GDD as written, starter repairs in 2 min",1,2,15,15,8,8.2,0.00,0.0,1580,453,453,11,1626
+"A: GDD as written, starter repairs in 2 min",2,3,15,15,7,4.4,0.00,0.0,1550,530,773,10,2646
+"A: GDD as written, starter repairs in 2 min",3,3,15,15,7,8.1,0.00,0.0,1534,534,534,11,3647
+"A: GDD as written, starter repairs in 2 min",4,3,15,15,8,8.0,0.00,0.0,1574,530,530,11,4691
+"A: GDD as written, starter repairs in 2 min",5,3,15,15,8,7.7,0.00,0.0,1594,528,528,11,5757
+"A: GDD as written, starter repairs in 2 min",6,3,15,15,8,7.7,0.00,0.0,1574,532,532,11,6798
+"A: GDD as written, starter repairs in 2 min",7,4,15,15,8,4.5,0.00,0.0,1594,658,1013,10,7734
+"A: GDD as written, starter repairs in 2 min",8,4,15,15,8,7.6,0.00,0.0,1578,657,659,11,8655
+"A: GDD as written, starter repairs in 2 min",9,4,15,15,7,8.1,0.00,0.0,1521,658,658,11,9518
+"A: GDD as written, starter repairs in 2 min",10,4,15,15,7,7.9,0.00,0.0,1551,658,658,11,10412
+"A: GDD as written, starter repairs in 2 min",11,4,15,15,8,8.0,0.00,0.0,1573,656,656,11,11328
+"A: GDD as written, starter repairs in 2 min",12,4,15,15,8,8.0,0.00,0.0,1590,658,658,11,12260
+"A: GDD as written, starter repairs in 2 min",13,4,15,15,7,8.4,0.00,0.0,1538,662,662,11,13136
+"A: GDD as written, starter repairs in 2 min",14,5,15,15,7,4.4,0.00,0.0,1556,875,1398,10,13817
+"A: GDD as written, starter repairs in 2 min",15,5,15,15,7,7.8,0.00,0.0,1553,882,885,11,14487
+"A: GDD as written, starter repairs in 2 min",16,5,15,15,8,8.1,0.00,0.0,1576,881,881,11,15183
+"A: GDD as written, starter repairs in 2 min",17,5,15,15,8,8.0,0.00,0.0,1584,879,879,11,15888
+"A: GDD as written, starter repairs in 2 min",18,5,15,15,8,8.1,0.00,0.0,1581,879,879,11,16590
+"A: GDD as written, starter repairs in 2 min",19,5,15,15,7,8.3,0.00,0.0,1566,878,878,12,17279
+"A: GDD as written, starter repairs in 2 min",20,5,15,15,7,7.9,0.00,0.0,1566,879,879,11,17967
+"A: GDD as written, starter repairs in 2 min",21,5,15,15,7,7.9,0.00,0.0,1562,883,883,11,18645
+"A: GDD as written, starter repairs in 2 min",22,5,15,15,7,7.8,0.00,0.0,1553,882,882,11,19316
+"A: GDD as written, starter repairs in 2 min",23,5,15,15,7,8.1,0.00,0.0,1547,884,884,11,19979
+"A: GDD as written, starter repairs in 2 min",24,5,15,15,7,8.1,0.00,0.0,1552,882,882,11,20648
+"A: GDD as written, starter repairs in 2 min",25,5,15,15,7,7.9,0.00,0.0,1546,885,885,11,21310
+"A: GDD as written, starter repairs in 2 min",26,5,15,15,7,7.7,0.00,0.0,1561,876,876,11,21995
+"A: GDD as written, starter repairs in 2 min",27,5,15,15,7,8.4,0.00,0.0,1549,882,882,11,22661
+"A: GDD as written, starter repairs in 2 min",28,5,15,15,8,8.2,0.00,0.0,1586,879,879,11,23368
+"A: GDD as written, starter repairs in 2 min",29,5,15,15,7,8.3,0.00,0.0,1559,879,879,11,24049
+"A: GDD as written, starter repairs in 2 min",30,5,15,15,8,8.3,0.00,0.0,1573,874,874,11,24747
+"B: GDD as written, starter repairs in up to 10 min",1,2,15,15,8,34.3,0.00,3.0,1580,456,456,11,1623
+"B: GDD as written, starter repairs in up to 10 min",2,3,15,15,7,20.5,0.00,2.9,1550,531,776,10,2642
+"B: GDD as written, starter repairs in up to 10 min",3,3,15,15,7,34.0,0.00,3.0,1534,536,535,11,3641
+"B: GDD as written, starter repairs in up to 10 min",4,3,15,15,8,33.6,0.10,3.0,1566,531,531,11,4676
+"B: GDD as written, starter repairs in up to 10 min",5,3,15,15,8,32.5,0.08,3.0,1583,533,533,11,5726
+"B: GDD as written, starter repairs in up to 10 min",6,3,15,15,8,32.3,0.06,3.0,1570,535,535,11,6761
+"B: GDD as written, starter repairs in up to 10 min",7,4,15,15,8,20.3,0.00,2.9,1595,681,1026,10,7675
+"B: GDD as written, starter repairs in up to 10 min",8,4,15,15,8,32.1,0.00,3.0,1577,686,686,11,8566
+"B: GDD as written, starter repairs in up to 10 min",9,4,15,15,7,35.1,0.00,3.0,1520,680,680,11,9407
+"B: GDD as written, starter repairs in up to 10 min",10,4,15,15,7,34.1,0.00,3.0,1551,682,682,11,10276
+"B: GDD as written, starter repairs in up to 10 min",11,4,15,15,8,33.7,0.00,3.0,1574,682,682,11,11168
+"B: GDD as written, starter repairs in up to 10 min",12,4,15,15,8,32.0,0.00,3.0,1589,684,685,11,12072
+"B: GDD as written, starter repairs in up to 10 min",13,4,15,15,7,35.7,0.00,3.0,1537,688,687,11,12921
+"B: GDD as written, starter repairs in up to 10 min",14,5,15,15,7,21.4,0.00,2.9,1559,911,1427,10,13569
+"B: GDD as written, starter repairs in up to 10 min",15,5,15,15,7,33.4,0.00,3.0,1553,923,920,11,14199
+"B: GDD as written, starter repairs in up to 10 min",16,5,15,15,8,33.9,0.00,3.0,1574,924,925,11,14849
+"B: GDD as written, starter repairs in up to 10 min",17,5,15,15,8,32.9,0.00,3.0,1590,923,922,11,15516
+"B: GDD as written, starter repairs in up to 10 min",18,5,15,15,8,33.6,0.00,3.0,1575,922,923,11,16169
+"B: GDD as written, starter repairs in up to 10 min",19,5,15,15,8,34.3,0.00,3.0,1568,918,919,11,16819
+"B: GDD as written, starter repairs in up to 10 min",20,5,15,15,7,32.0,0.00,3.0,1563,915,915,11,17466
+"B: GDD as written, starter repairs in up to 10 min",21,5,15,15,8,31.8,0.00,3.0,1569,925,922,11,18111
+"B: GDD as written, starter repairs in up to 10 min",22,5,15,15,7,33.4,0.00,3.0,1551,932,932,11,18730
+"B: GDD as written, starter repairs in up to 10 min",23,5,15,15,7,34.7,0.00,3.0,1545,928,927,11,19347
+"B: GDD as written, starter repairs in up to 10 min",24,5,15,15,7,34.7,0.00,3.0,1554,923,923,11,19978
+"B: GDD as written, starter repairs in up to 10 min",25,5,15,15,7,34.0,0.00,3.0,1543,928,928,11,20593
+"B: GDD as written, starter repairs in up to 10 min",26,5,15,15,7,32.3,0.00,3.0,1561,930,930,11,21225
+"B: GDD as written, starter repairs in up to 10 min",27,5,15,15,7,35.3,0.00,3.0,1548,925,925,11,21848
+"B: GDD as written, starter repairs in up to 10 min",28,5,15,15,8,34.0,0.00,3.0,1587,926,926,11,22510
+"B: GDD as written, starter repairs in up to 10 min",29,5,15,15,7,34.7,0.00,3.0,1562,931,929,11,23140
+"B: GDD as written, starter repairs in up to 10 min",30,5,15,15,8,34.9,0.00,3.0,1571,927,927,11,23784
+"C: 50% of damage persists, starter up to 10 min",1,2,15,15,8,0.0,0.00,0.0,1580,368,368,8,1711
+"C: 50% of damage persists, starter up to 10 min",2,3,15,15,7,0.0,0.00,0.0,1550,469,633,6,2792
+"C: 50% of damage persists, starter up to 10 min",3,3,15,15,7,0.0,0.00,0.0,1534,508,514,7,3819
+"C: 50% of damage persists, starter up to 10 min",4,3,15,15,8,0.0,0.00,0.0,1574,517,511,7,4875
+"C: 50% of damage persists, starter up to 10 min",5,3,15,15,8,0.0,0.00,0.0,1594,514,511,7,5955
+"C: 50% of damage persists, starter up to 10 min",6,3,15,15,8,0.0,0.00,0.0,1574,516,520,7,7013
+"C: 50% of damage persists, starter up to 10 min",7,4,15,15,8,0.0,0.00,0.0,1594,609,840,6,7999
+"C: 50% of damage persists, starter up to 10 min",8,4,15,15,8,0.0,0.00,0.0,1578,691,706,7,8886
+"C: 50% of damage persists, starter up to 10 min",9,4,15,15,7,0.0,0.00,0.0,1521,654,668,7,9752
+"C: 50% of damage persists, starter up to 10 min",10,4,15,15,7,0.0,0.00,0.0,1551,677,663,7,10627
+"C: 50% of damage persists, starter up to 10 min",11,4,15,15,8,0.0,0.00,0.0,1573,671,686,7,11529
+"C: 50% of damage persists, starter up to 10 min",12,4,15,15,8,0.0,0.00,0.0,1590,639,635,7,12480
+"C: 50% of damage persists, starter up to 10 min",13,4,15,15,7,0.0,0.00,0.0,1538,655,656,7,13362
+"C: 50% of damage persists, starter up to 10 min",14,5,15,15,7,0.0,0.00,0.0,1556,779,1147,6,14139
+"C: 50% of damage persists, starter up to 10 min",15,5,15,15,7,0.0,0.00,0.0,1553,903,912,7,14789
+"C: 50% of damage persists, starter up to 10 min",16,5,15,15,8,0.0,0.00,0.0,1576,864,883,7,15502
+"C: 50% of damage persists, starter up to 10 min",17,5,15,15,8,0.0,0.00,0.0,1584,873,860,7,16213
+"C: 50% of damage persists, starter up to 10 min",18,5,15,15,8,0.0,0.00,0.0,1581,869,868,7,16925
+"C: 50% of damage persists, starter up to 10 min",19,5,15,15,7,0.0,0.00,0.0,1566,863,868,7,17629
+"C: 50% of damage persists, starter up to 10 min",20,5,15,15,7,0.0,0.00,0.0,1566,865,867,7,18330
+"C: 50% of damage persists, starter up to 10 min",21,5,15,15,7,0.0,0.00,0.0,1562,858,865,7,19034
+"C: 50% of damage persists, starter up to 10 min",22,5,15,15,7,0.0,0.00,0.0,1553,859,856,7,19728
+"C: 50% of damage persists, starter up to 10 min",23,5,15,15,7,0.0,0.00,0.0,1547,875,864,7,20401
+"C: 50% of damage persists, starter up to 10 min",24,5,15,15,7,0.0,0.00,0.0,1552,840,852,7,21113
+"C: 50% of damage persists, starter up to 10 min",25,5,15,15,7,0.0,0.00,0.0,1546,837,843,7,21822
+"C: 50% of damage persists, starter up to 10 min",26,5,15,15,7,0.0,0.00,0.0,1561,855,855,7,22529
+"C: 50% of damage persists, starter up to 10 min",27,5,15,15,7,0.0,0.00,0.0,1549,864,871,7,23214
+"C: 50% of damage persists, starter up to 10 min",28,5,15,15,8,0.0,0.00,0.0,1586,852,840,7,23948
+"C: 50% of damage persists, starter up to 10 min",29,5,15,15,7,0.0,0.00,0.0,1559,866,846,7,24641
+"C: 50% of damage persists, starter up to 10 min",30,5,15,15,8,0.0,0.00,0.0,1573,861,887,7,25353
+"D: 50% persists, repair times halved, starter up to 10 min",1,2,15,15,8,0.0,0.00,0.0,1580,368,368,8,1711
+"D: 50% persists, repair times halved, starter up to 10 min",2,3,15,15,7,0.0,0.00,0.0,1550,469,633,6,2792
+"D: 50% persists, repair times halved, starter up to 10 min",3,3,15,15,7,0.0,0.00,0.0,1534,508,514,7,3819
+"D: 50% persists, repair times halved, starter up to 10 min",4,3,15,15,8,0.0,0.00,0.0,1574,517,511,7,4875
+"D: 50% persists, repair times halved, starter up to 10 min",5,3,15,15,8,0.0,0.00,0.0,1594,514,511,7,5955
+"D: 50% persists, repair times halved, starter up to 10 min",6,3,15,15,8,0.0,0.00,0.0,1574,516,520,7,7013
+"D: 50% persists, repair times halved, starter up to 10 min",7,4,15,15,8,0.0,0.00,0.0,1594,609,840,6,7999
+"D: 50% persists, repair times halved, starter up to 10 min",8,4,15,15,8,0.0,0.00,0.0,1578,691,706,7,8886
+"D: 50% persists, repair times halved, starter up to 10 min",9,4,15,15,7,0.0,0.00,0.0,1521,654,668,7,9752
+"D: 50% persists, repair times halved, starter up to 10 min",10,4,15,15,7,0.0,0.00,0.0,1551,677,663,7,10627
+"D: 50% persists, repair times halved, starter up to 10 min",11,4,15,15,8,0.0,0.00,0.0,1573,671,686,7,11529
+"D: 50% persists, repair times halved, starter up to 10 min",12,4,15,15,8,0.0,0.00,0.0,1590,639,635,7,12480
+"D: 50% persists, repair times halved, starter up to 10 min",13,4,15,15,7,0.0,0.00,0.0,1538,655,656,7,13362
+"D: 50% persists, repair times halved, starter up to 10 min",14,5,15,15,7,0.0,0.00,0.0,1556,779,1147,6,14139
+"D: 50% persists, repair times halved, starter up to 10 min",15,5,15,15,7,0.0,0.00,0.0,1553,903,912,7,14789
+"D: 50% persists, repair times halved, starter up to 10 min",16,5,15,15,8,0.0,0.00,0.0,1576,864,883,7,15502
+"D: 50% persists, repair times halved, starter up to 10 min",17,5,15,15,8,0.0,0.00,0.0,1584,873,860,7,16213
+"D: 50% persists, repair times halved, starter up to 10 min",18,5,15,15,8,0.0,0.00,0.0,1581,869,868,7,16925
+"D: 50% persists, repair times halved, starter up to 10 min",19,5,15,15,7,0.0,0.00,0.0,1566,863,868,7,17629
+"D: 50% persists, repair times halved, starter up to 10 min",20,5,15,15,7,0.0,0.00,0.0,1566,865,867,7,18330
+"D: 50% persists, repair times halved, starter up to 10 min",21,5,15,15,7,0.0,0.00,0.0,1562,858,865,7,19034
+"D: 50% persists, repair times halved, starter up to 10 min",22,5,15,15,7,0.0,0.00,0.0,1553,859,856,7,19728
+"D: 50% persists, repair times halved, starter up to 10 min",23,5,15,15,7,0.0,0.00,0.0,1547,875,864,7,20401
+"D: 50% persists, repair times halved, starter up to 10 min",24,5,15,15,7,0.0,0.00,0.0,1552,840,852,7,21113
+"D: 50% persists, repair times halved, starter up to 10 min",25,5,15,15,7,0.0,0.00,0.0,1546,837,843,7,21822
+"D: 50% persists, repair times halved, starter up to 10 min",26,5,15,15,7,0.0,0.00,0.0,1561,855,855,7,22529
+"D: 50% persists, repair times halved, starter up to 10 min",27,5,15,15,7,0.0,0.00,0.0,1549,864,871,7,23214
+"D: 50% persists, repair times halved, starter up to 10 min",28,5,15,15,8,0.0,0.00,0.0,1586,852,840,7,23948
+"D: 50% persists, repair times halved, starter up to 10 min",29,5,15,15,7,0.0,0.00,0.0,1559,866,846,7,24641
+"D: 50% persists, repair times halved, starter up to 10 min",30,5,15,15,8,0.0,0.00,0.0,1573,861,887,7,25353
+"E: 35% persists, repair times halved, starter up to 10 min",1,2,15,15,8,0.0,0.00,0.0,1580,288,288,8,1791
+"E: 35% persists, repair times halved, starter up to 10 min",2,3,15,15,7,0.0,0.00,0.0,1550,364,488,6,2977
+"E: 35% persists, repair times halved, starter up to 10 min",3,3,15,15,7,0.0,0.00,0.0,1534,396,402,7,4116
+"E: 35% persists, repair times halved, starter up to 10 min",4,3,15,15,8,0.0,0.00,0.0,1574,407,401,7,5283
+"E: 35% persists, repair times halved, starter up to 10 min",5,3,15,15,8,0.0,0.00,0.0,1594,402,402,7,6475
+"E: 35% persists, repair times halved, starter up to 10 min",6,3,15,15,8,0.0,0.00,0.0,1574,407,409,7,7642
+"E: 35% persists, repair times halved, starter up to 10 min",7,4,15,15,8,0.0,0.00,0.0,1594,475,652,6,8761
+"E: 35% persists, repair times halved, starter up to 10 min",8,4,15,15,8,0.0,0.00,0.0,1578,543,556,7,9796
+"E: 35% persists, repair times halved, starter up to 10 min",9,4,15,15,7,0.0,0.00,0.0,1521,522,533,7,10795
+"E: 35% persists, repair times halved, starter up to 10 min",10,4,15,15,7,0.0,0.00,0.0,1551,527,517,7,11819
+"E: 35% persists, repair times halved, starter up to 10 min",11,4,15,15,8,0.0,0.00,0.0,1573,522,533,7,12870
+"E: 35% persists, repair times halved, starter up to 10 min",12,4,15,15,8,0.0,0.00,0.0,1590,514,503,7,13946
+"E: 35% persists, repair times halved, starter up to 10 min",13,4,15,15,7,0.0,0.00,0.0,1538,520,529,7,14964
+"E: 35% persists, repair times halved, starter up to 10 min",14,5,15,15,7,0.0,0.00,0.0,1556,608,890,6,15912
+"E: 35% persists, repair times halved, starter up to 10 min",15,5,15,15,7,0.0,0.00,0.0,1553,717,718,7,16748
+"E: 35% persists, repair times halved, starter up to 10 min",16,5,15,15,8,0.0,0.00,0.0,1576,692,716,7,17632
+"E: 35% persists, repair times halved, starter up to 10 min",17,5,15,15,8,0.0,0.00,0.0,1584,681,676,7,18536
+"E: 35% persists, repair times halved, starter up to 10 min",18,5,15,15,8,0.0,0.00,0.0,1581,676,671,7,19441
+"E: 35% persists, repair times halved, starter up to 10 min",19,5,15,15,7,0.0,0.00,0.0,1566,688,686,7,20320
+"E: 35% persists, repair times halved, starter up to 10 min",20,5,15,15,7,0.0,0.00,0.0,1566,679,675,7,21207
+"E: 35% persists, repair times halved, starter up to 10 min",21,5,15,15,7,0.0,0.00,0.0,1562,672,677,7,22097
+"E: 35% persists, repair times halved, starter up to 10 min",22,5,15,15,7,0.0,0.00,0.0,1553,674,678,7,22976
+"E: 35% persists, repair times halved, starter up to 10 min",23,5,15,15,7,0.0,0.00,0.0,1547,688,677,7,23834
+"E: 35% persists, repair times halved, starter up to 10 min",24,5,15,15,7,0.0,0.00,0.0,1552,664,677,7,24722
+"E: 35% persists, repair times halved, starter up to 10 min",25,5,15,15,7,0.0,0.00,0.0,1546,680,673,7,25588
+"E: 35% persists, repair times halved, starter up to 10 min",26,5,15,15,7,0.0,0.00,0.0,1561,696,702,7,26453
+"E: 35% persists, repair times halved, starter up to 10 min",27,5,15,15,7,0.0,0.00,0.0,1549,682,687,7,27320
+"E: 35% persists, repair times halved, starter up to 10 min",28,5,15,15,8,0.0,0.00,0.0,1586,669,657,7,28237
+"E: 35% persists, repair times halved, starter up to 10 min",29,5,15,15,7,0.0,0.00,0.0,1559,683,684,7,29113
+"E: 35% persists, repair times halved, starter up to 10 min",30,5,15,15,8,0.0,0.00,0.0,1573,690,704,7,29996

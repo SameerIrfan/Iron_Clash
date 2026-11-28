@@ -1,0 +1,181 @@
+using System.Collections.Generic;
+using IronClash.Core.Combat;
+using IronClash.Core.Data;
+using IronClash.Core.Numerics;
+using UnityEngine;
+
+namespace IronClash.Client.Flow
+{
+    /// <summary>
+    /// The 3D robot on menu screens (Home, Garage): the player's selected robot with its fitted add-ons, standing in
+    /// the screen's background art. On the garage art it stands on the painted turntable, on the title art on the arena
+    /// floor: the camera copies the painting's low angle and scale, a soft shadow grounds it, and red and blue rim
+    /// lights match the painted corner lights. It turns slowly by itself, or follows a drag.
+    /// </summary>
+    public sealed class Showcase : MonoBehaviour
+    {
+        Fx _fx;
+        Camera _cam;
+        RobotView _view;
+        MatchState _state;
+        Transform _shadow;
+        float _heading = Mathf.PI + 0.6f; // three-quarter front view
+        float _spinVelocity;
+        string _key;
+
+        public static Showcase Create(Transform parent, Fx fx, Camera cam)
+        {
+            var go = new GameObject("Showcase");
+            go.transform.SetParent(parent, false);
+            var s = go.AddComponent<Showcase>();
+            s._fx = fx;
+            s._cam = cam;
+            // Soft contact shadow on the painted floor
+            var shadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(shadow.GetComponent<Collider>());
+            shadow.name = "Shadow";
+            shadow.transform.SetParent(go.transform, false);
+            var m = new Material(Resources.Load<Shader>("Shaders/ContactShadow"));
+            m.SetFloat("_Strength", 0.9f);
+            var mr = shadow.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = m;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.sortingOrder = 10; // after the background picture (its canvas sorts at -100)
+            m.renderQueue = 3100;
+            s._shadow = shadow.transform;
+            // Rim lights in the painted corner colours: red on the left, blue on the right, a little behind the robot
+            RimLight(go.transform, new Vector3(-2.6f, 1.3f, 0.9f), new Color(1f, 0.16f, 0.12f), 5f);
+            RimLight(go.transform, new Vector3(2.6f, 1.3f, 0.9f), new Color(0.2f, 0.45f, 1f), 5f);
+            s.gameObject.SetActive(false);
+            return s;
+        }
+
+        /// <summary>Shows a robot with these add-ons (rebuilt only when something changed).</summary>
+        public void Show(string robotId, int level, IList<string> addOnIds, IronClash.Core.Progression.Customisation paint = null, float condition = 1f)
+        {
+            gameObject.SetActive(true);
+            string key = robotId + "|" + level + "|" + string.Join(",", addOnIds) + "|" + (paint != null ? paint.SecondaryColor + paint.FinishId : "") + "|" + Mathf.RoundToInt(condition * 20f);
+            if (key == _key && _view != null) return;
+            _key = key;
+            if (_view != null) Destroy(_view.gameObject);
+            var loadout = MatchSetup.Loadout(robotId, addOnIds);
+            loadout.RobotLevel = level;
+            loadout.Condition = condition; // the garage shows the robot's wear and scorch from its condition
+            _state = Simulation.CreateMatch(Arenas.ScrapYard, loadout, loadout, 1);
+            var sim = _state.Robots[0];
+            sim.Pos = Vec2.Zero;
+            _view = RobotView.Create(sim, PracticeSession.PlayerPaint, _fx, transform, paint);
+        }
+
+        public void Hide() => gameObject.SetActive(false);
+
+        static void RimLight(Transform parent, Vector3 pos, Color c, float intensity)
+        {
+            var l = new GameObject("Rim Light").AddComponent<Light>();
+            l.transform.SetParent(parent, false);
+            l.transform.localPosition = pos;
+            l.type = LightType.Point;
+            l.color = c;
+            l.intensity = intensity;
+            l.range = 5.5f;
+            l.shadows = LightShadows.None;
+        }
+
+        /// <summary>
+        /// Where the robot stands in a background picture: the ground point (0..1 across and up the picture), a floor
+        /// width there as a fraction of the picture's width and that width in metres (sets the robot's size), and the
+        /// camera's downward tilt in degrees (matches the painting's eye height).
+        /// </summary>
+        readonly struct Stage
+        {
+            public readonly Vector2 Ground;
+            public readonly float Width, Metres, Pitch;
+            public Stage(float u, float v, float width, float metres, float pitch)
+            { Ground = new Vector2(u, v); Width = width; Metres = metres; Pitch = pitch; }
+        }
+
+        static Stage? StageFor(string background) => background switch
+        {
+            // The painted turntable: its top centre, its full width, a 5.2 m deck, eye level a little above it
+            "Bg_garage" => new Stage(0.669f, 0.406f, 0.578f, 5.2f, 3f),
+            // The arena floor in front of the cage, the robot standing above its name
+            "Bg_title" => new Stage(0.5f, 0.3f, 0.55f, 4.8f, 9f),
+            _ => null,
+        };
+
+        /// <summary>Spin from a horizontal drag (pixels this frame).</summary>
+        public void Drag(float dx)
+        {
+            _heading -= dx * 0.008f;
+            _spinVelocity = -dx * 0.4f; // a little momentum after letting go
+        }
+
+        /// <summary>
+        /// Frames the robot in the background art (see <see cref="StageFor"/>), or, on other art, so it stands at
+        /// <paramref name="viewport"/> (0..1 across and up the screen).
+        /// </summary>
+        public void Tick(Vector2 viewport, bool autoSpin, string background = null)
+        {
+            if (_view == null) return;
+            _heading += (autoSpin ? 0.25f : 0f) * Time.deltaTime + _spinVelocity * Time.deltaTime;
+            _spinVelocity = Mathf.MoveTowards(_spinVelocity, 0f, Time.deltaTime * 6f);
+            var sim = _state.Robots[0];
+            sim.Heading = _heading;
+            _view.Render(Vec2.Zero, _heading, 1f);
+
+            float r = sim.Def.Radius;
+            _shadow.localPosition = new Vector3(0f, 0.01f, 0f);
+            _shadow.localRotation = Quaternion.Euler(90f, _heading * Mathf.Rad2Deg, 0f);
+            _shadow.localScale = new Vector3(r * 3.6f, r * 4f, 1f);
+
+            var stage = StageFor(background);
+            if (stage.HasValue) { FrameOnStage(stage.Value); return; }
+
+            // Camera: a little above, looking down at the robot; shifted so the robot lands at the asked spot.
+            float dist = 4.2f + r * 2.4f;
+            var target = new Vector3(0f, 0.55f, 0f);
+            var dir = new Vector3(0f, 0.42f, -1f).normalized;
+            var pos = target + dir * dist;
+            float halfH = Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * dist;
+            float halfW = halfH * _cam.aspect;
+            var right = Vector3.right;
+            var up = Vector3.Cross(-dir, right).normalized; // camera up for a camera facing -dir
+            // Move the camera (not the robot) so the robot appears off-centre
+            var offset = -right * ((viewport.x - 0.5f) * 2f * halfW) - up * ((viewport.y - 0.5f) * 2f * halfH);
+            _cam.transform.SetPositionAndRotation(pos + offset, Quaternion.LookRotation(target - pos, Vector3.up));
+        }
+
+        /// <summary>
+        /// Puts the camera where the painting's camera was: tilted down by the stage's pitch, far enough back that the
+        /// stage's floor width covers the same share of the picture, and slid sideways and up (not turned) so the robot's
+        /// ground point lands on the painted spot. The picture fills the screen and is cropped (UiRouter), so picture
+        /// coordinates are converted to the screen's first.
+        /// </summary>
+        void FrameOnStage(Stage st)
+        {
+            const float picture = 16f / 9f;
+            float aspect = _cam.aspect;
+            Vector2 p;
+            float widthOnScreen;
+            if (aspect >= picture)
+            {
+                float h = aspect / picture; // the picture is taller than the screen: top and bottom cropped
+                p = new Vector2(st.Ground.x, 0.5f + (st.Ground.y - 0.5f) * h);
+                widthOnScreen = st.Width;
+            }
+            else
+            {
+                float w = picture / aspect; // wider than the screen: the sides cropped
+                p = new Vector2(0.5f + (st.Ground.x - 0.5f) * w, st.Ground.y);
+                widthOnScreen = st.Width * w;
+            }
+            var rot = Quaternion.Euler(st.Pitch, 0f, 0f);
+            Vector3 forward = rot * Vector3.forward, right = rot * Vector3.right, up = rot * Vector3.up;
+            float tan = Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float depth = st.Metres / (2f * widthOnScreen * tan * aspect);
+            float halfH = tan * depth, halfW = halfH * aspect;
+            var pos = -forward * depth - right * ((p.x - 0.5f) * 2f * halfW) - up * ((p.y - 0.5f) * 2f * halfH);
+            _cam.transform.SetPositionAndRotation(transform.position + pos, rot);
+        }
+    }
+}

@@ -1,0 +1,41 @@
+# Unity
+IronClash/[Ll]ibrary/
+IronClash/[Tt]emp/
+IronClash/[Oo]bj/
+IronClash/[Bb]uild/
+IronClash/[Bb]uilds/
+IronClash/[Ll]ogs/
+IronClash/[Uu]ser[Ss]ettings/
+IronClash/MemoryCaptures/
+IronClash/*.csproj
+IronClash/*.sln
+IronClash/*.slnx
+IronClash/.vs/
+IronClash/.vscode/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# .NET
+bin/
+obj/
+*.user
+
+# Python / Blender
+__pycache__/
+*.blend1
+ArtSource/out/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Secrets (never commit)
+secrets/
+*.env
+google-services.json
+
+# Local logs and autoplay screenshots
+Tools/logs/
+Tools/shots/

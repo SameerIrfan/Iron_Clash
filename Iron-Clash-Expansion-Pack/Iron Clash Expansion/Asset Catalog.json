@@ -1,0 +1,1404 @@
+{
+  "images": [
+    {
+      "path": "arena-hazards/edge-spikes-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": false
+    },
+    {
+      "path": "arena-hazards/electric-zone-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": false
+    },
+    {
+      "path": "arena-hazards/floor-blades-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": false
+    },
+    {
+      "path": "arena-hazards/floor-flame-vents-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": false
+    },
+    {
+      "path": "battle/banners/countdown-1.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/countdown-2.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/countdown-3.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/defeat.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/draw.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/excellent.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/fight.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/final-blow.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/good.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/hazard.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/perfect.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/banners/victory.png",
+      "size_px": [
+        1024,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/bars/energy-fill.png",
+      "size_px": [
+        550,
+        34
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/bars/energy-frame.png",
+      "size_px": [
+        576,
+        60
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/bars/final-blow-needle.png",
+      "size_px": [
+        38,
+        100
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/bars/final-blow-track.png",
+      "size_px": [
+        768,
+        80
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/status/burning.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/status/slowed.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "battle/status/stunned.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/coins.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/gear-components.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/metal-scraps.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/power-cells.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/special-cash.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/currencies/weapon-cores.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/common.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/epic.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/legendary.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/mythic.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/rare.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "economy/rarity/uncommon.png",
+      "size_px": [
+        256,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/explosion.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/hammer-crack.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/hit-flash.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/metal-debris.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/scorch-mark.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "effects/smoke.png",
+      "size_px": [
+        512,
+        512
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-cobalt-wedge.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-frame.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-gold-forks.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-purple-rover.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-red-spinner.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/avatars/avatar-shock-rover.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/backgrounds/results-1920x1080.png",
+      "size_px": [
+        1920,
+        1080
+      ],
+      "alpha": false
+    },
+    {
+      "path": "menus/backgrounds/shop-1920x1080.png",
+      "size_px": [
+        1920,
+        1080
+      ],
+      "alpha": false
+    },
+    {
+      "path": "menus/backgrounds/title-1920x1080.png",
+      "size_px": [
+        1920,
+        1080
+      ],
+      "alpha": false
+    },
+    {
+      "path": "menus/icons/back.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/close.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/friends.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/home.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/info.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/inventory.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/leaderboards.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/play.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/robots.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/settings.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/shop.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/upgrade.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/icons/weapons.png",
+      "size_px": [
+        192,
+        192
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/nine-slice/button-pressed.png",
+      "size_px": [
+        320,
+        112
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/nine-slice/button.png",
+      "size_px": [
+        320,
+        112
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/nine-slice/panel.png",
+      "size_px": [
+        384,
+        256
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/nine-slice/tab-selected.png",
+      "size_px": [
+        288,
+        100
+      ],
+      "alpha": true
+    },
+    {
+      "path": "menus/nine-slice/tab.png",
+      "size_px": [
+        288,
+        100
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/anvil/anvil-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/anvil/anvil-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/bolt/bolt-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bolt/bolt-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/bulwark/bulwark-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/bulwark/bulwark-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/dart/dart-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/dart/dart-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/ironcrusher/ironcrusher-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/riveter/riveter-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/riveter/riveter-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/roborage/roborage-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/roborage/roborage-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-blue-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-blue-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-red-portrait-384.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-red-selection-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "robots/yard-dog/yard-dog-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "touch-controls/attack.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "touch-controls/final-blow.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "touch-controls/joystick-base.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "touch-controls/joystick-knob.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "touch-controls/secondary.png",
+      "size_px": [
+        384,
+        384
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-inventory-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/chainsaw/chainsaw-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-inventory-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/electric-shocker/electric-shocker-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-inventory-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/flamethrower/flamethrower-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-inventory-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/sledge-hammer/sledge-hammer-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-back-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-front-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-inventory-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-model-sheet.png",
+      "size_px": [
+        1600,
+        1220
+      ],
+      "alpha": false
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-side-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    },
+    {
+      "path": "weapons/spinning-blade/spinning-blade-top-768.png",
+      "size_px": [
+        768,
+        768
+      ],
+      "alpha": true
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "button.png": {
+    "source_size_px": [
+      320,
+      112
+    ],
+    "fixed_insets_px": {
+      "left": 32,
+      "top": 32,
+      "right": 32,
+      "bottom": 32
+    },
+    "minimum_size_px": [
+      65,
+      65
+    ]
+  },
+  "button-pressed.png": {
+    "source_size_px": [
+      320,
+      112
+    ],
+    "fixed_insets_px": {
+      "left": 32,
+      "top": 32,
+      "right": 32,
+      "bottom": 32
+    },
+    "minimum_size_px": [
+      65,
+      65
+    ]
+  },
+  "panel.png": {
+    "source_size_px": [
+      384,
+      256
+    ],
+    "fixed_insets_px": {
+      "left": 41,
+      "top": 41,
+      "right": 41,
+      "bottom": 41
+    },
+    "minimum_size_px": [
+      83,
+      83
+    ]
+  },
+  "tab.png": {
+    "source_size_px": [
+      288,
+      100
+    ],
+    "fixed_insets_px": {
+      "left": 29,
+      "top": 29,
+      "right": 29,
+      "bottom": 29
+    },
+    "minimum_size_px": [
+      59,
+      59
+    ]
+  },
+  "tab-selected.png": {
+    "source_size_px": [
+      288,
+      100
+    ],
+    "fixed_insets_px": {
+      "left": 29,
+      "top": 29,
+      "right": 29,
+      "bottom": 29
+    },
+    "minimum_size_px": [
+      59,
+      59
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+# sprite left bottom right top (pixels), read by ArtImporter for Unity's sprite borders
+Slice_button 32 32 32 32
+Slice_button-pressed 32 32 32 32
+Slice_panel 41 41 41 41
+Slice_tab 29 29 29 29
+Slice_tab-selected 29 29 29 29

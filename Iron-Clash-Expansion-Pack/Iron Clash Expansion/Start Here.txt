@@ -1,0 +1,68 @@
+IRON CLASH
+Expanded roster, equipment and interface art
+
+ROBOTS
+
+The pack includes RoboRage, IronCrusher, Yard Dog, Bolt, Riveter, Anvil,
+Bulwark and Dart. Each robot folder contains two 768 × 768 selection PNGs
+and two 384 × 384 portrait PNGs, one scarlet set and one electric-cobalt
+set. Swap those assets by the player's assigned corner.
+
+Each chassis also includes separate 768 × 768 front, left side, back and
+top views and a labeled sheet. The model references are exterior concept
+art. Establish consistent proportions in your 3D blockout and resolve
+details between views there. Both team colors share the same chassis.
+
+WEAPONS
+
+Each of the five fictional attachment folders contains a 768 × 768
+inventory illustration, separate front, left side, back and top
+views, and a labeled exterior modeling sheet.
+Chainsaw and Spinning Blade are depicted as solid decorative shells.
+
+TOUCH CONTROLS AND BATTLE GRAPHICS
+
+The five touch controls are separate 384 × 384 transparent PNGs.
+Position the joystick knob over the fixed base and animate it in the UI.
+joystick-layout.json gives a starting display size for the knob.
+Render button names and interaction states in the game as needed.
+The centered Final Blow sprite uses a gold icon.
+
+The energy frame and cyan fill are separate. bar-layout.json gives the
+fill anchor and the pixel travel range for the Final Blow needle.
+The timing intervals are example UI positions. Bind the display to
+the rules in your game. Burning, Stunned and Slowed are individual
+256 × 256 transparent status icons.
+
+The graffiti countdown and all nine word banners are separate PNGs.
+The filenames correspond to the displayed messages.
+
+ECONOMY
+
+The 256 × 256 currencies and rarities are individual sprites. Rarity
+badges have distinct interior shapes as well as different colors.
+
+MENUS
+
+menus/nine-slice/ includes a normal and pressed button, a panel,
+and a normal and selected tab. Set the left, top, right and bottom
+slice margins to the pixel values in nine-slice.json. Keep the corners
+fixed and scale the center and edges. Start at or above each asset's
+listed minimum dimensions.
+
+menus/icons/ has 13 transparent navigation and action icons.
+menus/avatars/ has a transparent octagonal frame and five avatar pictures.
+menus/backgrounds/ has 1920 × 1080 Title, Results and Shop environments.
+
+EFFECTS AND ARENA HAZARDS
+
+Effects are individual transparent 512 × 512 still overlays for
+explosion, smoke, metal debris, hammer crack, scorch mark and hit flash.
+Animate opacity, scale and movement in the game for the desired effect.
+The four 768 × 768 hazard close-ups are concept plates for the arena.
+
+FILES
+
+Asset Catalog.json lists every PNG and its dimensions and alpha flag.
+ImageGen Prompts.json records the ImageGen prompts for the painted art.
+The stretchable UI pieces and battle bars were drawn to pixel layouts.
