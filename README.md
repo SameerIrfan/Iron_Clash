@@ -57,13 +57,21 @@ python ArtSource/tools/import_expansion_pack.py
 
 Player-facing text lives in `IronClash/Assets/_Game/Resources/Localization/en.json`; a new language is a copy of that file with the values translated.
 
-Every sound effect and both music loops are synthesised from scratch (no samples). Re-tune and regenerate them with:
+Sound effects are mixed from real recordings: free sound libraries licensed for commercial games (Mixkit, Pixabay),
+listed with their licences in `Docs/AudioCredits.md`. The downloads live in `ArtSource/audio/raw/` (git-ignored, never
+shipped as they are); `build_audio.py` trims, layers, levels and loops them into the game's sounds, in three takes for
+the common hits, balanced for phone speakers. It skips any optional recording that is not downloaded yet, so rerun it
+after adding files:
 
 ```powershell
-python ArtSource/audio/make_audio.py
+python ArtSource/audio/build_audio.py
 ```
 
-It writes WAV files to `IronClash/Assets/_Game/Resources/Audio/` and a waveform sheet to `ArtSource/out/Audio/waveforms.png`.
+The same script makes the music: three new pieces edited from licensed Pixabay tracks in `ArtSource/audio/raw/music/`
+(stereo OGG, levelled quietly under the effects, looping on the beat). Battle A trades 16-bar sections of two 129 BPM
+tracks, beat-matched, with real metal hits marking each change; Battle B is an industrial metal track with a second
+track's drop punched in through metal impacts and an air blast; the menu is a stadium track over a real stadium crowd.
+The game picks one battle piece per match. The old synthesised music generator (`make_audio.py`) is kept as a fallback.
 
 All 8 robots are built from code in Blender, following the owner's model sheets (`Iron-Clash-Expansion-Pack/robots`).
 Each script exports the FBX into the Unity project and renders review images; the compare tool puts them next to the art:

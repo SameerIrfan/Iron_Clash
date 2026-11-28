@@ -218,6 +218,18 @@ namespace IronClash.Client
         }
 
         float _sparkSound;
+        // The crowd: excitement rises with the action and settles back; gasps are spaced out so they stay special
+        float _excitement, _gaspCooldown;
+        readonly bool[] _onWall = new bool[2];
+        readonly float[] _lastSpeed = new float[2];
+
+        void Gasp()
+        {
+            _excitement = Mathf.Min(1f, _excitement + 0.5f);
+            if (_gaspCooldown > 0f) return;
+            _gaspCooldown = 3f;
+            GameAudio.Play("crowd_ooh", 0.55f);
+        }
 
         /// <summary>One-shot sounds for simulation events, panned to where they happen.</summary>
         void Sound(SimEvent e)
@@ -233,6 +245,8 @@ namespace IronClash.Client
                     if (e.Absorbed > e.Amount) GameAudio.Play("shield_clang", 0.9f, 1f, pan);
                     else if (e.Zone == HitZone.Rear) GameAudio.Play("rear_hit", 1f, 1f, pan);
                     else GameAudio.Play(Heavy(e.Weapon) || e.Amount >= 80f ? "hit_heavy" : "hit_light", 0.9f, 1f, pan);
+                    _excitement = Mathf.Min(1f, _excitement + Mathf.Clamp01(e.Amount / 300f));
+                    if (e.Amount >= 150f) Gasp();
                     break;
                 case SimEventType.ContinuousHit:
                     _sparkSound -= 0.1f;
@@ -257,9 +271,12 @@ namespace IronClash.Client
                 case SimEventType.ShieldBroken:
                     GameAudio.Play("shield_break", 1f, 1f, pan);
                     GameAudio.Duck(0.8f, 0.5f);
+                    Gasp();
                     break;
                 case SimEventType.Disabled:
                     GameAudio.Play("explosion", 1f, 1f, pan);
+                    GameAudio.Play("crowd_cheer", 0.75f);
+                    _excitement = 1f;
                     break;
                 case SimEventType.FinalBlowStart:
                     GameAudio.Play("final_blow_start", 0.9f);
@@ -268,6 +285,8 @@ namespace IronClash.Client
                 case SimEventType.FinalBlowResult:
                     GameAudio.Play("finisher_slam", 1f);
                     GameAudio.Play("explosion", 0.7f, 0.8f);
+                    GameAudio.Play("crowd_cheer", 0.8f);
+                    _excitement = 1f;
                     break;
                 case SimEventType.MatchEnd:
                     GameAudio.Play(State.Reason == WinReason.Draw ? "defeat" : (State.Winner == 0 ? "victory" : "defeat"), 0.8f);
@@ -279,12 +298,25 @@ namespace IronClash.Client
         /// <summary>Saws and flames run while firing; each robot's engine rises in pitch with its speed.</summary>
         void LoopSounds()
         {
+            // The crowd murmurs all match long and swells with the action
+            _excitement = Mathf.MoveTowards(_excitement, 0f, Time.deltaTime * 0.12f);
+            _gaspCooldown -= Time.deltaTime;
+            GameAudio.Loop("crowd", "crowd_loop", 0.22f + 0.28f * _excitement, 1f + 0.04f * _excitement);
             if (State.IsOver) return;
+            float wall = State.Arena.HalfSize;
             for (int i = 0; i < 2; i++)
             {
                 var r = State.Robots[i];
                 var at = Greybox.World(r.Pos);
                 float pan = GameAudio.PanOf(at, _cam.Cam);
+
+                // Slamming into the arena wall: the panel booms and the frame rattles (the simulation just stops the robot)
+                float limit = wall - r.Radius - 0.02f;
+                bool touching = Mathf.Abs(r.Pos.X) >= limit || Mathf.Abs(r.Pos.Y) >= limit;
+                if (touching && !_onWall[i] && _lastSpeed[i] > 2.5f)
+                    GameAudio.Play("wall_hit", Mathf.Clamp01(_lastSpeed[i] / 9f), 1f, pan);
+                _onWall[i] = touching;
+                _lastSpeed[i] = (r.Vel + r.Knock).Length;
                 float player = i == 0 ? 1f : 0.7f;
                 bool saw = false, flame = false;
                 void Check(WeaponSim w)

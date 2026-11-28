@@ -39,3 +39,6 @@ google-services.json
 # Local logs and autoplay screenshots
 Tools/logs/
 Tools/shots/
+
+# Downloaded sound recordings: licensed for use inside the game only, never redistributed as files (Docs/AudioCredits.md)
+ArtSource/audio/raw/

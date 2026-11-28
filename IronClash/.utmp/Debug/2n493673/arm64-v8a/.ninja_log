@@ -1,0 +1,12 @@
+# ninja log v5
+37	320	8175527345811674	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	18105c9dec82e64c
+322	523	8175527347599113	D:/tank/Iron_Clash/IronClash/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/Debug/2n493673/obj/arm64-v8a/libswappywrapper.so	ebc5fda5be0b3ceb
+16	1088	8175527353431186	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	eeec15b448eeb796
+0	1105	8175527353639062	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	80f5f8f5782b58ac
+20	1106	8175527353610131	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	8ea4a8dd70b7db24
+31	1109	8175527353669540	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	7aaccb753e6da649
+5	1138	8175527353989017	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	a38e9247dfb007ee
+12	1221	8175527354770772	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	7d766eb379252f7d
+8	1254	8175527355100729	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	752eb3997443000e
+25	1256	8175527355100729	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	8eaa36705d152aa8
+1256	1341	8175527355979679	D:/tank/Iron_Clash/IronClash/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/Debug/2n493673/obj/arm64-v8a/libgame.so	af41b9444ba4c4aa

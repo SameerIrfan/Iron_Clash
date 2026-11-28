@@ -15,6 +15,7 @@ namespace IronClash.Client
         static GameAudio _i;
 
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        readonly Dictionary<string, AudioClip[]> _variants = new Dictionary<string, AudioClip[]>();
         AudioSource[] _pool;
         int _next;
         AudioSource _musicA, _musicB;
@@ -60,11 +61,30 @@ namespace IronClash.Client
             return c;
         }
 
+        /// <summary>One of a sound's recorded takes (name, name_2, name_3...), at random, so repeated hits differ.</summary>
+        AudioClip Variant(string name)
+        {
+            if (!_variants.TryGetValue(name, out var takes))
+            {
+                var list = new List<AudioClip>();
+                var first = Clip(name);
+                if (first != null) list.Add(first);
+                for (int k = 2; k <= 6; k++)
+                {
+                    var c = Resources.Load<AudioClip>($"Audio/{name}_{k}");
+                    if (c == null) break;
+                    list.Add(c);
+                }
+                takes = _variants[name] = list.ToArray();
+            }
+            return takes.Length == 0 ? null : takes[Random.Range(0, takes.Length)];
+        }
+
         /// <summary>A one-shot effect. <paramref name="pan"/> is -1 (left) to 1 (right); ui sounds use the interface volume.</summary>
         public static void Play(string name, float volume = 1f, float pitch = 1f, float pan = 0f, bool ui = false)
         {
             if (_i == null) return;
-            var clip = _i.Clip(name);
+            var clip = _i.Variant(name);
             if (clip == null) return;
             var s = _i._pool[_i._next];
             _i._next = (_i._next + 1) % _i._pool.Length;
@@ -110,7 +130,7 @@ namespace IronClash.Client
             if (_i == null || _i._music == name) return;
             _i._music = name;
             (_i._musicA, _i._musicB) = (_i._musicB, _i._musicA);
-            _i._musicA.clip = name != null ? _i.Clip(name) : null;
+            _i._musicA.clip = name != null ? _i.Variant(name) : null; // one of the takes (music_battle, music_battle_2...) at random
             if (_i._musicA.clip != null) _i._musicA.Play();
             _i._musicFade = 0f;
         }
@@ -131,7 +151,7 @@ namespace IronClash.Client
             _duckTimer -= dt;
             float duckTarget = _duckTimer > 0f ? _duckLevel : 1f;
             _duckNow = Mathf.MoveTowards(_duckNow, duckTarget, dt * (duckTarget < _duckNow ? 4f : 1.2f)); // drop fast, recover slowly
-            float music = GameSettings.MusicVolume * 0.55f * _duckNow;
+            float music = GameSettings.MusicVolume * 0.4f * _duckNow; // music sits under the effects and the crowd
             _musicA.volume = music * _musicFade;
             _musicB.volume = music * (1f - _musicFade);
             if (_musicFade >= 1f && _musicB.isPlaying) _musicB.Stop();

@@ -30,7 +30,7 @@ Reference renders: `ArtSource/out/StyleIndustrial/` (`arena.png` gameplay camera
 | Layer | Grounded (realistic industrial) | Street (branding and energy) |
 | --- | --- | --- |
 | Robots | Glossy clear-coated paint that chips to bare steel on edges, panel seams, dents, grime in recesses, fine scratches, polished steel weapons | Team colour paint, hot-rod flame paint jobs, graffiti tags, team LED strips and underglow |
-| Arena | Dark steel floor plates with seams, concrete-like mottling, scuffs, oil stains, tyre skid marks, scorch and scattered debris; chevron-painted steel barrier; chain-link fence on steel posts; truss rigs; even stadium lighting | Giant sprayed IRON CLASH logo on the floor, team corner markings, LED strips in team colours, red-lit corner posts, a 3D crowd in team colours on tiered stands right behind the fence |
+| Arena | A real robot-combat box: dark steel floor plates with seams, scuffs, oil stains, skid marks, scorch and debris; a steel kick plate along the floor; tall clear polycarbonate panels, scratched and clouded low down, in a bolted steel frame with braces behind; heavy corner columns; steel entry gates; saws rising from floor slots, chrome spikes along the walls; bright, even TV lighting | Giant sprayed IRON CLASH logo on the floor, team corner markings, LED strips in team colours, red-lit corner posts, a 3D crowd in team colours on tiered stands right behind the fence |
 | Effects | Physically plausible sparks, volumetric flame jets, light haze, depth of field in close-ups | Bloom, bold colour, saturated fire |
 | UI | Brushed-metal and chrome plates, bolted frames, hazard stripes | Clean bold letterforms for names and numbers, team colour on plates and portrait frames, graffiti logo |
 
@@ -162,6 +162,17 @@ on `Bg_garage` it stands on the painted turntable, on `Bg_title` on the arena fl
 each painting's low eye level and scale (`Showcase.StageFor`: the ground point in the picture, a floor width there in
 metres, the camera tilt), a soft contact shadow (`Resources/Shaders/ContactShadow.shader`) grounds the robot, and red and
 blue rim lights match the painted corner lights. A new background with a floor needs one line in `StageFor`.
+
+## 7c. The combat box (28 Nov 2026)
+
+Both arenas wall the fight in the way real robot-combat arenas do (the genre, not any one show): 2 m wall modules
+(`AK_ArenaWall`) of a 0.62 m steel kick plate under two polycarbonate panels in a steel frame, 4 m high; the camera
+side uses `AK_ArenaWallLow` (one panel, 2 m) so it never hides a robot. Corner columns carry the corner colours:
+red at the player's end, blue at the far end. An entry gate halfway along the west (red) and east (blue) walls. The
+polycarbonate uses its own shader (`IronClash/Glass`): nearly clear, a Fresnel rim, a sharp highlight from the key
+light and scuffs from the shared wear mask, heavier near the floor. Hazards: saws rise through slotted floor plates,
+the edge spikes are chrome on bare steel blocks. Outside the box the venue dressing (containers, furnaces, stands,
+light towers) follows the owner's pictures as before.
 
 ## 8. Review checklist (every asset)
 

@@ -74,6 +74,14 @@ namespace IronClash.EditorTools
         void OnPreprocessMaterialDescription(UnityEditor.AssetImporters.MaterialDescription description, Material material, AnimationClip[] clips)
         {
             if (!assetPath.StartsWith(ArtRoot)) return;
+            if (material.name.StartsWith("M_Glass"))
+            {
+                // The arena's polycarbonate walls: see-through, scuffed, catching the light (Glass.shader)
+                const string glassPath = "Assets/_Game/Shaders/Glass.shader";
+                context.DependsOnSourceAsset(glassPath);
+                var glass = AssetDatabase.LoadAssetAtPath<Shader>(glassPath);
+                if (glass != null) { material.shader = glass; return; }
+            }
             const string shaderPath = "Assets/_Game/Shaders/Robot.shader";
             context.DependsOnSourceAsset(shaderPath);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
@@ -102,13 +110,13 @@ namespace IronClash.EditorTools
             t.textureCompression = TextureImporterCompression.CompressedHQ;
         }
 
-        /// <summary>Synthesised audio (ArtSource/audio/make_audio.py): music streams compressed, effects start instantly.</summary>
+        /// <summary>Game audio (ArtSource/audio/build_audio.py): music streams compressed in stereo, effects are mono and start instantly.</summary>
         void OnPreprocessAudio()
         {
             if (!assetPath.StartsWith("Assets/_Game/Resources/Audio/")) return;
             var a = (AudioImporter)assetImporter;
-            a.forceToMono = true;
             bool music = Path.GetFileName(assetPath).StartsWith("music_");
+            a.forceToMono = !music; // effects are mono (panned in game); the music keeps its stereo width
             var s = a.defaultSampleSettings;
             s.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
             s.compressionFormat = music ? AudioCompressionFormat.Vorbis : AudioCompressionFormat.ADPCM;

@@ -6,8 +6,11 @@ namespace IronClash.Client
 {
     /// <summary>
     /// The arena, assembled from the arena kit (ArtSource/blender/build_arena_kit.py) around the exact hazard layout
-    /// in Core, so the art always matches the rules. Scrap Yard follows the owner's Freight Night picture (cool night
-    /// light, chain-link barriers, containers), Furnace Pit follows Foundry (warm light, hazard walls, furnaces).
+    /// in Core, so the art always matches the rules. The fighting floor is walled in like a real robot-combat arena: a
+    /// steel kick plate along the floor, tall scuffed polycarbonate panels in a bolted steel frame (lower on the camera
+    /// side), heavy corner columns lit red at the player's end and blue at the far end, an entry gate in each corner
+    /// colour. Outside the box, the venue follows the owner's pictures: Scrap Yard is Freight Night (cool light,
+    /// containers), Furnace Pit is Foundry (warm light, furnaces).
     /// Hazards show idle, warning and active the same way everywhere: the striped floor glows yellow and flashes during
     /// the warning, glows red while active, and the moving parts (spikes, saws) rise. Missing kit pieces fall back to
     /// greybox boxes, so the arena always builds.
@@ -34,7 +37,7 @@ namespace IronClash.Client
                 Barrier = "AK_FoundryBarrier", Crowd = "Crowd_FurnacePit",
                 FloorTint = new Color(0.78f, 0.72f, 0.66f), ApronTint = new Color(0.22f, 0.19f, 0.17f),
                 Ambient = new Color(0.62f, 0.48f, 0.38f), Equator = new Color(0.40f, 0.30f, 0.24f), Ground = new Color(0.16f, 0.11f, 0.08f),
-                KeyColor = new Color(1f, 0.84f, 0.66f), KeyIntensity = 1.25f, KeyAngles = new Vector3(52f, 30f, 0f),
+                KeyColor = new Color(1f, 0.88f, 0.74f), KeyIntensity = 1.4f, KeyAngles = new Vector3(55f, 30f, 0f),
                 Background = new Color(0.10f, 0.05f, 0.03f), PointColor = new Color(1f, 0.45f, 0.12f), Furnaces = true,
                 Containers = new[] { new Color(0.45f, 0.20f, 0.12f), new Color(0.30f, 0.30f, 0.32f) },
             }
@@ -42,8 +45,8 @@ namespace IronClash.Client
             {
                 Barrier = "AK_YardBarrier", Crowd = "Crowd_ScrapYard",
                 FloorTint = new Color(0.86f, 0.9f, 0.98f), ApronTint = new Color(0.16f, 0.18f, 0.22f),
-                Ambient = new Color(0.45f, 0.52f, 0.68f), Equator = new Color(0.28f, 0.31f, 0.38f), Ground = new Color(0.10f, 0.11f, 0.13f),
-                KeyColor = new Color(0.86f, 0.92f, 1f), KeyIntensity = 1.35f, KeyAngles = new Vector3(55f, -35f, 0f),
+                Ambient = new Color(0.52f, 0.57f, 0.68f), Equator = new Color(0.32f, 0.34f, 0.40f), Ground = new Color(0.12f, 0.12f, 0.14f),
+                KeyColor = new Color(0.93f, 0.96f, 1f), KeyIntensity = 1.5f, KeyAngles = new Vector3(58f, -35f, 0f),
                 Background = new Color(0.03f, 0.045f, 0.08f), PointColor = new Color(0.35f, 0.6f, 1f), Furnaces = false,
                 Containers = new[] { new Color(0.12f, 0.32f, 0.62f), new Color(0.70f, 0.14f, 0.10f), new Color(0.10f, 0.45f, 0.42f), new Color(0.55f, 0.30f, 0.12f) },
             };
@@ -126,22 +129,33 @@ namespace IronClash.Client
 
         void BuildPerimeter(float h)
         {
-            // Barrier segments (2 m each) along every side, facing the centre. The near (camera) side is lower so it never
-            // hides a robot fighting against it.
+            // Wall modules (2 m each) along every side, facing the centre; the camera side (south) is one panel high so
+            // it never hides a robot fighting against it. An entry gate halfway along the west (red) and east (blue) walls.
+            int modules = Mathf.Max(1, Mathf.RoundToInt(h));
+            float size = h * 2f / modules;
             for (int side = 0; side < 4; side++)
             {
-                for (int i = 0; i < 10; i++)
+                for (int i = 0; i < modules; i++)
                 {
-                    float along = -h + 1f + i * 2f;
-                    var pos = SidePoint(side, along, h + 0.2f);
-                    var piece = Place(_style.Barrier, pos, ToCentre(pos, side), Vector3.one, () =>
+                    float along = -h + size * (i + 0.5f);
+                    var pos = SidePoint(side, along, h + 0.06f);
+                    string piece = side == 2 ? "AK_ArenaWallLow"
+                        : i == modules / 2 && side == 3 ? "AK_ArenaGateRed"
+                        : i == modules / 2 && side == 1 ? "AK_ArenaGateBlue" : "AK_ArenaWall";
+                    var go = Place(piece, pos, ToCentre(pos, side), new Vector3(size / 2f, 1f, 1f), () =>
                         Greybox.Box(transform, Vector3.zero, new Vector3(2f, 1.2f, 0.4f), new Color(0.22f, 0.23f, 0.25f), "Barrier"));
-                    piece.transform.SetPositionAndRotation(pos + (piece.name == "Barrier" ? Vector3.up * 0.6f : Vector3.zero), ToCentre(pos, side));
-                    if (side == 2) piece.transform.localScale = Vector3.Scale(piece.transform.localScale, new Vector3(1f, 0.7f, 1f));
+                    if (go.name == "Barrier") go.transform.position = pos + Vector3.up * 0.6f;
                 }
             }
+            // Corner columns: red at the player's (south) end, blue at the far end; the near ones are short like their walls
             foreach (var c in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
-                Greybox.Box(transform, new Vector3(c.x * (h + 0.2f), 0.6f, c.z * (h + 0.2f)), new Vector3(0.45f, 1.2f, 0.45f), new Color(0.12f, 0.12f, 0.14f), "CornerPost");
+            {
+                var pos = new Vector3(c.x * (h + 0.12f), 0f, c.z * (h + 0.12f));
+                bool near = c.z < 0f;
+                Place(near ? "AK_ArenaCornerRed" : "AK_ArenaCornerBlue", pos, Quaternion.LookRotation(-new Vector3(c.x, 0f, c.z)),
+                    new Vector3(1f, near ? 0.5f : 1f, 1f), () =>
+                        Greybox.Box(transform, pos + Vector3.up * 0.6f, new Vector3(0.45f, 1.2f, 0.45f), new Color(0.12f, 0.12f, 0.14f), "CornerPost"));
+            }
         }
 
         void BuildCrowd(float h)
@@ -151,12 +165,12 @@ namespace IronClash.Client
             var crowdMat = crowd != null ? Textured(Greybox.Unlit, crowd, new Color(0.9f, 0.9f, 0.9f), Vector2.one, 0f) : null;
             foreach (int side in new[] { 0, 1, 3 })
             {
-                var pos = SidePoint(side, 0f, h + 1.2f);
+                var pos = SidePoint(side, 0f, h + 2.2f);
                 var stand = Place("AK_Stand", pos, ToCentre(pos, side), new Vector3(2.6f, 1f, 1f), () =>
                     Greybox.Box(transform, pos + Vector3.up * 1.5f, new Vector3(h * 2f, 3f, 3f), new Color(0.12f, 0.12f, 0.14f), "Stand"));
                 stand.transform.rotation = ToCentre(pos, side);
                 if (crowdMat == null) continue;
-                var back = SidePoint(side, 0f, h + 5.2f) + Vector3.up * 3.6f;
+                var back = SidePoint(side, 0f, h + 6.2f) + Vector3.up * 3.6f;
                 var q = Flat(transform, "Crowd", back, new Vector2(27f, 6.75f), 0f, crowdMat);
                 q.transform.rotation = Quaternion.LookRotation(-Inward(side)) * Quaternion.Euler(18f, 0f, 0f);
             }
@@ -167,7 +181,7 @@ namespace IronClash.Client
             // Light towers in the four corners, aimed at the middle
             foreach (var c in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
             {
-                var pos = new Vector3(c.x * (h + 1.7f), 0f, c.z * (h + 1.7f));
+                var pos = new Vector3(c.x * (h + 2.6f), 0f, c.z * (h + 2.6f));
                 Place("AK_LightTower", pos, Quaternion.LookRotation(-new Vector3(pos.x, 0f, pos.z)), Vector3.one, null);
             }
 

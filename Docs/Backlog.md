@@ -36,6 +36,9 @@ Legend: [x] done · [~] started · [ ] not started · (account) waits for an acc
 - [x] Damage-state shader (wear, chips, grime, scorch from condition and health)
 - [x] Detachable side plates in game (thrown off below 50% and 25% health, sparking mounts)
 - [x] Arena kits (Scrap Yard, Furnace Pit)
+- [x] Realistic combat box: kick plates, polycarbonate walls (glass shader), corner columns, gates, floor-slot saws, chrome spikes
+- [x] Music: three new pieces edited from licensed Pixabay tracks (two battle, one menu), quieter, one battle piece per match
+- [x] Sound effects mixed from real recordings (Mixkit, Pixabay; credits in Docs/AudioCredits.md): impacts, motors, pneumatics, saws, flames, arena horn/buzzer/alarm, crowd, wall hits
 - [x] Garage scene: the menu robot stands on the painted garage turntable (and the title arena floor), matched camera, contact shadow, rim lights
 - [x] Base weapons and add-on moving parts import in place (they were under the floor)
 - [ ] UI kit, icons, logotype; VFX textures; audio
