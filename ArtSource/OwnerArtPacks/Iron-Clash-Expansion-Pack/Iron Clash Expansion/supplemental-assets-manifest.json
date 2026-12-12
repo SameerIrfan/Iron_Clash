@@ -1,0 +1,687 @@
+{
+  "generator": "Built-in image_gen",
+  "assets": [
+    {
+      "path": "shields/front-shield/front-shield-inventory-768.png",
+      "size": [
+        768,
+        768
+      ],
+      "kind": "shield",
+      "subject": "Front Shield: broad bolted nose armour, worn steel, hazard yellow accents",
+      "sha256": "32074d41c1f4076aee7536f5909032db12f7716b5d87e450956f5a660e034d11",
+      "resource": "UI/AddOn_frontshield"
+    },
+    {
+      "path": "shields/wrap-armour/wrap-armour-inventory-768.png",
+      "size": [
+        768,
+        768
+      ],
+      "subject": "Standalone U-shaped wrap armour assembly, thick bolted plates protecting BOTH SIDES and REAR of a low wheeled combat robot, open front and open center, no robot. Worn steel and yellow-black hazard stripes. Elevated three-quarter inventory view.",
+      "kind": "shield",
+      "sha256": "dfbbbf0741cf926c669fba0809d302153e527a219431c5b27ff495a2b704e25b",
+      "resource": "UI/AddOn_wraparmour"
+    },
+    {
+      "path": "menus/icons/weapon-mechanism.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Intermeshing gear and compact weapon actuator",
+      "kind": "icon",
+      "sha256": "fee551fc2a5dee2e561641a3303aed76ddc7b140648e253e5721e94c38a7f7d3",
+      "resource": "UI/Icon_weapon-mechanism"
+    },
+    {
+      "path": "menus/icons/drive.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Heavy rubber drive wheel with steel axle",
+      "kind": "icon",
+      "sha256": "add006e729a9cd3e9d579b4f687c6a518e4a79743c49bf94628f1b332d0226bf",
+      "resource": "UI/Icon_drive"
+    },
+    {
+      "path": "menus/icons/power-pack.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Industrial battery power pack with two terminals and lightning emblem",
+      "kind": "icon",
+      "sha256": "f8dce44013a5f5763e12d9e7717bcba231cac650702522b02c023e2bd9caaafe",
+      "resource": "UI/Icon_power-pack"
+    },
+    {
+      "path": "menus/icons/armour-plating.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Three overlapping bolted armour plates",
+      "kind": "icon",
+      "sha256": "01607121651b06e3ac7a290b4d0e0bf953f6c3d45e8ef63decc4d2c589e72c14",
+      "resource": "UI/Icon_armour-plating"
+    },
+    {
+      "path": "menus/icons/lock.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Sturdy closed steel padlock",
+      "kind": "icon",
+      "sha256": "800e1bae4b8bb28058218f35616a6ea8b7149e4c67a773c9650a6f172bb87547",
+      "resource": "UI/Icon_lock"
+    },
+    {
+      "path": "menus/icons/notification-dot.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Bright red round notification badge with bold white exclamation mark",
+      "kind": "icon",
+      "sha256": "9f00fc4b94a0865c23a15b88b4de8cb4ccaf6d11ded94adce342cbc2ad35ecd0",
+      "resource": "UI/Icon_notification-dot"
+    },
+    {
+      "path": "menus/icons/repair-clock.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Steel clock face with wrench overlay",
+      "kind": "icon",
+      "sha256": "57310689fda83520557902e52a7772ac7b0a5566f0381a744ad0c2269313d68a",
+      "resource": "UI/Icon_repair-clock"
+    },
+    {
+      "path": "menus/icons/speed-up.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Two bold yellow fast-forward chevrons",
+      "kind": "icon",
+      "sha256": "53183e2e2df161d255bc0d62943ab183bc3cc0b5c35466713ae8478a21c0b4a6",
+      "resource": "UI/Icon_speed-up"
+    },
+    {
+      "path": "menus/icons/add-friend.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Steel person silhouette with clear green plus symbol",
+      "kind": "icon",
+      "sha256": "d48c31458a47670d12eaad1bcf2c20b49f9bcc89ddd09335cc739ef2b918b2e1",
+      "resource": "UI/Icon_add-friend"
+    },
+    {
+      "path": "menus/icons/invite.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Steel envelope with outgoing yellow arrow",
+      "kind": "icon",
+      "sha256": "3898e9124bbb8892d92045be2f89d8c9c4c9b8c07df039a38144ea38d29ef308",
+      "resource": "UI/Icon_invite"
+    },
+    {
+      "path": "challenges/bare-metal.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Bare low combat robot chassis with empty mounting sockets",
+      "kind": "icon",
+      "sha256": "df806097547032d117d115180d688f6973761dea4c9d48e438ac28b4a8d5ad0a",
+      "resource": "UI/Challenge_bare-metal"
+    },
+    {
+      "path": "challenges/heavy-hitters.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Heavy hammer striking with two bold impact chevrons",
+      "kind": "icon",
+      "sha256": "ad422cc314dd152ff7e9b0a4385b8db9439fcd4b4efdb567ab198390f625b178",
+      "resource": "UI/Challenge_heavy-hitters"
+    },
+    {
+      "path": "challenges/hazard-storm.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Warning triangle containing a saw blade with flame accents",
+      "kind": "icon",
+      "sha256": "08d6d27a679441ade9b60e15376e96bdfd32c47d148ac9e757a6c123ef12865b",
+      "resource": "UI/Challenge_hazard-storm"
+    },
+    {
+      "path": "challenges/overcharged.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Battery with double lightning bolts",
+      "kind": "icon",
+      "sha256": "db87cde0544f471a399b8ac5872e1fadb1eae96a291b8286b8dd19816a997545",
+      "resource": "UI/Challenge_overcharged"
+    },
+    {
+      "path": "challenges/glass-cannons.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Cracked glass cannon barrel with bright muzzle flash",
+      "kind": "icon",
+      "sha256": "45e8945539a80b2228b062e7f4641f7d83a5d0e4e68b653e8d47c674c931c75b",
+      "resource": "UI/Challenge_glass-cannons"
+    },
+    {
+      "path": "challenges/sudden-death.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Half-filled heart and small clock",
+      "kind": "icon",
+      "sha256": "fa253410c0f74df201e7499495d5200cdf466ade26820e075f54079ac8ff39f1",
+      "resource": "UI/Challenge_sudden-death"
+    },
+    {
+      "path": "battle/traits/interrupt.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Broken attack arrow stopped by steel impact bar",
+      "kind": "icon",
+      "sha256": "ed9a13137be888938695087c6f66b7c8fe225458ba21ff2d841ce51cffc7f9ef",
+      "resource": "UI/Trait_interrupt"
+    },
+    {
+      "path": "battle/traits/wall-slam.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Steel block smashing against brick wall",
+      "kind": "icon",
+      "sha256": "58443f1413e9b0ece41d3f2f193fbc88a84d1f2a1d2158fc2dd1ef362af8ba6c",
+      "resource": "UI/Trait_wall-slam"
+    },
+    {
+      "path": "battle/traits/expose.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Split armour plate exposing red core",
+      "kind": "icon",
+      "sha256": "2f1d1779bc66e58ec7facc2c01cf10b27104d0bed7b54e397f6fbaa4fbbaf35f",
+      "resource": "UI/Trait_expose"
+    },
+    {
+      "path": "battle/traits/charge.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Forward pointing ram with speed arrows",
+      "kind": "icon",
+      "sha256": "d4f3ce35adf5fef22d22ad0ef60660d61e6d6d47bcc7d771cb906bb75f831fbd",
+      "resource": "UI/Trait_charge"
+    },
+    {
+      "path": "battle/traits/unbalance.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Tilted gear on off-center pivot",
+      "kind": "icon",
+      "sha256": "711e3e4d94bef7fd61bb503623486da4a000d04387ea9c967cd36175ba01d284",
+      "resource": "UI/Trait_unbalance"
+    },
+    {
+      "path": "battle/traits/drain.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Battery with downward siphon arrow",
+      "kind": "icon",
+      "sha256": "f83fb3ad86fbea44b7f494d1de62cf6fa1514f2d8eab324c12a9dbeba9d18f8c",
+      "resource": "UI/Trait_drain"
+    },
+    {
+      "path": "battle/traits/bite.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Two serrated steel jaws closing",
+      "kind": "icon",
+      "sha256": "09206f6a4d65db2e2e703120ce1f8e8f76c5813714e7833e6a89503b5fc17090",
+      "resource": "UI/Trait_bite"
+    },
+    {
+      "path": "battle/traits/gyro.png",
+      "size": [
+        128,
+        128
+      ],
+      "subject": "Spinning gyroscope with circular arrow",
+      "kind": "icon",
+      "sha256": "47611a27827af692006c063f9ea26eaeaff8648bd4f4fc2741f61b9db9e9a4e7",
+      "resource": "UI/Trait_gyro"
+    },
+    {
+      "path": "rivals/ironjaw.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Ironjaw, burly adult male pit driver with squared steel jaw guard, gold-black flame racing suit",
+      "kind": "portrait",
+      "sha256": "210d1c3438a8d08f2fa05867eec955b4766f931910692ad650255b02d4e3f416",
+      "resource": "UI/Rival_ironjaw"
+    },
+    {
+      "path": "rivals/sparky.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Sparky Mae, lively adult female electrical mechanic, short swept hair and goggles, teal-black lightning racing suit",
+      "kind": "portrait",
+      "sha256": "04143344f9f26885f12c09ed0ea37bc19650b5e0e40e814a4a79ed5462677b86",
+      "resource": "UI/Rival_sparky"
+    },
+    {
+      "path": "rivals/torque.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Torque, calm adult male mechanic, dark skin, short hair, steel-grey gunmetal racing suit",
+      "kind": "portrait",
+      "sha256": "d1eef62e7e92be8349abe8356d1cd2b5fdb60cafb19fe8068184c2222d4cc013",
+      "resource": "UI/Rival_torque"
+    },
+    {
+      "path": "rivals/gus.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Grinder Gus, stocky older male mechanic with orange-black hazard suit, heavy brow and scruffy beard",
+      "kind": "portrait",
+      "sha256": "64311bb44e3410a5f3f6f575fd758049946f7fb99d9b842f6f2b2144c3c62be2",
+      "resource": "UI/Rival_gus"
+    },
+    {
+      "path": "rivals/vex.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Nova Vex, confident adult female racer with asymmetrical dark hair, purple-black hex-pattern racing suit",
+      "kind": "portrait",
+      "sha256": "f558924b3d7133435ac0e5c24b504604dfa870a84d8aa621e5223df28a4797df",
+      "resource": "UI/Rival_vex"
+    },
+    {
+      "path": "rivals/brick.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Brickwall, broad adult male pit driver with cropped hair, sand-olive camouflage padded suit",
+      "kind": "portrait",
+      "sha256": "dff92306ae52a4e9f50e1b8b6e2e73daa6a1e96dea0b1da20bc99bb55e1b0500",
+      "resource": "UI/Rival_brick"
+    },
+    {
+      "path": "rivals/hal.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Hatchet Hal, intense adult male racer with swept red hair, maroon-black tiger-stripe suit",
+      "kind": "portrait",
+      "sha256": "adbff37cec303c98035b894a82f2d2988bf9096cf098ff0b775ecbe2e4d06b89",
+      "resource": "UI/Rival_hal"
+    },
+    {
+      "path": "rivals/volta.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Volta, composed adult female engineer with dark skin, yellow-black chevron racing suit and protective goggles",
+      "kind": "portrait",
+      "sha256": "7d23a081bdf3b01dbb1b14472704999e15d860f2b270a7feff0d90e9fd5b8a49",
+      "resource": "UI/Rival_volta"
+    },
+    {
+      "path": "rivals/rosa.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Rivet Rosa, adult female mechanic with tied dark curls and freckles, pink-black checker racing suit",
+      "kind": "portrait",
+      "sha256": "226a425f21c9f574590028aef6280424a0553273db2575cb0538792ece98c047",
+      "resource": "UI/Rival_rosa"
+    },
+    {
+      "path": "rivals/dozer.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Dozer, broad adult male mechanic with close beard, lime-forest green paint-splattered work suit",
+      "kind": "portrait",
+      "sha256": "2c09a0a80c54c9bb000eeeca05dbeb67bd26fd8e59bc79ddec74de9835fd9a99",
+      "resource": "UI/Rival_dozer"
+    },
+    {
+      "path": "rivals/coil.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Coil, lean androgynous adult racer with short silver hair, white-black racing stripes and spider insignia",
+      "kind": "portrait",
+      "sha256": "4c0ca2fa1722529cb826d6ebc5a436855b8a11e764a92bc46c3b13a144f17089",
+      "resource": "UI/Rival_coil"
+    },
+    {
+      "path": "rivals/smokestack.png",
+      "size": [
+        512,
+        512
+      ],
+      "subject": "Smokestack, older adult male pit mechanic with grey moustache, gunmetal-black suit with subtle flame patches",
+      "kind": "portrait",
+      "sha256": "55768b07719dfbbffdd36d78f73842f45c5623be336cda15b14c668275f80abc",
+      "resource": "UI/Rival_smokestack"
+    },
+    {
+      "path": "achievements/first_fight.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "bronze achievement medal, hexagonal bolted border, Crossed combat gloves",
+      "kind": "badge",
+      "sha256": "14ee09d7f32f0b7578bbcd99ede67e090fdf6ddbea58db0ad0f9525bc204370b",
+      "resource": "UI/Achievement_first_fight"
+    },
+    {
+      "path": "achievements/first_win.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "bronze achievement medal, hexagonal bolted border, Winner cup with single star",
+      "kind": "badge",
+      "sha256": "c0d73b7fd1be5bdd72ee528b08342d5e236aba338d5b102468c470283adf8cec",
+      "resource": "UI/Achievement_first_win"
+    },
+    {
+      "path": "achievements/repair.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "bronze achievement medal, hexagonal bolted border, Wrench over bolted plate",
+      "kind": "badge",
+      "sha256": "6258b1f53296cf5c6cbdd2ff35e5f47ed9d91881e120ed1069bd8eaacef42b30",
+      "resource": "UI/Achievement_repair"
+    },
+    {
+      "path": "achievements/painted.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "bronze achievement medal, hexagonal bolted border, Spray paint can with colorful spray",
+      "kind": "badge",
+      "sha256": "0465662b7a70206ff05b45f740cdecb5a5a79a394dae91d56df43de667c52dd9",
+      "resource": "UI/Achievement_painted"
+    },
+    {
+      "path": "achievements/part_swap.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "bronze achievement medal, hexagonal bolted border, Gear and swap arrows",
+      "kind": "badge",
+      "sha256": "7ef21f7ea30332da1f1c0983e53cc12b9446ad4a93c8b7c36b06647895daa8a8",
+      "resource": "UI/Achievement_part_swap"
+    },
+    {
+      "path": "achievements/ten_wins.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Trophy engraved 10",
+      "kind": "badge",
+      "sha256": "9c007b902b98977370e1d478aedbd4412526200236e5a0d60d7ed20bc37a04d5",
+      "resource": "UI/Achievement_ten_wins"
+    },
+    {
+      "path": "achievements/perfect.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Bullseye with central star",
+      "kind": "badge",
+      "sha256": "2860a171516625b7ef5969949d177c8cc13df69907a7e9e37cc05cf3fcbcb096",
+      "resource": "UI/Achievement_perfect"
+    },
+    {
+      "path": "achievements/three_robots.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Three distinct robot silhouettes",
+      "kind": "badge",
+      "sha256": "c57210ab25239b83c9c3d0761b71ff311954060cb70e78b18ab8e87dba040078",
+      "resource": "UI/Achievement_three_robots"
+    },
+    {
+      "path": "achievements/level5.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Raised numeral 5 with upward chevrons",
+      "kind": "badge",
+      "sha256": "c9be5b565d95d8d19a55f59c23f4eb8f259fbdc44acb63b3d283de820c980afc",
+      "resource": "UI/Achievement_level5"
+    },
+    {
+      "path": "achievements/fusion.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Two gears merging into one glowing gear",
+      "kind": "badge",
+      "sha256": "363ff45f3baa5396080d4fca97b455302e1295e45da0ea4b5484e174546fab4c",
+      "resource": "UI/Achievement_fusion"
+    },
+    {
+      "path": "achievements/trader.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Three coins and exchange arrows",
+      "kind": "badge",
+      "sha256": "c7b2ccebde1944a744458fcc2b9273045c8dbccf9263c73af83b3b7f42736be0",
+      "resource": "UI/Achievement_trader"
+    },
+    {
+      "path": "achievements/mechanic.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Crossed wrenches and small gear",
+      "kind": "badge",
+      "sha256": "bf9013825ac23e8c13d2771483e11f1e576b22864bc246bf3f5081d9001f7e38",
+      "resource": "UI/Achievement_mechanic"
+    },
+    {
+      "path": "achievements/rival_hunter.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "silver achievement medal, hexagonal bolted border, Four stars around target",
+      "kind": "badge",
+      "sha256": "7950c26fc563657b0bbab026fc896356e20f417c27911463ffd9a6d76f5e16c1",
+      "resource": "UI/Achievement_rival_hunter"
+    },
+    {
+      "path": "achievements/fifty_wins.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Champion cup engraved 50",
+      "kind": "badge",
+      "sha256": "7a0ea048c518e82317b052f3e1d12a028a2cedae73343fe8d1044b5fdb59535f",
+      "resource": "UI/Achievement_fifty_wins"
+    },
+    {
+      "path": "achievements/perfect_ten.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Bullseye star engraved 10",
+      "kind": "badge",
+      "sha256": "c88a1171281c95c46c3d355eef15e007d8f4b039e569fc58c477ea2e33833aab",
+      "resource": "UI/Achievement_perfect_ten"
+    },
+    {
+      "path": "achievements/streak_ten.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Flaming victory laurel engraved 10",
+      "kind": "badge",
+      "sha256": "c674c883d024aed846ae69bb61af577124df437fa62e9ab8ddc63b15c283d8cb",
+      "resource": "UI/Achievement_streak_ten"
+    },
+    {
+      "path": "achievements/level_twenty.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Raised numeral 20 with upward chevrons",
+      "kind": "badge",
+      "sha256": "f716cc4f79d62aae987d68abb24e5fe349f7625c45a9c8d3fbcb627ce6076f04",
+      "resource": "UI/Achievement_level_twenty"
+    },
+    {
+      "path": "achievements/full_roster.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Eight small robot heads arranged around a crown",
+      "kind": "badge",
+      "sha256": "7479e5dcf1343f49b72f77c522f90e57254a4be9103c68bd9b1e3c2a691bcbe9",
+      "resource": "UI/Achievement_full_roster"
+    },
+    {
+      "path": "achievements/master_trader.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Coin stack with exchange arrows and numeral 25",
+      "kind": "badge",
+      "sha256": "4a4b7303a544c96eddfe84529e287ef0d3226d3274e368d87f7c6368c2aa80f0",
+      "resource": "UI/Achievement_master_trader"
+    },
+    {
+      "path": "achievements/rival_master.png",
+      "size": [
+        256,
+        256
+      ],
+      "subject": "gold achievement medal, hexagonal bolted border, Crown with twelve small stars",
+      "kind": "badge",
+      "sha256": "dc8b9fa2a04a8ea7ccc8bf7df714f8e25ae77c5eb3a1caeb43d605e356308933",
+      "resource": "UI/Achievement_rival_master"
+    },
+    {
+      "path": "menus/backgrounds/workshop-1920x1080.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "subject": "Robot combat workshop repair bay, hydraulic lift, partly repaired LOW WHEELED combat robot, tool walls, welding equipment, overhead work lamps, worn concrete steel floor, hazard yellow markings, dark quiet center for UI panels, detailed peripheral storytelling, no people, no text",
+      "kind": "background",
+      "sha256": "8c44df50aefc776aa4b33b172f860142be4582ecfb2c2efba9dace17f637df5b",
+      "resource": "UI/Bg_workshop"
+    },
+    {
+      "path": "menus/backgrounds/crew-1920x1080.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "subject": "Robot combat team crew room opening onto stadium pit lane, lockers, helmets, worn workbench, spare wheels, steel cabinets, red and blue accent lights, dark quiet center for profile UI overlay, industrial street atmosphere, no people, no text",
+      "kind": "background",
+      "sha256": "2937a4d25175fb1296e225098269f3f79b890d4e33d6802cbaff7395a15810bb",
+      "resource": "UI/Bg_crew"
+    },
+    {
+      "path": "menus/nine-slice/button-disabled.png",
+      "size": [
+        320,
+        112
+      ],
+      "subject": "Disabled UI button, horizontal rectangle, chamfered steel border, muted charcoal flat center, subdued grey trim, tiny corner bolts confined to corner margins, absolutely no text or icon, straight orthographic front view, center designed to stretch",
+      "kind": "button",
+      "sha256": "80a19e1563fc8f3bdce1cd883aaf43bcaf02fab7677193e21e5f7113e2feba2a",
+      "resource": "UI/Slice_button-disabled"
+    },
+    {
+      "path": "menus/nine-slice/button-primary.png",
+      "size": [
+        320,
+        112
+      ],
+      "subject": "Primary action UI button, horizontal rectangle, chamfered steel border, strong hazard-yellow flat center with restrained black edge stripes, tiny corner bolts confined to corners, absolutely no text or icon, straight orthographic front view, center designed to stretch",
+      "kind": "button",
+      "sha256": "8af64a235b0808a992833787e9689ca4b0320070a24ed6f8c7d5d8b22761e164",
+      "resource": "UI/Slice_button-primary"
+    }
+  ]
+}

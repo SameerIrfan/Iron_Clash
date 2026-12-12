@@ -69,6 +69,8 @@ namespace IronClash.Client
         }
 
         readonly List<HazardVisual> _hazards = new List<HazardVisual>();
+        readonly List<MeshRenderer> _casters = new List<MeshRenderer>();
+        readonly Dictionary<string, Mesh> _baked = new Dictionary<string, Mesh>();
         ArenaDef _arena;
         Style _style;
         Fx _fx;
@@ -125,7 +127,71 @@ namespace IronClash.Client
             BuildCrowd(h);
             BuildProps(h);
             foreach (var hz in _arena.Hazards) _hazards.Add(BuildHazard(hz));
+            Merge();
         }
+
+        /// <summary>
+        /// Far fewer draw calls: everything that never moves becomes four large meshes (one a side, so the sides out of view
+        /// are skipped), a hazard's spikes become one, and a saw's zones are drawn together.
+        /// </summary>
+        void Merge()
+        {
+            var moving = new HashSet<Transform>();
+            foreach (var v in _hazards)
+            {
+                foreach (var (saw, _) in v.Spinners)
+                {
+                    moving.Add(saw);
+                    foreach (var r in saw.GetComponentsInChildren<MeshRenderer>()) ZoneBaker.BakePart(r, _baked);
+                }
+                MergeSpikes(v);
+                foreach (var m in v.Movers) moving.Add(m.T);
+            }
+            var sides = new List<MeshRenderer>[4];
+            for (int i = 0; i < 4; i++) sides[i] = new List<MeshRenderer>();
+            foreach (var r in GetComponentsInChildren<MeshRenderer>())
+            {
+                bool still = r.enabled && ZoneBaker.CanMerge(r);
+                for (var t = r.transform; t != transform && still; t = t.parent) if (moving.Contains(t)) still = false;
+                if (!still) continue;
+                var c = r.bounds.center;
+                sides[Mathf.Abs(c.z) >= Mathf.Abs(c.x) ? (c.z >= 0f ? 0 : 2) : (c.x >= 0f ? 1 : 3)].Add(r);
+            }
+            for (int i = 0; i < 4; i++) Keep(ZoneBaker.Merge(sides[i], transform, "Side" + i));
+            foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                if (r.enabled && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) _casters.Add(r); // not the floor, not the originals
+            CastShadows();
+        }
+
+        /// <summary>The arena itself throws shadows on High only: drawing it a second time is most of what shadows cost.</summary>
+        void CastShadows()
+        {
+            var mode = GameSettings.GraphicsQuality == GameSettings.Quality.High
+                ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            foreach (var r in _casters) r.shadowCastingMode = mode;
+        }
+
+        void OnEnable() => GameSettings.Changed += CastShadows;
+        void OnDisable() => GameSettings.Changed -= CastShadows;
+
+        /// <summary>Plain movers of one hazard rise together, so they can be one mesh on one mover.</summary>
+        void MergeSpikes(HazardVisual v)
+        {
+            var plain = v.Movers.FindAll(m => m.T.childCount == 0 && m.T.TryGetComponent<MeshRenderer>(out var r) && ZoneBaker.CanMerge(r));
+            if (plain.Count < 2) return;
+            var root = new GameObject("Spikes").transform;
+            root.SetParent(transform, false);
+            float idle = plain[0].Idle;
+            root.position += Vector3.up * idle; // the parts lie at their idle height, and so does their new parent
+            var mesh = ZoneBaker.Merge(plain.ConvertAll(m => m.T.GetComponent<MeshRenderer>()), root, "Spikes");
+            Keep(mesh);
+            if (mesh == null) return;
+            v.Movers.RemoveAll(plain.Contains);
+            v.Movers.Add(new Mover { T = root, Rest = root.position - Vector3.up * idle, Idle = idle, Warn = plain[0].Warn });
+        }
+
+        void Keep(Mesh m) { if (m != null) _baked[m.GetInstanceID().ToString()] = m; }
+
 
         void BuildPerimeter(float h)
         {
@@ -371,8 +437,7 @@ namespace IronClash.Client
         /// <summary>A flat quad lying on the floor (faces up), or standing when rotated afterwards.</summary>
         static GameObject Flat(Transform parent, string name, Vector3 pos, Vector2 size, float yaw, Material mat)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(go.GetComponent<Collider>());
+            var go = Greybox.Primitive(PrimitiveType.Quad);
             go.name = name;
             go.transform.SetParent(parent, false);
             go.transform.SetPositionAndRotation(pos, Quaternion.Euler(90f, yaw, 0f));
@@ -449,8 +514,24 @@ namespace IronClash.Client
             }
         }
 
+        float _dim = -1f;
+
+        /// <summary>The Final Blow's look: the arena lights go down (0 = normal, 1 = the darkest), the robots stay lit.</summary>
+        public void Dim(float amount)
+        {
+            if (Mathf.Abs(amount - _dim) < 0.002f) return;
+            _dim = amount;
+            float k = 1f - 0.5f * amount;
+            RenderSettings.ambientSkyColor = _style.Ambient * k;
+            RenderSettings.ambientEquatorColor = _style.Equator * k;
+            RenderSettings.ambientGroundColor = _style.Ground * k;
+            if (_key != null) _key.intensity = _style.KeyIntensity * (1f - 0.35f * amount);
+            if (_cam != null) _cam.backgroundColor = _style.Background * (1f - 0.6f * amount);
+        }
+
         void OnDestroy()
         {
+            foreach (var m in _baked.Values) Destroy(m);
             RenderSettings.ambientMode = _oldMode;
             RenderSettings.ambientSkyColor = _oldSky;
             RenderSettings.ambientEquatorColor = _oldEquator;
@@ -465,6 +546,70 @@ namespace IronClash.Client
         }
 
         // ---------------------------------------------------------------- per frame
+
+        // ---------------------------------------------------------------- Scrap Rumble
+
+        // The pits: four dark bands along the walls, a hot edge where the floor ends, a flashing stripe where they will
+        // reach next, and a ring where the next robot will land. Made on first use, so a duel never builds them.
+        Transform[] _pit, _pitEdge, _pitWarn;
+        Transform _spawnMark;
+        Material _spawnMat;
+
+        /// <summary>
+        /// Shows the rumble's pits at their width (metres in from each wall; 0 = none), the warning band out to
+        /// <paramref name="warnWidth"/> (0 = none), and the next robot's landing spot (null = none) pulsing faster as
+        /// <paramref name="soon"/> goes from 0 to 1.
+        /// </summary>
+        public void Rumble(float width, float warnWidth, Vector3? spot, float soon)
+        {
+            float h = _arena.HalfSize;
+            if (_pit == null)
+            {
+                var pitMat = Overlay(new Color(0.01f, 0.01f, 0.012f, 0.97f), null);
+                var edgeMat = Overlay(new Color(1f, 0.32f, 0.05f, 0.9f), null, additive: true);
+                _pit = new Transform[4];
+                _pitEdge = new Transform[4];
+                _pitWarn = new Transform[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    _pit[i] = Flat(transform, "Pit", Vector3.zero, Vector2.one, 0f, pitMat).transform;
+                    _pitEdge[i] = Flat(transform, "PitEdge", Vector3.zero, Vector2.one, 0f, edgeMat).transform;
+                    _pitWarn[i] = Flat(transform, "PitWarning", Vector3.zero, Vector2.one, 0f, _overlayWarn).transform;
+                }
+                _spawnMat = Overlay(new Color(1f, 0.85f, 0.3f, 1f), Greybox.SoftDot, additive: true);
+                _spawnMark = Flat(transform, "DropInSpot", Vector3.zero, Vector2.one, 0f, _spawnMat).transform;
+            }
+            Band(_pit, width, 0.025f, h);
+            Band(_pitEdge, width > 0f ? 0.18f : 0f, 0.03f, h - width + 0.09f);
+            bool flash = Mathf.Repeat(Time.time * 5f, 1f) < 0.55f;
+            Band(_pitWarn, warnWidth > width && flash ? warnWidth - width : 0f, 0.028f, h - width);
+
+            _spawnMark.gameObject.SetActive(spot.HasValue);
+            if (spot.HasValue)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(5f, 16f, soon));
+                float size = Mathf.Lerp(3.6f, 2.4f, soon) + 0.3f * pulse;
+                _spawnMark.position = new Vector3(spot.Value.x, 0.035f, spot.Value.z);
+                _spawnMark.localScale = new Vector3(size, size, 1f);
+                _spawnMat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.3f, 0.45f + 0.55f * pulse));
+            }
+        }
+
+        /// <summary>
+        /// Lays four quads as a square ring of the given width whose outer edge is <paramref name="outer"/> from the centre.
+        /// </summary>
+        static void Band(Transform[] q, float width, float y, float outer)
+        {
+            bool on = width > 0.01f;
+            for (int i = 0; i < 4; i++) q[i].gameObject.SetActive(on);
+            if (!on) return;
+            float mid = outer - width * 0.5f, len = 2f * outer, len2 = 2f * (outer - width);
+            // North and south run the full length; east and west fit between them
+            q[0].position = new Vector3(0f, y, mid); q[0].localScale = new Vector3(len, width, 1f);
+            q[1].position = new Vector3(0f, y, -mid); q[1].localScale = new Vector3(len, width, 1f);
+            q[2].position = new Vector3(mid, y, 0f); q[2].localScale = new Vector3(width, Mathf.Max(0.01f, len2), 1f);
+            q[3].position = new Vector3(-mid, y, 0f); q[3].localScale = new Vector3(width, Mathf.Max(0.01f, len2), 1f);
+        }
 
         /// <summary>Updates hazard visuals from fight time. Same pure function as the simulation, so it never disagrees.</summary>
         public void Tick(float fightTime, bool fighting)
@@ -494,7 +639,11 @@ namespace IronClash.Client
 
                 if (phase == HazardPhase.Active && vent)
                     foreach (var pt in v.VentPoints)
-                        _fx.Fire(pt + Random.insideUnitSphere * v.Def.Radius * 0.6f + Vector3.up * 0.2f, Vector3.up * Random.Range(3f, 6f), 2);
+                    {
+                        // Tall flames standing on the vent, and now and then a fireball rolling up out of them
+                        if (Random.value < 0.65f) _fx.Flame(pt + Random.insideUnitSphere * v.Def.Radius * 0.5f + Vector3.up * 0.5f);
+                        if (Random.value < 0.2f) _fx.Fire(pt + Vector3.up * 0.8f, Vector3.up * Random.Range(2.5f, 4f), 1);
+                    }
             }
         }
     }

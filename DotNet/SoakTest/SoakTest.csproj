@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bot-vs-bot soak test on the real combat code. Run from the repo root: dotnet run -c Release, project DotNet/SoakTest,
+       then the match count (500) and the first seed after the separator. Exit code 1 when anything went wrong. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IronClash.Core\IronClash.Core.csproj" />
+  </ItemGroup>
+</Project>

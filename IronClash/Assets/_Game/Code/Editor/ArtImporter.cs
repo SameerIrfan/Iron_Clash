@@ -22,6 +22,42 @@ namespace IronClash.EditorTools
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith("Assets/_Game/Resources/Textures/T_Wear")) { OnPreprocessTexture_Wear((TextureImporter)assetImporter); return; }
+            if (assetPath.StartsWith("Assets/_Game/Art/AppIcon/"))
+            {
+                // The build scales these to every icon size
+                var icon = (TextureImporter)assetImporter;
+                icon.mipmapEnabled = false;
+                icon.alphaIsTransparency = true;
+                icon.npotScale = TextureImporterNPOTScale.None;
+                icon.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
+            if (assetPath.StartsWith("Assets/_Game/Resources/Vfx/"))
+            {
+                // Flipbook sheets (ArtSource/vfx): clamped so frames do not bleed, compressed for phones
+                var vfx = (TextureImporter)assetImporter;
+                vfx.textureType = TextureImporterType.Default;
+                vfx.wrapMode = TextureWrapMode.Clamp;
+                vfx.mipmapEnabled = true;
+                vfx.alphaSource = TextureImporterAlphaSource.FromInput;
+                vfx.alphaIsTransparency = true;
+                vfx.maxTextureSize = 1024;
+                vfx.textureCompression = TextureImporterCompression.Compressed;
+                return;
+            }
+            if (assetPath.StartsWith("Assets/_Game/Resources/Paint/"))
+            {
+                // Patterns repeat; the sticker sheet must not
+                var paint = (TextureImporter)assetImporter;
+                paint.textureType = TextureImporterType.Default;
+                paint.wrapMode = assetPath.Contains("/P_") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                paint.mipmapEnabled = true;
+                paint.alphaIsTransparency = true;
+                paint.anisoLevel = 4;
+                paint.maxTextureSize = 1024;
+                paint.textureCompression = TextureImporterCompression.Compressed;
+                return;
+            }
             bool hud = assetPath.StartsWith("Assets/_Game/Resources/HUD/");
             bool ui = assetPath.StartsWith("Assets/_Game/Resources/UI/");
             if (!hud && !ui) return;
@@ -40,6 +76,11 @@ namespace IronClash.EditorTools
                 }
                 // Full-screen backgrounds stay sharp at 1080p; everything else is small.
                 t.maxTextureSize = name.StartsWith("Bg_") || name == "Logo" ? 2048 : 512;
+                // Photographs, not line art: the smaller blocks would double their size for nothing visible
+                if (name.StartsWith("Bg_")) t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+                {
+                    name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.ASTC_6x6, compressionQuality = 100,
+                });
             }
             t.textureType = TextureImporterType.Sprite;
             t.spriteImportMode = SpriteImportMode.Single;
@@ -136,11 +177,19 @@ namespace IronClash.EditorTools
             m.importVisibility = false;
             m.animationType = ModelImporterAnimationType.None;
             m.importAnimation = false;
-            m.isReadable = false;
+            m.generateMeshLods = false; // Unity's leave out whole small parts; the models bring their own (DetailBuilder)
+            m.isReadable = true; // the game merges the paint zones and the arena's pieces (ZoneBaker)
             m.addCollider = false;
             m.meshCompression = ModelImporterMeshCompression.Medium;
             m.importNormals = ModelImporterNormals.Import;
             m.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+        }
+
+        /// <summary>Robots also carry the pieces they break into (Final Blow).</summary>
+        void OnPostprocessModel(GameObject model)
+        {
+            DetailBuilder.Build(model);
+            if (assetPath.StartsWith(RobotArt)) WreckBuilder.Build(model, context);
         }
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)

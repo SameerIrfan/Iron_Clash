@@ -11,7 +11,7 @@ import sys
 from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ART = os.path.join(ROOT, "Iron-Clash-Expansion-Pack", "Iron Clash Expansion", "robots")
+ART = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Expansion-Pack", "Iron Clash Expansion", "robots")
 
 
 def main():

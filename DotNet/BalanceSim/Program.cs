@@ -21,6 +21,10 @@ namespace IronClash.BalanceSim
     /// 3. Hit zones: share of damage landing on the front, sides and rear, and how much shields soak.
     /// Every pairing is played from both starting sides, on both arenas, by Normal and Hard bots in an even rotation.
     /// Writes Docs/balance/balance-report.md and CSVs.
+    ///
+    ///   BalanceSim 20                       20 matches per side, arena and pairing
+    ///   BalanceSim 20 --tuning my.txt out   try the balance numbers in a file; the report goes to the folder "out"
+    ///   BalanceSim --numbers                list every number a tuning file can change
     /// </summary>
     public static class Program
     {
@@ -31,6 +35,7 @@ namespace IronClash.BalanceSim
             public float FightSeconds;
             public float WinnerHealth;
             public double Front, Side, Rear, Soaked;
+            public int Combos, Counters;
         }
 
         static readonly int MaxTicks = (int)((SimConstants.CountdownSeconds + SimConstants.MatchSeconds + SimConstants.FinalBlowSeconds + 1f) * SimConstants.TickRate);
@@ -46,6 +51,7 @@ namespace IronClash.BalanceSim
                 Simulation.Step(s, bot0.Think(s), bot1.Think(s));
                 foreach (var e in s.Events)
                 {
+                    if (e.Type == SimEventType.Combo) { if (e.Zone == HitZone.Rear) r.Counters++; else r.Combos++; }
                     if (e.Type != SimEventType.WeaponHit && e.Type != SimEventType.ContinuousHit) continue;
                     double total = e.Amount + e.Absorbed;
                     if (e.Zone == HitZone.Front) r.Front += total; else if (e.Zone == HitZone.Side) r.Side += total; else r.Rear += total;
@@ -64,6 +70,7 @@ namespace IronClash.BalanceSim
             public string A, B;
             public int WinsA, WinsB, Draws, Knockouts, Matches;
             public double FightSeconds, WinnerHealth, Front, Side, Rear, Soaked;
+            public int Combos, Counters;
             public double WinRateA => Matches == 0 ? 0 : (WinsA + 0.5 * Draws) / Matches;
         }
 
@@ -105,6 +112,7 @@ namespace IronClash.BalanceSim
                 ps.FightSeconds += r.FightSeconds;
                 ps.WinnerHealth += r.WinnerHealth;
                 ps.Front += r.Front; ps.Side += r.Side; ps.Rear += r.Rear; ps.Soaked += r.Soaked;
+                ps.Combos += r.Combos; ps.Counters += r.Counters;
                 if (r.Reason == WinReason.Destroyed) ps.Knockouts++;
                 if (r.Winner < 0) ps.Draws++;
                 else if (r.Winner == aSlot) ps.WinsA++;
@@ -115,9 +123,18 @@ namespace IronClash.BalanceSim
         public static int Main(string[] args)
         {
             int perSide = args.Length > 0 && int.TryParse(args[0], out var n) ? n : 10;
+            if (args.Contains("--numbers")) { Console.Write(Tuning.Template()); return 0; }
             string repo = FindRepoRoot();
             string outDir = Path.Combine(repo, "Docs", "balance");
+            int t = Array.IndexOf(args, "--tuning");
+            if (t >= 0)
+            {
+                if (t + 2 >= args.Length) { Console.WriteLine("Use: --tuning <file> <report folder>"); return 2; }
+                if (!Tuning.Apply(File.ReadAllText(args[t + 1]), out string problem)) { Console.WriteLine($"{args[t + 1]}: {problem}"); return 1; }
+                outDir = args[t + 2]; // never over the real report
+            }
             Directory.CreateDirectory(outDir);
+            if (args.Contains("--rumble")) return RumbleSim.Run(perSide, outDir);
             var started = DateTime.UtcNow;
             var robots = GameData.Robots.ToList();
             var addOns = GameData.AllAddOns().ToList();
@@ -199,6 +216,13 @@ namespace IronClash.BalanceSim
             {
                 double soaked = shieldPairs.Sum(p => p.Soaked), shieldTotal = Math.Max(1, shieldPairs.Sum(p => p.Front + p.Side + p.Rear));
                 md.AppendLine($"- In matches with a shield fitted, shields soaked **{(soaked / shieldTotal).ToString("P0", inv)}** of all hit damage");
+            }
+            {
+                // Combos: two weapons in quick succession, or a strike straight after a block (both robots together)
+                var withWeapon = addOnPairs.Select(x => x.ps).Where(p => !shieldNames.Contains(p.A) && !shieldNames.Contains(p.B)).ToList();
+                double minutes = Math.Max(1e-6, withWeapon.Sum(p => p.FightSeconds) / 60.0), shieldMinutes = Math.Max(1e-6, shieldPairs.Sum(p => p.FightSeconds) / 60.0);
+                md.AppendLine($"- Combos a minute, both robots together: **{(withWeapon.Sum(p => p.Combos) / minutes).ToString("0.0", inv)}** with two add-on weapons; " +
+                              $"counters **{(shieldPairs.Sum(p => p.Counters) / shieldMinutes).ToString("0.0", inv)}** with a shield fitted; none with base weapons only");
             }
             md.AppendLine();
             md.AppendLine("## Roster (base weapons, no add-ons)");

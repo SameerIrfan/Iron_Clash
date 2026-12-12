@@ -1,5 +1,5 @@
 """
-Robot "Riveter" (Brawler, Rare, wheels in the owner's art) from Iron-Clash-Expansion-Pack/robots/riveter.
+Robot "Riveter" (Brawler, Rare, wheels in the owner's art) from ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/riveter.
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_riveter.py -- --out <repo root>
 

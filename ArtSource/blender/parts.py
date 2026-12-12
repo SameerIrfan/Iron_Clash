@@ -29,6 +29,10 @@ ZONES = {
 }
 
 
+# True while a model is built again for far away (robot_common.run): the same parts, fewer bevels and facets
+DISTANT = False
+
+
 def material(zone):
     name = "M_" + zone.capitalize()
     mat = bpy.data.materials.get(name)
@@ -54,6 +58,10 @@ def _finish(obj, zone, bevel=0.0, segments=2, name=None):
         obj.name = name
         obj.data.name = name
     obj["zone"] = zone
+    if DISTANT:
+        segments = 1
+        if bevel <= 0.02:
+            bevel = 0.0
     obj.data.materials.clear()
     obj.data.materials.append(material(zone))
     if bevel > 0:
@@ -94,15 +102,17 @@ def _link(obj, parent):
 # ---------------------------------------------------------------- primitives
 
 
-def box(size, loc, zone="primary", bevel=0.03, rot=(0, 0, 0), parent=None, name=None):
+def box(size, loc, zone="primary", bevel=0.03, rot=(0, 0, 0), parent=None, name=None, segments=2):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     obj = bpy.context.active_object
     obj.scale = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    return _link(_finish(obj, zone, bevel, name=name), parent)
+    return _link(_finish(obj, zone, bevel, segments, name), parent)
 
 
 def cylinder(radius, depth, loc, zone="metal", axis="Z", verts=16, bevel=0.01, parent=None, name=None):
+    if DISTANT:
+        verts, bevel = max(5 if verts > 6 else 4, round(verts * 0.6)), 0.0
     rot = {"X": (0, math.radians(90), 0), "Y": (math.radians(90), 0, 0), "Z": (0, 0, 0)}[axis]
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot)
     obj = bpy.context.active_object
@@ -189,8 +199,9 @@ def race_wheel(radius, width, loc, name="Wheel", parent=None):
     side = 1 if loc[0] > 0 else -1
     tyre = cylinder(radius, width, loc, "rubber", axis="X", verts=20, bevel=0.035, name=name)
     parts_ = []
-    for i in range(22):  # shallow tread blocks: grip texture, not gear teeth
-        ang = i / 22 * math.tau
+    treads = 10 if DISTANT else 22
+    for i in range(treads):  # shallow tread blocks: grip texture, not gear teeth
+        ang = i / treads * math.tau
         y, z = math.cos(ang) * radius, math.sin(ang) * radius
         parts_.append(box((width * 0.78, 0.05, 0.018), (loc[0], loc[1] + y, loc[2] + z), "rubber", bevel=0.0, rot=(ang + math.pi / 2, 0, 0)))
     rim_x = loc[0] + side * width * 0.08
@@ -252,7 +263,7 @@ def piston(start, end, radius=0.04, parent=None):
     objs = []
     for (p0, p1, r, zone) in ((a, mid, radius, "secondary"), (mid, b, radius * 0.55, "accent")):
         seg = Vector(p1) - Vector(p0)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=r, depth=seg.length, location=(Vector(p0) + Vector(p1)) / 2)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=6 if DISTANT else 12, radius=r, depth=seg.length, location=(Vector(p0) + Vector(p1)) / 2)
         obj = bpy.context.active_object
         obj.rotation_mode = "QUATERNION"
         obj.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(direction)

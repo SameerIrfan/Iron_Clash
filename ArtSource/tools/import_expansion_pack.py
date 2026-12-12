@@ -1,5 +1,5 @@
 """
-Imports the owner's expansion art pack (Iron-Clash-Expansion-Pack) into the Unity project: the pieces the battle
+Imports the owner's expansion art pack (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack) into the Unity project: the pieces the battle
 uses now go into Assets/_Game/Resources/HUD/Pack (portraits, banners, bars, status icons, touch controls).
 
   python ArtSource/tools/import_expansion_pack.py
@@ -18,8 +18,8 @@ import shutil
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-PACK = os.path.join(ROOT, "Iron-Clash-Expansion-Pack", "Iron Clash Expansion")
-BROADCAST = os.path.join(ROOT, "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game")
+PACK = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Expansion-Pack", "Iron Clash Expansion")
+BROADCAST = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game")
 OUT = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "HUD", "Pack")
 UI = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "UI")
 
@@ -100,6 +100,7 @@ def import_menu_kit():
         shutil.copy2(os.path.join(nine, fname), os.path.join(UI, name + ".png"))
         b = info["fixed_insets_px"]
         lines.append(f"{name} {b['left']} {b['bottom']} {b['right']} {b['top']}")
+    lines.append("Slice_callout 100 32 100 32")  # drawn by make_callout_plate.py, not part of the pack
     open(os.path.join(UI, "slices.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 
     def folder(src, prefix):
@@ -109,6 +110,16 @@ def import_menu_kit():
                 shutil.copy2(os.path.join(d, f), os.path.join(UI, prefix + f))
 
     folder("menus/icons", "Icon_")
+    # Supplemental art: optional until the generated pack has been installed.
+    for source, prefix in (("rivals", "Rival_"), ("challenges", "Challenge_"),
+                           ("battle/traits", "Trait_"), ("achievements", "Achievement_")):
+        if os.path.isdir(os.path.join(PACK, source)):
+            folder(source, prefix)
+    for shield in ("front-shield", "wrap-armour"):
+        source = os.path.join(PACK, "shields", shield, shield + "-inventory-768.png")
+        if os.path.isfile(source):
+            shutil.copy2(source, os.path.join(UI, "AddOn_" + shield.replace("-", "") + ".png"))
+
     folder("economy/currencies", "Currency_")
     folder("economy/rarity", "Rarity_")
     folder("menus/avatars", "Avatar_")

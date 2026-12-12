@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace IronClash.Client
 {
     /// <summary>
-    /// Battle HUD built from the owner's broadcast art pack (Iron-Clash-Broadcast-Art-Pack, imported by
+    /// Battle HUD built from the owner's broadcast art pack (ArtSource/OwnerArtPacks/Iron-Clash-Broadcast-Art-Pack, imported by
     /// ArtSource/tools/import_broadcast_pack.py into Resources/HUD/Pack). The frames carry no baked text: names,
     /// health, time and round are live. Positions inside each frame come from the measured layout.json, so the
     /// text and health sit exactly in the frame's dark fields. Left = player (red corner), right = opponent (blue).
@@ -32,6 +32,9 @@ namespace IronClash.Client
             public float Shown = 1f;
             public bool Right;
             public Image Burning, Stunned, Slowed;
+            /// <summary>One badge per area (weapon, drive, power, armour), shown once it is damaged: amber, then blinking red when failing.</summary>
+            public Image[] Area;
+            public Text[] AreaText;
         }
 
         Side _left, _right;
@@ -129,6 +132,34 @@ namespace IronClash.Client
             s.Burning = Status("burning", 0);
             s.Stunned = Status("stunned", 1);
             s.Slowed = Status("slowed", 2);
+
+            // Area badges on a second row
+            const float bw = 84f, bh = 32f;
+            float bx0 = right ? (l.name[0] + l.name[2]) * FrameScale - bw : l.name[0] * FrameScale;
+            s.Area = new Image[4];
+            s.AreaText = new Text[4];
+            string[] keys = { "weapon", "drive", "power", "armour" };
+            for (int i = 0; i < 4; i++)
+            {
+                var img = MakeImage("Area_" + keys[i], null, root, new Vector2(0f, 1f), new Vector2(bx0 + (right ? -i : i) * (bw + 6f), y - icon - 8f), new Vector2(bw, bh));
+                img.enabled = false;
+                var go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(img.rectTransform, false);
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var t = go.GetComponent<Text>();
+                t.font = _font != null ? _font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                t.fontSize = 20;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.color = new Color(0.08f, 0.08f, 0.09f);
+                t.raycastTarget = false;
+                t.text = UI.L.T("battle.area." + keys[i]);
+                t.enabled = false;
+                s.Area[i] = img;
+                s.AreaText[i] = t;
+            }
             return s;
         }
 
@@ -191,15 +222,17 @@ namespace IronClash.Client
         }
 
         /// <summary>Sets the robots shown on each side. Colour is the corner: "red" or "blue".</summary>
-        public void SetRobots(string leftName, string leftColour, string rightName, string rightColour)
+        /// <summary>A rival's name, when given, is shown over the robot's, which goes smaller on a second line.</summary>
+        public void SetRobots(string leftName, string leftColour, string rightName, string rightColour, string rightDriver = null)
         {
-            Apply(_left, leftName, leftColour);
-            Apply(_right, rightName, rightColour);
+            Apply(_left, leftName, leftColour, null);
+            Apply(_right, rightName, rightColour, rightDriver);
         }
 
-        void Apply(Side s, string robot, string colour)
+        void Apply(Side s, string robot, string colour, string driver)
         {
-            s.Name.text = robot;
+            s.Name.supportRichText = true;
+            s.Name.text = driver == null ? robot : driver + "\n<size=20>" + robot + "</size>";
             // The pack's portrait in the corner's colour, otherwise our own render.
             var sprite = Resources.Load<Sprite>($"{Dir}Portrait_{robot.Replace(" ", "").ToLowerInvariant()}_{colour}");
             if (sprite == null) sprite = Resources.Load<Sprite>($"{Dir}Render_{robot}_{colour}");
@@ -237,14 +270,31 @@ namespace IronClash.Client
             s.Burning.enabled = live && r.BurnTimer > 0f;
             s.Stunned.enabled = live && r.StunTimer > 0f;
             s.Slowed.enabled = live && r.SlowTimer > 0f;
+            if (r.Wear == null) return;
+            for (int i = 0; i < 4; i++)
+            {
+                int level = live ? Malfunctions.Level(r.Wear[i]) : 0;
+                s.Area[i].enabled = s.AreaText[i].enabled = level > 0;
+                if (level == 0) continue;
+                // A flash of white while the area is acting up right now (stall, power cut, weapon cut-out)
+                bool acting = (i == 0 && r.WeaponCutTimer > 0f) || (i == 1 && r.StallTimer > 0f) || (i == 2 && r.PowerCutTimer > 0f);
+                var c = acting ? Color.white : level == 2 ? new Color(1f, 0.32f, 0.25f) : new Color(1f, 0.74f, 0.2f);
+                if (level == 2 && !acting) c.a = 0.6f + 0.4f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f));
+                s.Area[i].color = c;
+            }
         }
 
-        public void SetTime(float secondsLeft)
+        /// <summary>Red for the last seconds.</summary>
+        public void SetTime(float secondsLeft, bool late = false)
         {
             int t = Mathf.Max(0, Mathf.CeilToInt(secondsLeft));
+            _timer.color = late ? new Color(1f, 0.3f, 0.22f) : new Color(0.97f, 0.97f, 0.98f);
             _timer.text = $"{t / 60:00}:{t % 60:00}";
         }
 
         public void SetRound(int round) => _round.text = UI.L.T("battle.round", round);
+
+        /// <summary>Any text in the round label's place (a rumble shows how many robots are left).</summary>
+        public void SetLabel(string text) => _round.text = text;
     }
 }

@@ -90,17 +90,36 @@ namespace IronClash.Client.UI
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
             t.text = key == null ? "" : L.T(key, args);
+            // Text laid straight on a screen's background art gets a dark edge, or it is lost on busy pictures (phone test, 6 Dec 2026)
+            if (ScreenRoots.Contains(parent)) Outline(t);
             return t;
         }
+
+        /// <summary>The roots of open screens; text placed directly on one sits on background art.</summary>
+        public static readonly System.Collections.Generic.HashSet<Transform> ScreenRoots = new System.Collections.Generic.HashSet<Transform>();
+
+        /// <summary>Gives text a dark edge so it reads on any picture; safe to call twice.</summary>
+        public static Outline Outline(Text t, float distance = 2f)
+        {
+            var o = t.GetComponent<Outline>();
+            if (o == null) o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            o.effectDistance = new Vector2(distance, -distance);
+            return o;
+        }
+
+        public static readonly Color Primary = new Color(1f, 0.86f, 0.45f);
+        /// <summary>Text on the hazard-yellow primary button.</summary>
+        public static readonly Color OnPrimary = new Color(0.09f, 0.08f, 0.06f);
 
         /// <summary>A menu-kit button: sliced normal and pressed art, a localised label, and an optional icon.</summary>
         public static UButton MakeButton(string name, RectTransform parent, string key, Action onClick, Vector2 anchor, Vector2 pos, Vector2 size, string icon = null, bool primary = false)
         {
-            var img = Img(name, parent, "Slice_button", anchor, pos, size, raycast: true);
-            if (primary) img.color = new Color(1f, 0.86f, 0.45f); // the main action reads warmer
+            // The main action is the hazard-yellow button
+            var img = Img(name, parent, primary ? "Slice_button-primary" : "Slice_button", anchor, pos, size, raycast: true);
             var b = img.gameObject.AddComponent<UButton>();
             b.transition = Selectable.Transition.SpriteSwap;
-            b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = img.sprite };
+            b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
             b.onClick.AddListener(() => { GameAudio.Play(primary ? "ui_confirm" : "ui_click", ui: true); onClick?.Invoke(); });
             float iconSize = size.y * 0.62f;
             float textLeft = 0f;
@@ -111,8 +130,11 @@ namespace IronClash.Client.UI
             }
             var label = Label("Label", img.rectTransform, key, Mathf.RoundToInt(size.y * 0.36f), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(textLeft * 0.5f, 0f), new Vector2(size.x - textLeft - 24f, size.y));
             label.fontStyle = FontStyle.Bold;
+            if (primary) label.color = OnPrimary;
             return b;
         }
+
+        static bool IsPrimary(UButton b) { var g = b.GetComponent<UImage>(); return g != null && g.sprite != null && g.sprite.name == "Slice_button-primary"; }
 
         /// <summary>A square button showing only an icon (back, settings, pause).</summary>
         public static UButton IconButton(string name, RectTransform parent, string icon, Action onClick, Vector2 anchor, Vector2 pos, Vector2 size)
@@ -120,19 +142,75 @@ namespace IronClash.Client.UI
             var img = Img(name, parent, "Slice_button", anchor, pos, size, raycast: true);
             var b = img.gameObject.AddComponent<UButton>();
             b.transition = Selectable.Transition.SpriteSwap;
-            b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = img.sprite };
+            b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
             b.onClick.AddListener(() => { GameAudio.Play(icon == "Icon_back" || icon == "Icon_close" ? "ui_back" : "ui_click", ui: true); onClick?.Invoke(); });
             Img("Icon", img.rectTransform, icon, new Vector2(0.5f, 0.5f), Vector2.zero, size * 0.72f);
             return b;
         }
 
-        /// <summary>Greys a button out (disabled state for kits without disabled art).</summary>
+        /// <summary>Makes a card or tab pressable, with the click every button has.</summary>
+        public static UButton Clickable(UImage img, Action onClick)
+        {
+            var b = img.gameObject.AddComponent<UButton>();
+            b.onClick.AddListener(() => { GameAudio.Play("ui_click", ui: true); onClick(); });
+            return b;
+        }
+
+        /// <summary>
+        /// A list that scrolls when it is taller than its place: from <paramref name="top"/> below the parent's top down to
+        /// <paramref name="bottom"/> above its foot. Returns where to build (origin top-left). A screen that rebuilds itself
+        /// passes back the position it was told by <paramref name="moved"/>.
+        /// </summary>
+        public static RectTransform Scroll(string name, RectTransform parent, float left, float top, float width, float bottom, float height, float at = 0f, Action<float> moved = null)
+        {
+            var window = Img(name, parent, null, new Vector2(0f, 1f), Vector2.zero, Vector2.zero, raycast: true);
+            window.color = Color.clear; // what a drag between the cards takes hold of
+            var rt = window.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(left + width, -top);
+            window.gameObject.AddComponent<RectMask2D>();
+            var content = Rect("Content", rt, new Vector2(0f, 1f), new Vector2(0f, at), new Vector2(width, height));
+
+            var bar = Img("Bar", rt, null, new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+            bar.color = new Color(0f, 0f, 0f, 0.45f);
+            bar.rectTransform.anchorMin = new Vector2(1f, 0f);
+            bar.rectTransform.anchorMax = Vector2.one;
+            bar.rectTransform.offsetMin = new Vector2(-8f, 0f);
+            bar.rectTransform.offsetMax = Vector2.zero;
+            var handle = Img("Handle", bar.rectTransform, null, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            handle.color = Hazard;
+            var sb = bar.gameObject.AddComponent<Scrollbar>();
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            sb.handleRect = handle.rectTransform;
+            sb.transition = Selectable.Transition.None;
+            sb.interactable = false;
+
+            var list = window.gameObject.AddComponent<ScrollRect>();
+            list.content = content;
+            list.viewport = rt;
+            list.horizontal = false;
+            list.movementType = ScrollRect.MovementType.Clamped;
+            list.scrollSensitivity = 60f;
+            list.verticalScrollbar = sb;
+            list.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            if (moved != null) list.onValueChanged.AddListener(_ => moved(content.anchoredPosition.y));
+            return content;
+        }
+
+        /// <summary>
+        /// Turns a button off or back on. A kit button shows the disabled art (its sprite swap); anything else is greyed out.
+        /// </summary>
         public static void SetEnabled(UButton b, bool on)
         {
             b.interactable = on;
             var g = b.GetComponent<UImage>();
-            g.color = on ? Color.white : new Color(0.55f, 0.55f, 0.58f, 0.85f);
-            foreach (var t in b.GetComponentsInChildren<Text>()) t.color = on ? TextColour : Muted;
+            bool art = b.transition == Selectable.Transition.SpriteSwap && b.spriteState.disabledSprite != null && b.spriteState.disabledSprite.name == "Slice_button-disabled";
+            g.color = on || art ? Color.white : new Color(0.55f, 0.55f, 0.58f, 0.85f);
+            foreach (var t in b.GetComponentsInChildren<Text>()) t.color = on ? (IsPrimary(b) ? OnPrimary : TextColour) : Muted;
+            foreach (var i in b.GetComponentsInChildren<UImage>())
+                if (i != g) i.color = on ? Color.white : new Color(1f, 1f, 1f, 0.45f); // the icon fades with it
         }
     }
 }

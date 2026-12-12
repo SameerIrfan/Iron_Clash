@@ -39,8 +39,15 @@ namespace IronClash.Core.Data
         Continuous
     }
 
-    /// <summary>Secondary effect a weapon can apply.</summary>
-    public enum WeaponEffect { None, Stun, Slow, Burn }
+    /// <summary>
+    /// The weapon's own trait. What <see cref="WeaponDef.EffectStrength"/> means depends on it:
+    /// Stun: seconds frozen. Slow: share of top speed lost. Burn: fire damage per second.
+    /// Interrupt: none (a hit cancels the target's wind-up and boost). WallSlam: share of the hit dealt again if the target hits a wall.
+    /// Expose: seconds the target's next hit lands as a rear hit. Charge: extra damage at full speed.
+    /// Unbalance: seconds the target turns at half speed. Drain: energy taken per hit (the attacker gets two thirds).
+    /// Bite: extra damage after cutting the same robot for <c>BiteSeconds</c>. Gyro: share of knockback the carrier shrugs off.
+    /// </summary>
+    public enum WeaponEffect { None, Stun, Slow, Burn, Interrupt, WallSlam, Expose, Charge, Unbalance, Drain, Bite, Gyro }
 
     /// <summary>The eight GDD robot attributes (GDD 3.1).</summary>
     [Serializable]
@@ -72,8 +79,14 @@ namespace IronClash.Core.Data
         public Tier Tier;
         public DriveType Drive;
         public RobotStats Stats;
-        /// <summary>Collision radius in metres.</summary>
+        /// <summary>Rough size in metres (hazards, bots' spacing, cameras). Collisions and reach use the footprint below.</summary>
         public float Radius;
+        /// <summary>Footprint of the body, measured from the model (Combat.Hull).</summary>
+        public HullBox Body;
+        /// <summary>Footprint of a weapon that sits low at the front (claws, wedge, lance, saw, forks); empty if none.</summary>
+        public HullBox Nose;
+        /// <summary>How far the robot reaches forward from its centre: where its weapons' reach is measured from.</summary>
+        public float Front => Nose.HalfWidth > 0f && Nose.Front > Body.Front ? Nose.Front : Body.Front;
         /// <summary>Mass in kg, used for collision response.</summary>
         public float Mass;
         /// <summary>The weapon built into the chassis (as in the robot's art). Fires with the Primary button.</summary>
@@ -86,6 +99,15 @@ namespace IronClash.Core.Data
 
         public bool CanMount(WeaponDef weapon) => weapon != null && weapon.Class <= Stats.WeaponCapacity;
         public bool CanMount(AddOnDef addOn) => addOn != null && addOn.Class <= Stats.WeaponCapacity;
+    }
+
+    /// <summary>A box in the robot's own space (metres, forward positive): half its width, and its back and front edges.</summary>
+    [Serializable]
+    public struct HullBox
+    {
+        public float HalfWidth, Back, Front;
+
+        public HullBox(float halfWidth, float back, float front) { HalfWidth = halfWidth; Back = back; Front = front; }
     }
 
     /// <summary>Damage multipliers by hit zone, applied before armour and shields.</summary>
@@ -155,16 +177,16 @@ namespace IronClash.Core.Data
         public float Cooldown;
         /// <summary>Seconds from button press to hit (Burst only).</summary>
         public float Windup;
-        /// <summary>Reach in metres beyond the attacker's own radius.</summary>
+        /// <summary>Reach in metres beyond the front of the robot carrying it (RobotDef.Front): how far its strike lands.</summary>
         public float Range;
-        /// <summary>Full width of the hit cone in degrees, centred on the robot's heading.</summary>
+        /// <summary>Full width of the strike in degrees, centred on the robot's heading (the target's footprint must enter it).</summary>
         public float ArcDegrees;
         /// <summary>Knockback strength (m/s added to the target at stability 100).</summary>
         public float Impact;
         /// <summary>Energy per hit (Burst) or per second (Continuous).</summary>
         public float EnergyCost;
         public WeaponEffect Effect;
-        /// <summary>Stun seconds, slow fraction, or burn damage per second, depending on Effect.</summary>
+        /// <summary>How strong the trait is; its meaning depends on Effect (see <see cref="WeaponEffect"/>).</summary>
         public float EffectStrength;
         /// <summary>Extra damage multiplier against armour (drill-style weapons).</summary>
         public float ArmourPierce;

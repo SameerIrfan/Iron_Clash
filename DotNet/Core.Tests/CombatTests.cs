@@ -33,16 +33,86 @@ namespace IronClash.Core.Tests
         {
             var r0 = s.Robots[0];
             var r1 = s.Robots[1];
-            r0.Pos = new Vec2(0f, -0.5f * (r0.Radius + r1.Radius + gap));
-            r1.Pos = new Vec2(0f, 0.5f * (r0.Radius + r1.Radius + gap));
+            r0.Pos = new Vec2(0f, -0.5f * (r0.Def.Front + r1.Def.Front + gap));
+            r1.Pos = new Vec2(0f, 0.5f * (r0.Def.Front + r1.Def.Front + gap));
             r0.Heading = 0f;
             r1.Heading = FMath.Pi;
             r0.Vel = r1.Vel = r0.Knock = r1.Knock = Vec2.Zero;
         }
 
+        /// <summary>Moves robot 1 along the line so the clear space between the footprints is <paramref name="gap"/>,
+        /// whichever way robot 1 is turned.</summary>
+        public static void Place(MatchState s, float gap)
+        {
+            var r0 = s.Robots[0];
+            var r1 = s.Robots[1];
+            r1.Pos = r0.Pos + new Vec2(0f, 1f) * (Hull.Support(r0, new Vec2(0f, 1f)) + Hull.Support(r1, new Vec2(0f, -1f)) + gap);
+        }
+
         public static void Run(MatchState s, int ticks, InputCmd a, InputCmd b)
         {
             for (int i = 0; i < ticks && !s.IsOver; i++) Simulation.Step(s, a, b);
+        }
+    }
+
+    [TestFixture]
+    public class EffectTests
+    {
+        /// <summary>Robot 1 has just been lit by a vent in Furnace Pit, with robot 0 far away.</summary>
+        static MatchState Lit()
+        {
+            var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer), Arenas.FurnacePit);
+            HazardDef vent = null;
+            foreach (var h in s.Arena.Hazards) if (h.Type == HazardType.FlameVent) { vent = h; break; }
+            for (int i = 0; i < 50 * 60 && s.Robots[1].BurnTimer <= 0f; i++)
+            {
+                s.Robots[1].Pos = vent.Center;
+                s.Robots[1].Vel = s.Robots[1].Knock = Vec2.Zero;
+                s.Robots[0].Pos = new Vec2(-vent.Center.X, -vent.Center.Y);
+                Simulation.Step(s, InputCmd.Idle, InputCmd.Idle);
+            }
+            Assert.That(s.Robots[1].BurnTimer, Is.GreaterThan(0f));
+            return s;
+        }
+
+        [Test]
+        public void Fire_from_a_vent_is_nobodys_damage()
+        {
+            var s = Lit();
+            var r = s.Robots[1];
+            r.Pos = Vec2.Zero;
+            float taken = r.DamageTaken;
+            Simulation.Step(s, InputCmd.Idle, InputCmd.Idle);
+            Assert.That(r.DamageTaken, Is.GreaterThan(taken));
+            Assert.That(s.Robots[0].DamageDealt, Is.EqualTo(0f));
+            Assert.That(r.EnvironmentDamageTaken, Is.EqualTo(r.DamageTaken).Within(0.01f));
+        }
+
+        [Test]
+        public void A_slow_that_has_run_out_does_not_come_back_with_the_next_one()
+        {
+            var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.Chainsaw), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
+            TestMatches.FaceOff(s, 0.1f);
+            var foe = s.Robots[1];
+            foe.SlowTimer = 0f;
+            foe.SlowFraction = 0.9f; // left over from an earlier, stronger slow
+            for (int i = 0; i < 10; i++) Simulation.Step(s, new InputCmd(0, 0, InputButtons.Primary), InputCmd.Idle);
+            Assert.That(foe.SlowTimer, Is.GreaterThan(0f));
+            Assert.That(foe.SlowFraction, Is.EqualTo(GameData.Weapon(WeaponType.Chainsaw).EffectStrength).Within(0.001f));
+        }
+
+        [Test]
+        public void A_weaker_flame_does_not_cool_a_hotter_fire()
+        {
+            var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.Flamethrower), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
+            TestMatches.FaceOff(s, 0.1f);
+            var foe = s.Robots[1];
+            foe.BurnTimer = 1f;
+            foe.BurnDps = 500f;
+            foe.BurnFromHazard = true;
+            Simulation.Step(s, new InputCmd(0, 0, InputButtons.Primary), InputCmd.Idle);
+            Assert.That(foe.BurnDps, Is.EqualTo(500f));
+            Assert.That(foe.BurnFromHazard, Is.True);
         }
     }
 
@@ -78,13 +148,31 @@ namespace IronClash.Core.Tests
         public void Hammer_hits_in_reach_and_armour_reduces_damage()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
-            TestMatches.FaceOff(s, 0.8f);
+            TestMatches.FaceOff(s, 0.1f);
             var target = s.Robots[1];
             float before = target.Health;
             TestMatches.Run(s, 30, Hammer, InputCmd.Idle); // 0.45 s wind-up fits in 30 ticks
             float expected = GameData.Weapon(WeaponType.SledgeHammer).Damage * 100f / (100f + target.Stats.Armour);
             Assert.That(before - target.Health, Is.EqualTo(expected).Within(0.5f));
             Assert.That(s.Robots[0].DamageDealt, Is.EqualTo(expected).Within(0.5f));
+        }
+
+        [Test]
+        public void Timeout_breakdown_follows_the_published_weights()
+        {
+            var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
+            RobotSim a = s.Robots[0], b = s.Robots[1];
+            var (_, evenDamage, evenPressure) = Scoring.Breakdown(a, b); // nothing happened yet: shared equally
+            Assert.That(evenDamage, Is.EqualTo(0.175f).Within(0.0001f));
+            Assert.That(evenPressure, Is.EqualTo(0.075f).Within(0.0001f));
+            a.Health = a.MaxHealth * 0.5f;
+            a.DamageDealt = 300f; b.DamageDealt = 100f;
+            a.PressureTime = 5f; b.PressureTime = 15f;
+            var (health, damage, pressure) = Scoring.Breakdown(a, b);
+            Assert.That(health, Is.EqualTo(0.25f).Within(0.0001f));
+            Assert.That(damage, Is.EqualTo(0.2625f).Within(0.0001f));
+            Assert.That(pressure, Is.EqualTo(0.0375f).Within(0.0001f));
+            Assert.That(Scoring.TimeoutScore(a, b), Is.EqualTo(0.55f).Within(0.0001f));
         }
 
         [Test]
@@ -101,7 +189,7 @@ namespace IronClash.Core.Tests
         public void Hammer_misses_when_target_is_behind()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             s.Robots[0].Heading = FMath.Pi; // turned away
             float before = s.Robots[1].Health;
             TestMatches.Run(s, 30, Hammer, InputCmd.Idle);
@@ -112,7 +200,7 @@ namespace IronClash.Core.Tests
         public void Shocker_stuns_and_stunned_robot_cannot_drive()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.ElectricShocker), TestMatches.Loadout("striker_dart", WeaponType.Chainsaw));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             TestMatches.Run(s, 10, new InputCmd(0, 0, InputButtons.Primary), InputCmd.Idle);
             var target = s.Robots[1];
             Assert.That(target.StunTimer, Is.GreaterThan(0f));
@@ -141,7 +229,7 @@ namespace IronClash.Core.Tests
         public void Destroying_opponent_starts_final_blow_and_result_is_already_decided()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("striker_dart", WeaponType.Chainsaw, condition: 0.01f));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             TestMatches.Run(s, 40, Hammer, InputCmd.Idle);
             Assert.That(s.Phase, Is.EqualTo(MatchPhase.FinalBlow));
             Assert.That(s.Winner, Is.EqualTo(0));
@@ -160,7 +248,7 @@ namespace IronClash.Core.Tests
         public void Final_blow_times_out_as_missed()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("striker_dart", WeaponType.Chainsaw, condition: 0.01f));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             TestMatches.Run(s, 40, Hammer, InputCmd.Idle);
             TestMatches.Run(s, 200, InputCmd.Idle, InputCmd.Idle);
             Assert.That(s.IsOver);
@@ -172,7 +260,7 @@ namespace IronClash.Core.Tests
         public void Loser_cannot_trigger_final_blow()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("striker_dart", WeaponType.Chainsaw, condition: 0.01f));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             TestMatches.Run(s, 40, Hammer, InputCmd.Idle);
             TestMatches.Run(s, 60, InputCmd.Idle, new InputCmd(0, 0, InputButtons.FinalBlowTap));
             Assert.That(s.Phase, Is.EqualTo(MatchPhase.FinalBlow));
@@ -327,7 +415,7 @@ namespace IronClash.Core.Tests
         public void Final_blow_bot_lands_a_rated_tap()
         {
             var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer), TestMatches.Loadout("striker_dart", WeaponType.Chainsaw, condition: 0.01f));
-            TestMatches.FaceOff(s, 0.5f);
+            TestMatches.FaceOff(s, 0.1f);
             TestMatches.Run(s, 40, new InputCmd(0, 0, InputButtons.Primary), InputCmd.Idle);
             var bot = new BotBrain(0, BotDifficulty.Hard, 3);
             while (!s.IsOver) Simulation.Step(s, bot.Think(s), InputCmd.Idle);

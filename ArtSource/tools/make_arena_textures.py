@@ -6,7 +6,7 @@ Arena textures, generated (tileable) plus crowd backdrops cut from the owner's a
 Writes into IronClash/Assets/_Game/Resources/Arenas/:
   T_FloorSteel.png   1024 px tileable worn steel floor: 2 x 2 plates per tile with seams, bolts, scratches, grime
   T_Hazard.png       512 px tileable worn yellow-and-black diagonal hazard stripes
-  Crowd_<arena>.png  wide crowd strips cut from Iron-Clash-Broadcast-Art-Pack/in-game/arenas (the owner's art)
+  Crowd_<arena>.png  wide crowd strips cut from ArtSource/OwnerArtPacks/Iron-Clash-Broadcast-Art-Pack/in-game/arenas (the owner's art)
 """
 import os
 
@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "Arenas")
-ARENAS = os.path.join(ROOT, "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game", "arenas")
+ARENAS = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game", "arenas")
 rng = np.random.default_rng(1127)
 
 

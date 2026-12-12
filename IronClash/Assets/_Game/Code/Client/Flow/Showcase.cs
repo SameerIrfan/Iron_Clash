@@ -20,8 +20,24 @@ namespace IronClash.Client.Flow
         MatchState _state;
         Transform _shadow;
         float _heading = Mathf.PI + 0.6f; // three-quarter front view
-        float _spinVelocity;
+        float _spinVelocity, _tilt;
+        bool _tilted;
+
+        /// <summary>The paint panel is open: the robot leans back towards the player, tail first, so its top shows.</summary>
+        public bool Tilted
+        {
+            get => _tilted;
+            set
+            {
+                if (value && !_tilted) { _heading = 0.35f; _spinVelocity = 0f; }
+                if (!value && _tilted) _heading = Mathf.PI + 0.6f;
+                _tilted = value;
+            }
+        }
+
         string _key;
+        /// <summary>A victory pose being shown in the paint shop.</summary>
+        VictoryPose _pose;
 
         public static Showcase Create(Transform parent, Fx fx, Camera cam)
         {
@@ -31,8 +47,7 @@ namespace IronClash.Client.Flow
             s._fx = fx;
             s._cam = cam;
             // Soft contact shadow on the painted floor
-            var shadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            Destroy(shadow.GetComponent<Collider>());
+            var shadow = Greybox.Primitive(PrimitiveType.Quad);
             shadow.name = "Shadow";
             shadow.transform.SetParent(go.transform, false);
             var m = new Material(Resources.Load<Shader>("Shaders/ContactShadow"));
@@ -54,10 +69,11 @@ namespace IronClash.Client.Flow
         public void Show(string robotId, int level, IList<string> addOnIds, IronClash.Core.Progression.Customisation paint = null, float condition = 1f)
         {
             gameObject.SetActive(true);
-            string key = robotId + "|" + level + "|" + string.Join(",", addOnIds) + "|" + (paint != null ? paint.SecondaryColor + paint.FinishId : "") + "|" + Mathf.RoundToInt(condition * 20f);
+            string key = robotId + "|" + level + "|" + string.Join(",", addOnIds) + "|" + IronClash.Core.Progression.Cosmetics.Key(paint) + "|" + Mathf.RoundToInt(condition * 20f);
             if (key == _key && _view != null) return;
             _key = key;
             if (_view != null) Destroy(_view.gameObject);
+            _pose = null;
             var loadout = MatchSetup.Loadout(robotId, addOnIds);
             loadout.RobotLevel = level;
             loadout.Condition = condition; // the garage shows the robot's wear and scorch from its condition
@@ -67,7 +83,20 @@ namespace IronClash.Client.Flow
             _view = RobotView.Create(sim, PracticeSession.PlayerPaint, _fx, transform, paint);
         }
 
-        public void Hide() => gameObject.SetActive(false);
+        public void Hide()
+        {
+            gameObject.SetActive(false);
+            if (_pose != null) { _view.Unstage(); _pose = null; }
+        }
+
+        /// <summary>Plays a victory pose on the robot (the paint shop's pose tab).</summary>
+        public void PlayPose(string id)
+        {
+            if (_view == null) return;
+            _view.Unstage();
+            _view.Render(Vec2.Zero, _heading, 1f); // where it stands now, to pose from
+            _pose = new VictoryPose(_view, id, _state.Robots[0].Primary?.Def, _fx, null, 99f);
+        }
 
         static void RimLight(Transform parent, Vector3 pos, Color c, float intensity)
         {
@@ -121,7 +150,19 @@ namespace IronClash.Client.Flow
             _spinVelocity = Mathf.MoveTowards(_spinVelocity, 0f, Time.deltaTime * 6f);
             var sim = _state.Robots[0];
             sim.Heading = _heading;
+            if (_pose != null)
+            {
+                _pose.Tick(Time.deltaTime);
+                if (_pose.Done) { _view.Unstage(); _pose = null; }
+            }
             _view.Render(Vec2.Zero, _heading, 1f);
+            _tilt = Mathf.MoveTowards(_tilt, _tilted ? 1f : 0f, Time.deltaTime * 3f);
+            if (_tilt > 0f)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, _tilt);
+                _view.transform.RotateAround(transform.position, Vector3.right, -52f * t);
+                _view.transform.position += Vector3.up * (1.0f * t);
+            }
 
             float r = sim.Def.Radius;
             _shadow.localPosition = new Vector3(0f, 0.01f, 0f);

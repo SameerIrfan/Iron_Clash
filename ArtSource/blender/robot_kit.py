@@ -1,5 +1,5 @@
 """
-Robot kit: the parts the owner's roster art (Iron-Clash-Expansion-Pack/robots) has in common, built on parts.py.
+Robot kit: the parts the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots) has in common, built on parts.py.
 
   * Off-road wheels: chunky chevron-tread tyres, dark rims with a hazard-yellow ring, bolted hubs.
   * Hazard stripes painted diagonally across a panel, rivet rows, grille slots and glowing light strips.

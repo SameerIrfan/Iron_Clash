@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using IronClash.Core.Combat;
 using IronClash.Core.Data;
 using IronClash.Core.Progression;
 
@@ -37,6 +38,65 @@ namespace IronClash.Core.Matchmaking
             float dps = d.Mode == DamageMode.Burst ? d.Damage / MathF.Max(0.1f, d.Cooldown) : d.Damage;
             return dps * mult * 3f;
         }
+    }
+
+    /// <summary>The AI opponent of a Quick Match nobody joined: a robot and add-ons worth the player's power.</summary>
+    public sealed class BotOpponent
+    {
+        /// <summary>How far down a bot's robot is worn to meet a weak or damaged player.</summary>
+        public const float WorstCondition = 0.6f;
+        const int HighestAddOnTier = (int)Tier.Epic;
+
+        public RobotInstance Robot;
+        public List<string> AddOns = new List<string>();
+
+        public int Power => PowerRating.Of(Robot, AddOns.Select(id => new AddOnInstance { DefId = id }).ToArray());
+
+        /// <summary>
+        /// A random robot near the player's tier (never the same one) with random add-ons, as many as the player's. Its level
+        /// and the add-ons' tier are the ones that come closest to the power asked for, and its condition makes up the rest.
+        /// With <paramref name="prefer"/> (a rival's robots, for a rematch) it takes one of those when any is allowed.
+        /// </summary>
+        /// With <paramref name="force"/> it takes one of those whatever its tier, even the player's own robot (the daily challenge).
+        public static BotOpponent Build(RobotDef player, int addOns, int power, Func<int, int> next, IReadOnlyCollection<string> prefer = null, bool force = false)
+        {
+            var pool = GameData.Robots.Where(r => r.Id != player.Id && Math.Abs((int)r.Tier - (int)player.Tier) <= 1).ToList();
+            if (pool.Count == 0) pool = GameData.Robots.Where(r => r.Id != player.Id).ToList();
+            if (prefer != null && force) pool = GameData.Robots.Where(r => prefer.Contains(r.Id)).ToList();
+            else if (prefer != null && pool.Any(r => prefer.Contains(r.Id))) pool = pool.Where(r => prefer.Contains(r.Id)).ToList();
+            var def = pool[next(pool.Count)];
+            var options = GameData.AllAddOns().Where(def.CanMount).ToList();
+            var kinds = new List<string>();
+            while (kinds.Count < Math.Min(addOns, RobotDef.AddOnSlots) && options.Count > 0)
+            {
+                int i = next(options.Count);
+                kinds.Add(options[i].Id.Substring(0, options[i].Id.Length - 1)); // without its tier
+                options.RemoveAt(i);
+            }
+
+            BotOpponent best = null;
+            int bestGap = int.MaxValue;
+            for (int level = 0; level <= Upgrades.MaxLevel(def.Tier); level++)
+                for (int tier = 0; tier <= (kinds.Count == 0 ? 0 : HighestAddOnTier); tier++)
+                {
+                    var bot = new BotOpponent
+                    {
+                        Robot = new RobotInstance { InstanceId = "bot", DefId = def.Id, Level = level },
+                        AddOns = kinds.Select(k => k + tier).ToList(),
+                    };
+                    int gap = Math.Abs(bot.Power - power);
+                    if (gap >= bestGap) continue;
+                    best = bot;
+                    bestGap = gap;
+                }
+            while (best.Power > power && best.Robot.Condition > WorstCondition)
+                best.Robot.Condition = MathF.Max(WorstCondition, best.Robot.Condition - 0.02f);
+            return best;
+        }
+
+        /// <summary>How well it fights: gently at first and after losses, hard for someone who keeps winning.</summary>
+        public static BotDifficulty Skill(int quickMatches, int streak) =>
+            quickMatches < 2 || streak <= -2 ? BotDifficulty.Easy : streak >= 3 ? BotDifficulty.Hard : BotDifficulty.Normal;
     }
 
     /// <summary>Simple Elo for now; swapped for Glicko-2 before Ranked mode ships.</summary>

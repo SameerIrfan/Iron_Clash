@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Turns the game's event files (one player each) into one self-contained dashboard page. Run from the repo root:
+       dotnet run, project DotNet/StatsReport, then the page to write and the event files or folders after the separator. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IronClash.Core\IronClash.Core.csproj" />
+  </ItemGroup>
+</Project>

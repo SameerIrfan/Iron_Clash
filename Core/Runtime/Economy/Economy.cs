@@ -50,18 +50,24 @@ namespace IronClash.Core.Economy
         }
     }
 
-    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill }
+    /// <summary>Rumble: Scrap Rumble against bots, paid by place and knockouts (Combat.Rumble.Coins), no lasting damage.</summary>
+    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill, Rumble }
 
     public enum FinalBlowRating { None, Missed, Good, Excellent, Perfect }
 
     public static class MatchRewards
     {
         /// <summary>Friendly matches pay a small amount, capped per day so friends cannot farm each other.</summary>
-        public const int FriendlyCoinsPerMatch = 20;
-        public const int FriendlyRewardedMatchesPerDay = 5;
+        public static int FriendlyCoinsPerMatch { get; internal set; } = 20;
+        public static int FriendlyRewardedMatchesPerDay { get; internal set; } = 5;
+
+        internal static long Win = 120, Draw = 70, Loss = 40;
+        internal static long GoodBlow = 10, ExcellentBlow = 25, PerfectBlow = 50;
+        /// <summary>Share of the coins when the opponent was an AI.</summary>
+        public static float BotShare { get; internal set; } = 0.6f;
 
         /// <summary>
-        /// Coins for a finished match. Bot backfill pays 60%, practice pays nothing.
+        /// Coins for a finished match. Bot backfill pays a share (60%), practice pays nothing.
         /// A perfect Final Blow adds a bonus; it never changes the match result (GDD 10.3).
         /// </summary>
         public static long Coins(MatchMode mode, bool won, bool draw, FinalBlowRating finalBlow, int friendlyMatchesRewardedToday = 0)
@@ -69,19 +75,20 @@ namespace IronClash.Core.Economy
             switch (mode)
             {
                 case MatchMode.Practice: return 0;
+                case MatchMode.Rumble: return 0; // paid by place instead: Combat.Rumble.Coins
                 case MatchMode.Friendly:
                     return friendlyMatchesRewardedToday < FriendlyRewardedMatchesPerDay ? FriendlyCoinsPerMatch : 0;
             }
-            long baseCoins = won ? 120 : (draw ? 70 : 40);
+            long baseCoins = won ? Win : (draw ? Draw : Loss);
             long bonus = finalBlow switch
             {
-                FinalBlowRating.Good => 10,
-                FinalBlowRating.Excellent => 25,
-                FinalBlowRating.Perfect => 50,
+                FinalBlowRating.Good => GoodBlow,
+                FinalBlowRating.Excellent => ExcellentBlow,
+                FinalBlowRating.Perfect => PerfectBlow,
                 _ => 0
             };
             long total = baseCoins + bonus;
-            if (mode == MatchMode.BotBackfill) total = (long)Math.Round(total * 0.6);
+            if (mode == MatchMode.BotBackfill) total = (long)Math.Round(total * (double)BotShare);
             return total;
         }
 

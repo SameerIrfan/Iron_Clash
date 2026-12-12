@@ -13,6 +13,8 @@ namespace IronClash.Core.Combat
         public const float CountdownSeconds = 3f;
         /// <summary>GDD 9.2 suggests 2-3 minutes.</summary>
         public const float MatchSeconds = 180f;
+        /// <summary>Training: a robot left alone this long is repaired.</summary>
+        public const float TrainingRepairSeconds = 3f;
         public const float FinalBlowSeconds = 3f;
         /// <summary>Taps earlier than this in the Final Blow window are ignored (intro camera move).</summary>
         public const float FinalBlowInputDelay = 0.3f;
@@ -22,9 +24,44 @@ namespace IronClash.Core.Combat
         /// <summary>After a stun ends, the robot cannot be stunned again for this long (no stun-locks).</summary>
         public const float StunImmunitySeconds = 1.0f;
         /// <summary>Add-on weapons are smaller, auxiliary versions: they deal this share of the full weapon's damage and effects.</summary>
-        public const float AddOnWeaponDamage = 0.42f;
+        public static float AddOnWeaponDamage { get; internal set; } = 0.42f;
         /// <summary>Top speed lost per add-on weapon by weight class (Light, Medium, Heavy).</summary>
         public static readonly float[] AddOnWeaponSpeedPenalty = { 0.02f, 0.04f, 0.06f };
+
+        // Weapon traits (the strengths live on each WeaponDef; these are the fixed parts)
+        /// <summary>Piston Ram: how long after a hit the target can still be slammed into a wall.</summary>
+        public const float WallSlamWindow = 0.9f;
+        /// <summary>Piston Ram: the target must hit the wall at least this fast (m/s) for the slam to count.</summary>
+        public const float WallSlamSpeed = 1.2f;
+        /// <summary>Spike Lance: damage share when it strikes from a standstill (it rises to 1 + strength at full speed).</summary>
+        public const float ChargeStandstill = 0.9f;
+        /// <summary>Shock Claws: share of the drained energy the attacker keeps.</summary>
+        public const float DrainKeep = 2f / 3f;
+        /// <summary>Buzz Saw: seconds of unbroken cutting for the full bite.</summary>
+        public const float BiteSeconds = 1.5f;
+        /// <summary>Lifter Forks: turning speed while unbalanced.</summary>
+        public const float UnbalancedTurn = 0.5f;
+        /// <summary>Spinning Blade: turning speed of a robot carrying one (the gyro resists turning).</summary>
+        public const float GyroTurn = 0.8f;
+        /// <summary>Sledge Hammer: a boost this recent (seconds) is still under way and can be knocked out.</summary>
+        public const float BoostSeconds = 0.6f;
+
+        // Wear and malfunctions (Combat.Malfunctions)
+        /// <summary>Wear an area gains from damage: this times the share of the robot's health the hit took.</summary>
+        public static float WearPerHealth { get; internal set; } = 0.9f;
+        // Combos (Ideas.md): two kinds of hit in quick succession
+        /// <summary>A weapon strike landing this soon (seconds) after the robot's other weapon hit, or after its shield took a
+        /// blow, is a combo.</summary>
+        public static float ComboWindow { get; internal set; } = 1f;
+        /// <summary>A combo's extra damage, what each further link in the chain adds, and the most it can reach.</summary>
+        public static float ComboBonus { get; internal set; } = 0.15f;
+        public static float ComboStep { get; internal set; } = 0.05f;
+        public static float ComboMaxBonus { get; internal set; } = 0.3f;
+
+        /// <summary>Share of every hit's wear that also goes to the armour.</summary>
+        public const float ArmourWearShare = 0.35f;
+        /// <summary>Wear at which an area starts to misbehave, and at which it is failing.</summary>
+        public const float WearDamaged = 0.4f, WearFailing = 0.75f;
     }
 
     [Flags]
@@ -64,6 +101,8 @@ namespace IronClash.Core.Combat
         /// <summary>Up to 2 add-ons: weapons fire together on the Secondary button, shields are always on.</summary>
         public List<AddOnDef> AddOns = new List<AddOnDef>();
         public int AddOnLevel;
+        /// <summary>The parts in the robot's four areas (PartSlot order), with their wear. Empty: stock parts, unworn.</summary>
+        public PartFit[] Parts;
 
         /// <summary>The standard loadout: the robot's own base weapon plus the given add-ons.</summary>
         public static RobotLoadout For(RobotDef robot, params AddOnDef[] addOns) => new RobotLoadout
@@ -74,11 +113,16 @@ namespace IronClash.Core.Combat
         };
     }
 
+    /// <summary>What a combo is made of: the base weapon's hits, the add-on weapons' hits (one button), and a blow this
+    /// robot's shield took (a strike straight after it is a counter).</summary>
+    public enum HitKind { Base, AddOn, Block }
+
     [Serializable]
     public sealed class ShieldSim
     {
         public ShieldDef Def;
         public float Health;
+        public float MaxHealth;
         public bool Broken => Health <= 0f;
 
         public ShieldSim Clone() => (ShieldSim)MemberwiseClone();
@@ -89,6 +133,8 @@ namespace IronClash.Core.Combat
     {
         public WeaponDef Def;
         public float DamageMultiplier = 1f;
+        /// <summary>Scales the weapon's cooldown (its mechanism part: below 1 is faster).</summary>
+        public float CooldownScale = 1f;
         /// <summary>Scales stun length, slow and burn. Add-on weapons are auxiliary: half strength.</summary>
         public float EffectMultiplier = 1f;
         public float Cooldown;
@@ -99,6 +145,13 @@ namespace IronClash.Core.Combat
         public float HitEventTimer;
         /// <summary>Continuous weapons: damage dealt and soaked since the last hit event (events go out 10 times a second).</summary>
         public float PendingDealt, PendingSoaked;
+        /// <summary>Buzz Saw: seconds it has been cutting the same robot without a break.</summary>
+        public float BiteTime;
+        /// <summary>Continuous weapons: seconds of unbroken contact with the opponent (0 when not touching). Only the start of
+        /// a cut opens a combo.</summary>
+        public float Contact;
+        /// <summary>Continuous weapons: the robot it is cutting (-1 none); a new one starts the cut over.</summary>
+        public int Cutting = -1;
 
         public WeaponSim Clone() => (WeaponSim)MemberwiseClone();
     }
@@ -108,6 +161,8 @@ namespace IronClash.Core.Combat
     {
         // Fixed for the match
         public int Slot;
+        /// <summary>Robots on the same team never hurt each other. In a duel and in a rumble every robot is its own team.</summary>
+        public int Team;
         public RobotDef Def;
         public RobotStats Stats;
         public float MaxHealth;
@@ -116,6 +171,8 @@ namespace IronClash.Core.Combat
         public WeaponSim[] AddOnWeapons = Array.Empty<WeaponSim>();
         /// <summary>Shield add-ons (0 to 2), each covering some hit zones.</summary>
         public ShieldSim[] Shields = Array.Empty<ShieldSim>();
+        /// <summary>The match's rules (the daily challenge's twist): damage taken, knockback taken and energy regained, 1 = normal.</summary>
+        public float RuleDamage = 1f, RuleKnock = 1f, RuleRegen = 1f;
 
         // Changes every tick
         public Vec2 Pos;
@@ -133,16 +190,83 @@ namespace IronClash.Core.Combat
         public float SlowFraction;
         public float BurnTimer;
         public float BurnDps;
+        /// <summary>A flame vent lit it, not the opponent.</summary>
+        public bool BurnFromHazard;
         public float BoostCooldown;
+        /// <summary>Flip Wedge: while above zero, the next weapon hit this robot takes lands as a rear hit.</summary>
+        public float ExposedTimer;
+        /// <summary>Lifter Forks: while above zero, this robot turns at half speed.</summary>
+        public float UnbalanceTimer;
+        /// <summary>Piston Ram: while above zero, hitting a wall deals <see cref="WallSlamDamage"/> more.</summary>
+        public float WallSlamTimer;
+        public float WallSlamDamage;
         public bool Disabled;
         public InputButtons PrevButtons;
         public float HazardEventTimer;
+
+        // Combos
+        /// <summary>Seconds since each of this robot's weapons (base, add-ons) last hit the opponent and since its shield last
+        /// took a blow (<see cref="HitKind"/> order).</summary>
+        public float[] SinceHit = { 99f, 99f, 99f };
+        /// <summary>Links in the combo under way (0 when there is none), and how long it stays open for the next link.</summary>
+        public int Combo;
+        public float ComboTimer;
+
+        // Wear and malfunctions (Combat.Malfunctions), PartSlot order
+        /// <summary>How worn each area is: 0 new, 1 wrecked. Starts at the parts' wear from earlier fights.</summary>
+        public float[] Wear = new float[PartDef.Count];
+        /// <summary>How fast each area's part wears (better parts wear slower). Fixed for the match.</summary>
+        public float[] WearRate = { 1f, 1f, 1f, 1f };
+        /// <summary>Energy regeneration scale from the power part. Fixed for the match.</summary>
+        public float RegenScale = 1f;
+        /// <summary>Which way a damaged drive pulls: +1 right, -1 left (the side that took the hits).</summary>
+        public float DriveSide = 1f;
+        /// <summary>A failing drive locks a wheel or track: the robot slews round while this runs.</summary>
+        public float StallTimer;
+        /// <summary>A failing power pack cuts out: no drive and no weapons while this runs.</summary>
+        public float PowerCutTimer;
+        /// <summary>A failing weapon mechanism stutters: continuous weapons stop while this runs.</summary>
+        public float WeaponCutTimer;
 
         // Match statistics (GDD 9.4)
         public float DamageDealt;
         public float DamageTaken;
         public float EnvironmentDamageTaken;
         public float PressureTime;
+        /// <summary>Damage this robot dealt to the opponent's rear and sides (daily missions). Not sent over the network: online test matches count no missions.</summary>
+        public float RearDamageDealt, SideDamageDealt;
+        /// <summary>The battle statistics: damage by weapon and by side, dealt and taken. Not sent over the network.</summary>
+        public BattleTally Tally = new BattleTally { Fights = 1 };
+
+        // Fights of more than two robots (Combat.Rumble)
+        /// <summary>In the arena. A rumble robot waiting to drop in is not: nothing touches it and it does nothing.</summary>
+        public bool Entered = true;
+        /// <summary>Fight time at which it drops in (a rumble robot not yet in).</summary>
+        public float EnterAt;
+        /// <summary>Knocked out of a rumble (or fallen into a pit) and taken out of play.</summary>
+        public bool Out;
+        /// <summary>Fell into a pit rather than being destroyed.</summary>
+        public bool Fell;
+        /// <summary>Where it finished: 1 for the winner, 0 while still fighting. Set in rumbles.</summary>
+        public int Place;
+        /// <summary>Robots this one knocked out (the last to hurt a robot within a few seconds gets the credit).</summary>
+        public int Knockouts;
+        /// <summary>The robot that last hurt this one (-1 none), and how long ago.</summary>
+        public int LastHitBy = -1;
+        /// <summary>Its drop-in spot (kept in <see cref="Home"/>) has been chosen.</summary>
+        public bool Spotted;
+        public float SinceHitBy = 99f;
+        /// <summary>Who lit the fire it is burning in, and who rammed it towards the wall (-1 none).</summary>
+        public int BurnBy = -1, WallSlamBy = -1;
+        /// <summary>In the arena and still in the fight's physics (a wreck being knocked out stays until the fight ends).</summary>
+        public bool InPlay => Entered && !Out;
+
+        // Training only: where the dummy is bolted down, how often the robot was repaired, how long since it was last hurt
+        public Vec2 Home;
+        public float HomeHeading;
+        public int Repairs;
+        public float SinceHurt;
+        public float HurtSeen;
 
         public float Radius => Def.Radius;
         public float Mass => Def.Mass;
@@ -160,9 +284,12 @@ namespace IronClash.Core.Combat
         public RobotSim Clone()
         {
             var c = (RobotSim)MemberwiseClone();
+            c.Wear = (float[])Wear.Clone();
+            c.SinceHit = (float[])SinceHit.Clone();
             c.Primary = Primary?.Clone();
             c.AddOnWeapons = Array.ConvertAll(AddOnWeapons, w => w.Clone());
             c.Shields = Array.ConvertAll(Shields, sh => sh.Clone());
+            c.Tally = Tally?.Clone();
             return c;
         }
     }
@@ -174,7 +301,37 @@ namespace IronClash.Core.Combat
     public enum SimEventType
     {
         WeaponSwing, WeaponHit, ContinuousHit, Collision, HazardHit, HazardWarning,
-        Boost, Stunned, Disabled, FinalBlowStart, FinalBlowResult, MatchEnd, ShieldBroken
+        Boost, Stunned, Disabled, FinalBlowStart, FinalBlowResult, MatchEnd, ShieldBroken,
+        /// <summary>A weapon trait went off: Weapon says which, Robot is the attacker, Other the target, Amount how much
+        /// (bonus damage, energy drained, seconds, or the charge multiplier).</summary>
+        Trait,
+        /// <summary>A worn area misbehaved or got worse: Robot is the robot, Amount the <see cref="Malfunction"/>.</summary>
+        Malfunction,
+        /// <summary>A combo: Robot struck soon after its other weapon hit, or after its shield took a blow. Amount is the links
+        /// in the chain (2 or more), Absorbed the extra damage share it gave the strike, Zone Rear for a counter (a strike
+        /// straight after a block), otherwise Front.</summary>
+        Combo,
+        /// <summary>A rumble robot is out: Robot is the robot, Other the one credited with the knockout (-1 none), Amount its
+        /// place, Zone Rear when it fell into a pit.</summary>
+        Eliminated,
+        /// <summary>A rumble robot dropped into the arena (Robot), at Position.</summary>
+        Entered,
+    }
+
+    /// <summary>What a <see cref="SimEventType.Malfunction"/> event reports.</summary>
+    public enum Malfunction
+    {
+        /// <summary>An area passed a wear level (damaged, then failing); Malfunctions.AreaOf says which area.</summary>
+        WeaponDamaged, DriveDamaged, PowerDamaged, ArmourDamaged,
+        WeaponFailing, DriveFailing, PowerFailing, ArmourFailing,
+        /// <summary>A burst weapon jammed instead of striking.</summary>
+        Jam,
+        /// <summary>A failing drive locked up for a moment.</summary>
+        Stall,
+        /// <summary>A failing power pack cut out for a moment.</summary>
+        PowerCut,
+        /// <summary>A damaged mechanism stopped a continuous weapon for a moment.</summary>
+        WeaponCut,
     }
 
     /// <summary>Something presentation should show or play. Not part of the authoritative state.</summary>
@@ -194,6 +351,17 @@ namespace IronClash.Core.Combat
     }
 
     [Serializable]
+    /// <summary>Where a robot is and which way it faces.</summary>
+    public readonly struct Pose
+    {
+        public readonly Vec2 Pos;
+        public readonly float Heading;
+        public Pose(Vec2 pos, float heading) { Pos = pos; Heading = heading; }
+        public static Pose Of(RobotSim r) => new Pose(r.Pos, r.Heading);
+        public static Pose Between(Pose a, Pose b, float f) =>
+            new Pose(a.Pos + (b.Pos - a.Pos) * f, a.Heading + FMath.WrapAngle(b.Heading - a.Heading) * f);
+    }
+
     public sealed class MatchState
     {
         public int Tick;
@@ -207,8 +375,16 @@ namespace IronClash.Core.Combat
         public RobotSim[] Robots = new RobotSim[2];
         /// <summary>Winning slot, or -1 for none yet / draw.</summary>
         public int Winner = -1;
+        /// <summary>The robot the Final Blow is struck on (-1 none): in a duel the other one, in a rumble the last knocked out.</summary>
+        public int Loser = -1;
+        /// <summary>A fight of more than two robots: its rules (drop-ins, pits). Null for a duel.</summary>
+        public RumbleRules Rumble;
         public WinReason Reason;
         public FinalBlowRating FinalBlow;
+        /// <summary>Practice on a training dummy: no timer, no knockouts; both robots are repaired when left alone.</summary>
+        public bool Training;
+        /// <summary>How long the fight lasts (the daily challenge can shorten it).</summary>
+        public float FightSeconds = SimConstants.MatchSeconds;
         public DetRandom Rng;
 
         [NonSerialized] public List<SimEvent> Events = new List<SimEvent>();
@@ -219,7 +395,7 @@ namespace IronClash.Core.Combat
         public MatchState Clone()
         {
             var c = (MatchState)MemberwiseClone();
-            c.Robots = new[] { Robots[0].Clone(), Robots[1].Clone() };
+            c.Robots = Array.ConvertAll(Robots, r => r.Clone());
             c.Events = new List<SimEvent>();
             return c;
         }

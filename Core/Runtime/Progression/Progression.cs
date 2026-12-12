@@ -16,11 +16,13 @@ namespace IronClash.Core.Progression
         public string FinishId = "satin";
         public string[] DecalIds = new string[3];
         public string NumberPlate = "";
+        /// <summary>What the robot does when it wins (<see cref="Cosmetics.Poses"/>).</summary>
+        public string PoseId = "salute";
 
         public Customisation Clone() => new Customisation
         {
             PrimaryColor = PrimaryColor, SecondaryColor = SecondaryColor, AccentColor = AccentColor,
-            PatternId = PatternId, FinishId = FinishId, DecalIds = (string[])DecalIds.Clone(), NumberPlate = NumberPlate
+            PatternId = PatternId, FinishId = FinishId, DecalIds = (string[])DecalIds.Clone(), NumberPlate = NumberPlate, PoseId = PoseId
         };
     }
 
@@ -32,6 +34,8 @@ namespace IronClash.Core.Progression
         public string DefId;
         public int Level;
         public bool Locked;
+        /// <summary>Has been fitted to a robot that fought: sold on the market as used.</summary>
+        public bool Used;
         public AddOnDef Def => GameData.AddOnById(DefId);
     }
 
@@ -45,9 +49,16 @@ namespace IronClash.Core.Progression
         public float Condition = 1f;
         /// <summary>Fitted add-on ids (weapons or shields), up to RobotDef.AddOnSlots. The base weapon is part of the robot.</summary>
         public string[] AddOnIds = new string[RobotDef.AddOnSlots];
+        /// <summary>The parts in its four areas (PartSlot order): instance ids of the player's parts. Empty: the area has no part, and the robot cannot fight.</summary>
+        public string[] PartIds = new string[PartDef.Count];
+        /// <summary>Has fought: sold on the market as used.</summary>
+        public bool Used;
         public bool IsStarter;
         public bool Locked;
         public Customisation Paint = new Customisation();
+        /// <summary>Three saved sets of add-ons (see Loadouts); AddOnIds is always the active one.</summary>
+        public List<SavedLoadout> Loadouts = new List<SavedLoadout>();
+        public int ActiveLoadout;
         public RobotDef Def => GameData.Robot(DefId);
     }
 
@@ -56,13 +67,13 @@ namespace IronClash.Core.Progression
     public static class Upgrades
     {
         static readonly int[] MaxLevels = { 5, 8, 12, 16, 20, 25 };
-        static readonly int[] BaseCost = { 400, 700, 1200, 2000, 3500, 6000 };
+        internal static readonly long[] BaseCost = { 400, 700, 1200, 2000, 3500, 6000 };
 
         /// <summary>
         /// Each level costs 25% more than the one before. With the base costs above, an engaged player maxes a Common
         /// robot in about 5 days, an Uncommon in about 3 weeks and a Rare in about 3 months (Phase 1 economy model).
         /// </summary>
-        public const float CostGrowth = 1.25f;
+        public static float CostGrowth { get; internal set; } = 1.25f;
 
         /// <summary>Maximum upgrade level for an item of this tier (GDD 6.3). Starting values.</summary>
         public static int MaxLevel(Tier tier) => MaxLevels[(int)tier];
@@ -105,7 +116,7 @@ namespace IronClash.Core.Progression
     /// </summary>
     public static class Persistence
     {
-        public const float Share = 0.5f;
+        public static float Share { get; internal set; } = 0.5f;
 
         /// <summary>Condition after a match that started at <paramref name="before"/> and ended at <paramref name="healthFractionAfter"/> of max health.</summary>
         public static float AfterMatch(float before, float healthFractionAfter)
@@ -121,7 +132,7 @@ namespace IronClash.Core.Progression
     /// </summary>
     public static class Fusion
     {
-        static readonly long[] Coins = { 300, 900, 2500, 6000, 15000 };
+        internal static readonly long[] Coins = { 300, 900, 2500, 6000, 15000 };
 
         /// <summary>Cost to fuse two items of this tier into one of the next.</summary>
         public static IReadOnlyDictionary<Currency, long> Cost(Tier from) => new Dictionary<Currency, long>
@@ -178,10 +189,10 @@ namespace IronClash.Core.Progression
     {
         // Phase 1 economy model: repairs should take roughly half of a player's income
         // (Docs/economy/IronClash-Economy-Model.xlsx). Rescaled after robot health was raised 2.5x.
-        static readonly float[] CoinsPerHp = { 0.07f, 0.1f, 0.14f, 0.2f, 0.28f, 0.4f };
+        internal static readonly float[] CoinsPerHp = { 0.07f, 0.1f, 0.14f, 0.2f, 0.28f, 0.4f };
 
         /// <summary>The starter robot always repairs free and fast so nobody is locked out (GDD principle 5).</summary>
-        public const int StarterMaxSeconds = 120; // owner's choice (26 Nov 2026): keep the GDD's 2 minutes
+        public static int StarterMaxSeconds { get; internal set; } = 120; // owner's choice (26 Nov 2026): keep the GDD's 2 minutes
 
         public static long CoinCost(RobotInstance robot)
         {
@@ -189,7 +200,7 @@ namespace IronClash.Core.Progression
             var stats = Upgrades.EffectiveStats(robot.Def, robot.Level);
             float missingHp = (1f - robot.Condition) * stats.Health;
             int fitted = 0;
-            foreach (var id in robot.AddOnIds) if (id != null) fitted++;
+            foreach (var id in robot.AddOnIds) if (!string.IsNullOrEmpty(id)) fitted++; // a loaded save has empty ids, not null
             float equipment = 1.05f + 0.05f * fitted; // base weapon plus each add-on
             return (long)MathF.Ceiling(missingHp * CoinsPerHp[(int)robot.Def.Tier] * equipment);
         }
@@ -229,6 +240,8 @@ namespace IronClash.Core.Progression
         public long StartUnix;
         public int DurationSeconds;
         public int SkippedSeconds;
+        /// <summary>The areas being repaired (<see cref="AreaRepair.Mask"/>). 0 in saves from before 3 Dec 2026: the body only.</summary>
+        public int Areas;
 
         public long EndUnix => StartUnix + DurationSeconds - SkippedSeconds;
         public int RemainingSeconds(long nowUnix) => (int)Math.Max(0, EndUnix - nowUnix);
@@ -237,7 +250,7 @@ namespace IronClash.Core.Progression
             DurationSeconds <= 0 ? 1f : Math.Clamp((float)(nowUnix - StartUnix + SkippedSeconds) / DurationSeconds, 0f, 1f);
     }
 
-    public enum WorkshopResult { Ok, NoFreeSlot, NothingToRepair, AlreadyRepairing, NotEnoughCoins, NotFound, NotComplete }
+    public enum WorkshopResult { Ok, NoFreeSlot, NothingToRepair, AlreadyRepairing, NotEnoughCoins, NotFound, NotComplete, MissingPart }
 
     /// <summary>Repair workshop rules (GDD 7.4). Runs on the server; the client only displays it.</summary>
     public sealed class Workshop
@@ -262,13 +275,37 @@ namespace IronClash.Core.Progression
             Jobs.Add(new RepairJob
             {
                 RobotInstanceId = robot.InstanceId, IsStarter = robot.IsStarter,
-                StartUnix = nowUnix, DurationSeconds = Repair.DurationSeconds(robot)
+                StartUnix = nowUnix, DurationSeconds = Repair.DurationSeconds(robot), Areas = AreaRepair.Bit(RepairArea.Body),
+            });
+            return WorkshopResult.Ok;
+        }
+
+        /// <summary>
+        /// Repairs chosen areas of a robot: the body (its condition) and any of its four parts' wear. Each area has its own
+        /// price and time (<see cref="AreaRepair"/>); the robot is in the bay for all of them together.
+        /// </summary>
+        public WorkshopResult StartRepair(RobotInstance robot, int areas, Func<string, PartInstance> part, Wallet wallet, long nowUnix, string transactionId)
+        {
+            if (IsRepairing(robot.InstanceId)) return WorkshopResult.AlreadyRepairing;
+            areas &= AreaRepair.Needed(robot, part);
+            if (areas == 0) return WorkshopResult.NothingToRepair;
+            if (!robot.IsStarter && CountNonStarterJobs() >= Slots) return WorkshopResult.NoFreeSlot;
+            long cost = AreaRepair.Cost(robot, areas, part);
+            if (cost > 0)
+            {
+                var tx = Transaction.Spend(transactionId, Currency.Coins, cost, "repair:" + robot.InstanceId);
+                if (wallet.Apply(tx) != TransactionResult.Applied) return WorkshopResult.NotEnoughCoins;
+            }
+            Jobs.Add(new RepairJob
+            {
+                RobotInstanceId = robot.InstanceId, IsStarter = robot.IsStarter,
+                StartUnix = nowUnix, DurationSeconds = AreaRepair.Seconds(robot, areas, part), Areas = areas,
             });
             return WorkshopResult.Ok;
         }
 
         /// <summary>Completes finished jobs and restores robots to full condition.</summary>
-        public int CollectFinished(IEnumerable<RobotInstance> robots, long nowUnix)
+        public int CollectFinished(IEnumerable<RobotInstance> robots, long nowUnix, Func<string, PartInstance> part = null)
         {
             int done = 0;
             foreach (var robot in robots)
@@ -276,7 +313,13 @@ namespace IronClash.Core.Progression
                 var job = Jobs.Find(j => j.RobotInstanceId == robot.InstanceId);
                 if (job != null && job.IsComplete(nowUnix))
                 {
-                    robot.Condition = 1f;
+                    int areas = job.Areas == 0 ? AreaRepair.Bit(RepairArea.Body) : job.Areas;
+                    if ((areas & AreaRepair.Bit(RepairArea.Body)) != 0) robot.Condition = 1f;
+                    for (int i = 0; i < PartDef.Count && part != null; i++)
+                    {
+                        var p = robot.PartIds == null ? null : part(robot.PartIds[i]);
+                        if (p != null && (areas & AreaRepair.Bit(AreaRepair.Of((PartSlot)i))) != 0) p.Wear = 0f;
+                    }
                     Jobs.Remove(job);
                     done++;
                 }

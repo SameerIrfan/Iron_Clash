@@ -7,9 +7,9 @@ using UnityEngine.UI;
 namespace IronClash.Client.UI
 {
     /// <summary>
-    /// Floating damage numbers over the robot that was hit (Phase 7 impact feel). Rear hits show bigger and gold,
-    /// shield-soaked hits steel blue, damage to the player red. Continuous weapons add up into one number about
-    /// three times a second instead of a stream.
+    /// Floating damage numbers over the robot that was hit (Phase 7 impact feel), in the banners' brush lettering
+    /// (<see cref="BattleText"/>): plain hits warm white, rear hits bigger and gold, shield-soaked hits steel blue,
+    /// damage to the player red. Continuous weapons add up into one number about three times a second instead of a stream.
     /// </summary>
     public sealed class DamageNumbers : MonoBehaviour
     {
@@ -28,9 +28,9 @@ namespace IronClash.Client.UI
         readonly List<Pop> _live = new List<Pop>();
         readonly Stack<Text> _pool = new Stack<Text>();
         // Running totals for continuous hits, per target robot
-        readonly float[] _pending = new float[2], _pendingSoak = new float[2], _flush = new float[2];
-        readonly bool[] _pendingRear = new bool[2];
-        readonly Vector3[] _pendingAt = new Vector3[2];
+        readonly float[] _pending = new float[8], _pendingSoak = new float[8], _flush = new float[8]; // one per robot, up to a full rumble
+        readonly bool[] _pendingRear = new bool[8];
+        readonly Vector3[] _pendingAt = new Vector3[8];
 
         public static DamageNumbers Create(Transform parent, Camera cam)
         {
@@ -49,7 +49,7 @@ namespace IronClash.Client.UI
                 if (e.Amount + e.Absorbed < 1f) return;
                 Show(worldAt, e.Amount, e.Absorbed, e.Zone == HitZone.Rear, e.Other);
             }
-            else if (e.Type == SimEventType.ContinuousHit && e.Other >= 0 && e.Other < 2)
+            else if (e.Type == SimEventType.ContinuousHit && e.Other >= 0 && e.Other < _pending.Length)
             {
                 int t = e.Other;
                 _pending[t] += e.Amount;
@@ -66,10 +66,12 @@ namespace IronClash.Client.UI
             if (dealt < 3f && soaked < 3f) { _pool.Push(t); t.gameObject.SetActive(false); return; } // too small to read
             t.text = Mathf.RoundToInt(dealt).ToString();
             bool shielded = soaked > dealt;
-            t.color = shielded ? new Color(0.62f, 0.78f, 1f)                     // a shield took most of it
-                    : target == 0 ? new Color(1f, 0.38f, 0.3f)                    // damage to the player
-                    : rear ? UiKit.Hazard                                         // weak-spot hit
-                    : Color.white;
+            BattleText.SetTone(t, shielded ? Tone.Steel                          // a shield took most of it
+                                : target == 0 ? Tone.Danger                       // damage to the player
+                                : rear ? Tone.Gold                                // weak-spot hit
+                                : Tone.Cream);
+            t.color = Color.white;
+            t.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-6f, 4f));
             float scale = Mathf.Clamp(0.8f + dealt / 120f, 0.8f, 1.6f) * (rear ? 1.25f : 1f);
             var jitter = new Vector3(Random.Range(-0.35f, 0.35f), 0f, Random.Range(-0.2f, 0.2f));
             _live.Add(new Pop { Text = t, World = world + Vector3.up * 1.2f + jitter, Age = 0f, Scale = scale });
@@ -77,28 +79,22 @@ namespace IronClash.Client.UI
 
         Text MakeText()
         {
-            var go = new GameObject("Number", typeof(RectTransform), typeof(Text), typeof(Outline));
+            var go = new GameObject("Number", typeof(RectTransform), typeof(Text));
             var rt = (RectTransform)go.transform;
             rt.SetParent(_root, false);
             rt.anchorMin = rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(320f, 70f);
+            rt.sizeDelta = new Vector2(320f, 80f);
             var t = go.GetComponent<Text>();
-            t.font = UiKit.Font;
-            t.fontSize = 40;
-            t.fontStyle = FontStyle.BoldAndItalic;
+            BattleText.Style(t, 50, 3.5f);
             t.alignment = TextAnchor.MiddleCenter;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            t.raycastTarget = false;
-            var o = go.GetComponent<Outline>();
-            o.effectColor = new Color(0f, 0f, 0f, 0.85f);
-            o.effectDistance = new Vector2(2.5f, -2.5f);
             return t;
         }
 
         void Update()
         {
-            for (int t = 0; t < 2; t++)
+            for (int t = 0; t < _pending.Length; t++)
             {
                 _flush[t] -= Time.deltaTime;
                 if (_flush[t] > 0f || _pending[t] + _pendingSoak[t] < 1f) continue;
@@ -138,7 +134,7 @@ namespace IronClash.Client.UI
         {
             foreach (var p in _live) { p.Text.gameObject.SetActive(false); _pool.Push(p.Text); }
             _live.Clear();
-            for (int t = 0; t < 2; t++) { _pending[t] = _pendingSoak[t] = 0f; _pendingRear[t] = false; }
+            for (int t = 0; t < _pending.Length; t++) { _pending[t] = _pendingSoak[t] = 0f; _pendingRear[t] = false; }
         }
     }
 }

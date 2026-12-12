@@ -33,6 +33,10 @@ namespace IronClash.EconomySim
             public int Slots = 1;
             public float RepairTimeScale = 1f;
             public int StarterMaxSeconds = Repair.StarterMaxSeconds;
+            /// <summary>Level, achievement, first-win and win-streak rewards (Milestones).</summary>
+            public bool Rewards;
+            /// <summary>Daily missions as well (DailyMissions; only their coins count in the balance).</summary>
+            public bool Missions;
         }
 
         sealed class DayRow
@@ -40,7 +44,9 @@ namespace IronClash.EconomySim
             public string Scenario;
             public int Day, Robots, MatchesWanted, MatchesPlayed, Wins, SessionsCutShort, AdsUsed, StarterMatches;
             public double WaitMinutes;
-            public long CoinsEarned, RepairCoins, RepairDemand;
+            public long CoinsEarned, RepairCoins, RepairDemand, RewardCoins;
+            public int Level;
+            public double MissionsDone;
             public long Balance;
         }
 
@@ -69,6 +75,9 @@ namespace IronClash.EconomySim
                 new Scenario { Name = "C: 50% of damage persists, starter up to 10 min", Persistence = 0.5f, StarterMaxSeconds = 600 },
                 new Scenario { Name = "D: 50% persists, repair times halved, starter up to 10 min", Persistence = 0.5f, RepairTimeScale = 0.5f, StarterMaxSeconds = 600 },
                 new Scenario { Name = "E: 35% persists, repair times halved, starter up to 10 min", Persistence = 0.35f, RepairTimeScale = 0.5f, StarterMaxSeconds = 600 },
+                new Scenario { Name = "F: the game's rules (50% persists, starter 2 min)", Persistence = Persistence.Share },
+                new Scenario { Name = "G: the game's rules with level, achievement, first-win and streak rewards", Persistence = Persistence.Share, Rewards = true },
+                new Scenario { Name = "H: as G, with daily missions", Persistence = Persistence.Share, Rewards = true, Missions = true },
             };
 
             var rows = new List<DayRow>();
@@ -97,6 +106,9 @@ namespace IronClash.EconomySim
                         RepairCoins = (long)g.Average(x => x.RepairCoins),
                         RepairDemand = (long)g.Average(x => x.RepairDemand),
                         StarterMatches = (int)Math.Round(g.Average(x => x.StarterMatches)),
+                        RewardCoins = (long)g.Average(x => x.RewardCoins),
+                        Level = (int)Math.Round(g.Average(x => x.Level)),
+                        MissionsDone = g.Average(x => x.MissionsDone),
                         Balance = (long)g.Average(x => x.Balance),
                     });
                 }
@@ -106,11 +118,11 @@ namespace IronClash.EconomySim
             string dir = Path.Combine(repo, "Docs", "economy");
             Directory.CreateDirectory(dir);
             var inv = CultureInfo.InvariantCulture;
-            var sb = new StringBuilder("scenario,day,robots_owned,matches_wanted,matches_played,wins,wait_minutes,sessions_cut_short_per_day,ads_used,coins_earned,repair_coins,repair_demand,starter_matches,coin_balance\n");
+            var sb = new StringBuilder("scenario,day,robots_owned,matches_wanted,matches_played,wins,wait_minutes,sessions_cut_short_per_day,ads_used,coins_earned,reward_coins,repair_coins,repair_demand,starter_matches,coin_balance,level\n");
             foreach (var r in rows)
                 sb.AppendLine(string.Join(",", $"\"{r.Scenario}\"", r.Day, r.Robots, r.MatchesWanted, r.MatchesPlayed, r.Wins,
                     r.WaitMinutes.ToString("0.0", inv), (r.SessionsCutShort / 100.0).ToString("0.00", inv), (r.AdsUsed / 10.0).ToString("0.0", inv),
-                    r.CoinsEarned, r.RepairCoins, r.RepairDemand, r.StarterMatches, r.Balance));
+                    r.CoinsEarned, r.RewardCoins, r.RepairCoins, r.RepairDemand, r.StarterMatches, r.Balance, r.Level));
             File.WriteAllText(Path.Combine(dir, "repair-sim.csv"), sb.ToString());
 
             foreach (var sc in scenarios)
@@ -120,6 +132,10 @@ namespace IronClash.EconomySim
                                   $" wait {g.Average(r => r.WaitMinutes):0} min/day, sessions cut short {g.Average(r => r.SessionsCutShort / 100.0):0.00}/day," +
                                   $" starter used in {g.Average(r => r.StarterMatches):0.0}/day,\n" +
                                   $"  repair spent {g.Average(r => r.RepairCoins):0}/day (demand {g.Average(r => r.RepairDemand):0}), earned {g.Average(r => r.CoinsEarned):0}/day, day-30 balance {g.Last().Balance}");
+                if (!sc.Rewards) continue;
+                if (sc.Missions) Console.WriteLine($"  daily missions finished: {g.Average(r => r.MissionsDone):0.00} of 3 a day");
+                double Share(IEnumerable<DayRow> d) => d.Sum(r => r.RewardCoins) / (double)Math.Max(1, d.Sum(r => r.CoinsEarned));
+                Console.WriteLine($"  new rewards: {Share(g.Take(7)):P0} of the coins in week 1, {Share(g.Skip(7)):P0} after; level {g[6].Level} on day 7, {g.Last().Level} on day 30");
             }
             Console.WriteLine($"\nWrote {Path.Combine(dir, "repair-sim.csv")} ({players} simulated players per scenario)");
             return 0;
@@ -136,6 +152,12 @@ namespace IronClash.EconomySim
             var wallet = new Wallet();
             var owned = new List<Owned>();
             int txId = 0;
+            int level = 1, xp = 0, streak = 0, wins = 0, repairs = 0;
+            long firstWinDay = 0;
+            var achieved = new HashSet<string>();
+            var missions = new MissionState();
+            uint missionSeed = sc.Missions ? (uint)rng.Next() : 0u; // the other scenarios keep their random numbers
+            var wonWith = new HashSet<string>();
             string Tx() => "t" + txId++;
             wallet.Apply(Transaction.Grant(Tx(), Currency.Coins, 500, "starting coins"));
 
@@ -204,6 +226,44 @@ namespace IronClash.EconomySim
                         long coins = MatchRewards.Coins(MatchMode.QuickMatch, won, false, won ? FinalBlowRating.Excellent : FinalBlowRating.None);
                         wallet.Apply(Transaction.Grant(Tx(), Currency.Coins, coins, "match"));
                         earned += coins;
+                        if (sc.Rewards)
+                        {
+                            // The same rules as the game's LocalPlayer.RecordMatch and achievements
+                            long extra = 0;
+                            streak = won ? Math.Max(0, streak) + 1 : Math.Min(0, streak) - 1;
+                            if (won) { wins++; wonWith.Add(robot.Robot.DefId); }
+                            extra += Milestones.ForMatch(MatchMode.QuickMatch, won, false, coins, streak, ref firstWinDay, (long)(now * 60)).Total;
+                            xp += (int)MatchRewards.Xp(MatchMode.QuickMatch, won);
+                            for (int need = 100 + 50 * (level - 1); xp >= need; need = 100 + 50 * (level - 1))
+                            {
+                                xp -= need;
+                                level++;
+                                extra += Milestones.ForLevel(level).Where(x => x.Currency == Currency.Coins).Sum(x => x.Amount);
+                            }
+                            var record = new PlayerRecord { TutorialDone = true, Wins = wins, Level = level, Robots = owned.Count, RosterSize = 8, RobotsWonWith = wonWith.Count, Repairs = repairs };
+                            foreach (var a in Achievements.All)
+                                if (a.Done(record) && achieved.Add(a.Id) && Milestones.ForAchievement(a.Id).Currency == Currency.Coins)
+                                    extra += Milestones.ForAchievement(a.Id).Amount;
+                            if (sc.Missions)
+                            {
+                                // Damage as in AI fights: about 2,300 a match, 27% to the sides, 7% to the rear; a quarter of wins Perfect
+                                long nowSec = (long)(now * 60);
+                                DailyMissions.Refresh(missions, nowSec, missionSeed, owned.Select(o => o.Robot.DefId).ToList(), robot.Robot.DefId);
+                                float dealt = 2300f * (float)(0.6 + rng.NextDouble() * 0.8);
+                                var summary = new MatchSummary
+                                {
+                                    Mode = MatchMode.QuickMatch, Won = won, Reason = won ? IronClash.Core.Combat.WinReason.Destroyed : IronClash.Core.Combat.WinReason.None,
+                                    FinalBlow = won && rng.NextDouble() < 0.25 ? FinalBlowRating.Perfect : FinalBlowRating.Good,
+                                    Damage = dealt, SideDamage = dealt * 0.27f, RearDamage = dealt * 0.07f, HealthLeft = won ? afterFight : 0f, RobotId = robot.Robot.DefId,
+                                };
+                                foreach (var done in DailyMissions.Record(missions, summary))
+                                    if (DailyMissions.RewardFor(done.Level).Currency == Currency.Coins) extra += DailyMissions.RewardFor(done.Level).Amount;
+                                if (DailyMissions.TakeAllDoneBonus(missions) && DailyMissions.AllDoneReward.Currency == Currency.Coins) extra += DailyMissions.AllDoneReward.Amount;
+                            }
+                            if (extra > 0) wallet.Apply(Transaction.Grant(Tx(), Currency.Coins, extra, "rewards"));
+                            earned += extra;
+                            row.RewardCoins += extra;
+                        }
                         row.MatchesPlayed++;
                         if (won) row.Wins++;
                         now += MatchMinutes;
@@ -219,6 +279,9 @@ namespace IronClash.EconomySim
 
                 row.CoinsEarned = earned;
                 row.RepairCoins = repairSpent;
+                row.Level = level;
+                row.MissionsDone = missions.Today.Count(x => x.Done); // the day's sessions end before midnight
+                if (repairSpent > 0) repairs++;
                 row.Balance = wallet.Get(Currency.Coins);
                 yield return row;
             }

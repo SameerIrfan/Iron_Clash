@@ -7,7 +7,7 @@ namespace IronClash.Core.Data
     /// Content catalogue: 8 robots (the owner's roster art), each with a built-in base weapon, plus the add-ons
     /// a robot can carry in its 2 add-on slots: 5 add-on weapons and 2 shields.
     /// Starting numbers from the balance passes; all of them are expected to be tuned.
-    /// Later this moves to data files shared with the backend; the API stays the same.
+    /// These are the built-in numbers: Tuning can replace them without a new version of the app.
     /// </summary>
     public static class GameData
     {
@@ -16,50 +16,58 @@ namespace IronClash.Core.Data
             new RobotDef
             {
                 Id = "brawler_bolt", Name = "Bolt", Archetype = Archetype.Brawler, Tier = Tier.Common, Drive = DriveType.Wheels,
-                Stats = new RobotStats { Health = 2600, Speed = 6.0f, Acceleration = 12f, Strength = 100, Armour = 45, Energy = 100, Stability = 100, WeaponCapacity = WeaponClass.Heavy },
-                Radius = 0.9f, Mass = 300f, BaseWeapon = WeaponType.ShockClaws
+                Stats = new RobotStats { Health = 2700, Speed = 5.8f, Acceleration = 12f, Strength = 100, Armour = 45, Energy = 100, Stability = 110, WeaponCapacity = WeaponClass.Heavy },
+                Radius = 0.9f, Mass = 300f, BaseWeapon = WeaponType.ShockClaws,
+                Body = new HullBox(0.86f, -0.9f, 0.92f), Nose = new HullBox(0.39f, 0.8f, 1.24f)
             },
             new RobotDef
             {
                 Id = "brawler_riveter", Name = "Riveter", Archetype = Archetype.Brawler, Tier = Tier.Rare, Drive = DriveType.Treads,
-                Stats = new RobotStats { Health = 3000, Speed = 5.6f, Acceleration = 11f, Strength = 120, Armour = 52, Energy = 120, Stability = 120, WeaponCapacity = WeaponClass.Heavy },
-                Radius = 1.0f, Mass = 360f, BaseWeapon = WeaponType.Rammer
+                Stats = new RobotStats { Health = 2750, Speed = 5.6f, Acceleration = 11f, Strength = 120, Armour = 52, Energy = 120, Stability = 120, WeaponCapacity = WeaponClass.Heavy },
+                Radius = 1.0f, Mass = 360f, BaseWeapon = WeaponType.Rammer,
+                Body = new HullBox(0.87f, -0.91f, 1.2f)
             },
             new RobotDef
             {
                 Id = "jugg_anvil", Name = "Anvil", Archetype = Archetype.Juggernaut, Tier = Tier.Uncommon, Drive = DriveType.Treads,
-                Stats = new RobotStats { Health = 2850, Speed = 4.4f, Acceleration = 7f, Strength = 150, Armour = 50, Energy = 90, Stability = 180, WeaponCapacity = WeaponClass.Heavy },
-                Radius = 1.15f, Mass = 520f, BaseWeapon = WeaponType.SledgeHammer
+                Stats = new RobotStats { Health = 2950, Speed = 4.4f, Acceleration = 7f, Strength = 150, Armour = 52, Energy = 90, Stability = 160, WeaponCapacity = WeaponClass.Heavy },
+                Radius = 1.15f, Mass = 520f, BaseWeapon = WeaponType.SledgeHammer,
+                Body = new HullBox(0.92f, -0.95f, 1.12f)
             },
             new RobotDef
             {
                 Id = "jugg_bulwark", Name = "Bulwark", Archetype = Archetype.Juggernaut, Tier = Tier.Epic, Drive = DriveType.Treads,
-                Stats = new RobotStats { Health = 3150, Speed = 4.5f, Acceleration = 7.5f, Strength = 160, Armour = 60, Energy = 110, Stability = 210, WeaponCapacity = WeaponClass.Heavy },
-                Radius = 1.25f, Mass = 600f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge
+                Stats = new RobotStats { Health = 3350, Speed = 4.6f, Acceleration = 8f, Strength = 160, Armour = 60, Energy = 110, Stability = 160, WeaponCapacity = WeaponClass.Heavy },
+                Radius = 1.25f, Mass = 600f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge,
+                Body = new HullBox(0.94f, -1.02f, 0.91f), Nose = new HullBox(1.0f, 0.8f, 1.24f)
             },
             new RobotDef
             {
                 Id = "striker_dart", Name = "Dart", Archetype = Archetype.Striker, Tier = Tier.Common, Drive = DriveType.Wheels,
-                Stats = new RobotStats { Health = 2300, Speed = 7.6f, Acceleration = 18f, Strength = 95, Armour = 40, Energy = 120, Stability = 70, WeaponCapacity = WeaponClass.Medium },
-                Radius = 0.8f, Mass = 220f, BaseWeapon = WeaponType.SpikeLance
+                Stats = new RobotStats { Health = 2400, Speed = 7.6f, Acceleration = 18f, Strength = 95, Armour = 40, Energy = 120, Stability = 70, WeaponCapacity = WeaponClass.Medium },
+                Radius = 0.8f, Mass = 220f, BaseWeapon = WeaponType.SpikeLance,
+                Body = new HullBox(0.66f, -0.73f, 0.72f), Nose = new HullBox(0.19f, 0.6f, 1.55f)
             },
             new RobotDef
             {
                 Id = "ripper_roborage", Name = "RoboRage", Archetype = Archetype.Ripper, Tier = Tier.Rare, Drive = DriveType.Wheels,
-                Stats = new RobotStats { Health = 2700, Speed = 6.4f, Acceleration = 13f, Strength = 110, Armour = 48, Energy = 100, Stability = 110, WeaponCapacity = WeaponClass.Medium },
-                Radius = 0.95f, Mass = 320f, BaseWeapon = WeaponType.SawDisc
+                Stats = new RobotStats { Health = 2750, Speed = 6.4f, Acceleration = 13f, Strength = 110, Armour = 48, Energy = 100, Stability = 110, WeaponCapacity = WeaponClass.Medium },
+                Radius = 0.95f, Mass = 320f, BaseWeapon = WeaponType.SawDisc,
+                Body = new HullBox(0.78f, -1.02f, 1.0f), Nose = new HullBox(0.08f, 0.9f, 1.44f)
             },
             new RobotDef
             {
                 Id = "vanguard_ironcrusher", Name = "IronCrusher", Archetype = Archetype.Vanguard, Tier = Tier.Uncommon, Drive = DriveType.Wheels,
-                Stats = new RobotStats { Health = 2750, Speed = 5.6f, Acceleration = 11f, Strength = 150, Armour = 50, Energy = 90, Stability = 150, WeaponCapacity = WeaponClass.Heavy },
-                Radius = 1.1f, Mass = 480f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge
+                Stats = new RobotStats { Health = 2500, Speed = 5.6f, Acceleration = 11f, Strength = 150, Armour = 50, Energy = 90, Stability = 150, WeaponCapacity = WeaponClass.Heavy },
+                Radius = 1.1f, Mass = 480f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge,
+                Body = new HullBox(0.8f, -1.08f, 0.58f), Nose = new HullBox(0.6f, 0.36f, 1.45f)
             },
             new RobotDef
             {
                 Id = "trickster_yarddog", Name = "Yard Dog", Archetype = Archetype.Trickster, Tier = Tier.Common, Drive = DriveType.Wheels,
-                Stats = new RobotStats { Health = 2650, Speed = 6.2f, Acceleration = 12f, Strength = 130, Armour = 46, Energy = 110, Stability = 120, WeaponCapacity = WeaponClass.Medium },
-                Radius = 1.0f, Mass = 380f, BaseWeapon = WeaponType.LifterForks
+                Stats = new RobotStats { Health = 2500, Speed = 6.3f, Acceleration = 12f, Strength = 130, Armour = 46, Energy = 110, Stability = 130, WeaponCapacity = WeaponClass.Medium },
+                Radius = 1.0f, Mass = 380f, BaseWeapon = WeaponType.LifterForks,
+                Body = new HullBox(0.86f, -0.95f, 0.78f), Nose = new HullBox(0.36f, 0.59f, 1.42f)
             },
         };
 
@@ -69,28 +77,29 @@ namespace IronClash.Core.Data
             [WeaponType.SledgeHammer] = new WeaponDef
             {
                 Id = "hammer", Name = "Sledge Hammer", Type = WeaponType.SledgeHammer, Class = WeaponClass.Heavy, Mode = DamageMode.Burst,
-                Damage = 100, Cooldown = 1.8f, Windup = 0.45f, Range = 1.6f, ArcDegrees = 70, Impact = 7f
+                Damage = 102, Cooldown = 1.8f, Windup = 0.45f, Range = 0.45f, ArcDegrees = 36, Impact = 7f,
+                Effect = WeaponEffect.Interrupt
             },
             [WeaponType.Flamethrower] = new WeaponDef
             {
                 Id = "flamer", Name = "Flamethrower", Type = WeaponType.Flamethrower, Class = WeaponClass.Medium, Mode = DamageMode.Continuous,
-                Damage = 58, Range = 1.7f, ArcDegrees = 40, Impact = 0.4f, EnergyCost = 18, Effect = WeaponEffect.Burn, EffectStrength = 10, ArmourPierce = 0.2f
+                Damage = 58, Range = 2.0f, ArcDegrees = 30, Impact = 0.4f, EnergyCost = 18, Effect = WeaponEffect.Burn, EffectStrength = 10, ArmourPierce = 0.2f
             },
             [WeaponType.Chainsaw] = new WeaponDef
             {
                 Id = "chainsaw", Name = "Chainsaw", Type = WeaponType.Chainsaw, Class = WeaponClass.Medium, Mode = DamageMode.Continuous,
-                Damage = 72, Range = 1.3f, ArcDegrees = 50, Impact = 1.5f, Effect = WeaponEffect.Slow, EffectStrength = 0.3f
+                Damage = 59, Range = 0.15f, ArcDegrees = 40, Impact = 1.5f, Effect = WeaponEffect.Slow, EffectStrength = 0.3f
             },
             [WeaponType.ElectricShocker] = new WeaponDef
             {
                 Id = "shocker", Name = "Electric Shocker", Type = WeaponType.ElectricShocker, Class = WeaponClass.Light, Mode = DamageMode.Burst,
-                Damage = 78, Cooldown = 2.0f, Windup = 0.15f, Range = 1.4f, ArcDegrees = 60, Impact = 2f, EnergyCost = 25,
+                Damage = 78, Cooldown = 2.0f, Windup = 0.15f, Range = 0.4f, ArcDegrees = 40, Impact = 2f, EnergyCost = 25,
                 Effect = WeaponEffect.Stun, EffectStrength = 1.0f
             },
             [WeaponType.SpinningBlade] = new WeaponDef
             {
                 Id = "blade", Name = "Spinning Blade", Type = WeaponType.SpinningBlade, Class = WeaponClass.Medium, Mode = DamageMode.Continuous,
-                Damage = 67, Range = 0.6f, ArcDegrees = 360, Impact = 2.5f
+                Damage = 67, Range = 0.15f, ArcDegrees = 140, Impact = 2.5f, Effect = WeaponEffect.Gyro, EffectStrength = 0.4f
             },
         };
 
@@ -100,35 +109,37 @@ namespace IronClash.Core.Data
             [WeaponType.ShockClaws] = new WeaponDef
             {
                 Id = "shockclaws", Name = "Shock Claws", Type = WeaponType.ShockClaws, Class = WeaponClass.Light, Mode = DamageMode.Burst,
-                Damage = 90, Cooldown = 1.4f, Windup = 0.15f, Range = 1.2f, ArcDegrees = 60, Impact = 2.5f, EnergyCost = 14,
-                Effect = WeaponEffect.Stun, EffectStrength = 0.5f
+                Damage = 128, Cooldown = 1.4f, Windup = 0.15f, Range = 0.45f, ArcDegrees = 40, Impact = 2.5f, EnergyCost = 14,
+                Effect = WeaponEffect.Drain, EffectStrength = 20f
             },
             [WeaponType.Rammer] = new WeaponDef
             {
                 Id = "rammer", Name = "Piston Ram", Type = WeaponType.Rammer, Class = WeaponClass.Heavy, Mode = DamageMode.Burst,
-                Damage = 98, Cooldown = 1.6f, Windup = 0.2f, Range = 1.1f, ArcDegrees = 40, Impact = 8f
+                Damage = 58, Cooldown = 1.6f, Windup = 0.2f, Range = 0.5f, ArcDegrees = 30, Impact = 8f,
+                Effect = WeaponEffect.WallSlam, EffectStrength = 0.25f
             },
             [WeaponType.Wedge] = new WeaponDef
             {
                 Id = "wedge", Name = "Flip Wedge", Type = WeaponType.Wedge, Class = WeaponClass.Medium, Mode = DamageMode.Burst,
-                Damage = 50, Cooldown = 1.6f, Windup = 0.1f, Range = 0.6f, ArcDegrees = 90, Impact = 9f,
-                Effect = WeaponEffect.Stun, EffectStrength = 0.3f
+                Damage = 64, Cooldown = 1.6f, Windup = 0.1f, Range = 0.08f, ArcDegrees = 70, Impact = 9f,
+                Effect = WeaponEffect.Expose, EffectStrength = 1.5f
             },
             [WeaponType.SpikeLance] = new WeaponDef
             {
                 Id = "lance", Name = "Spike Lance", Type = WeaponType.SpikeLance, Class = WeaponClass.Medium, Mode = DamageMode.Burst,
-                Damage = 84, Cooldown = 1.2f, Windup = 0.12f, Range = 1.4f, ArcDegrees = 30, Impact = 4f, ArmourPierce = 0.35f
+                Damage = 92, Cooldown = 1.2f, Windup = 0.12f, Range = 0.5f, ArcDegrees = 16, Impact = 4f, ArmourPierce = 0.35f,
+                Effect = WeaponEffect.Charge, EffectStrength = 0.5f
             },
             [WeaponType.SawDisc] = new WeaponDef
             {
                 Id = "buzzsaw", Name = "Buzz Saw", Type = WeaponType.SawDisc, Class = WeaponClass.Medium, Mode = DamageMode.Continuous,
-                Damage = 72, Range = 0.9f, ArcDegrees = 60, Impact = 2f, Effect = WeaponEffect.Slow, EffectStrength = 0.2f
+                Damage = 76, Range = 0.08f, ArcDegrees = 30, Impact = 2f, Effect = WeaponEffect.Bite, EffectStrength = 0.4f
             },
             [WeaponType.LifterForks] = new WeaponDef
             {
                 Id = "forks", Name = "Lifter Forks", Type = WeaponType.LifterForks, Class = WeaponClass.Medium, Mode = DamageMode.Burst,
-                Damage = 76, Cooldown = 1.5f, Windup = 0.2f, Range = 1.2f, ArcDegrees = 45, Impact = 8f,
-                Effect = WeaponEffect.Stun, EffectStrength = 0.5f
+                Damage = 70, Cooldown = 1.5f, Windup = 0.2f, Range = 0.1f, ArcDegrees = 40, Impact = 8f,
+                Effect = WeaponEffect.Unbalance, EffectStrength = 2f
             },
         };
 
@@ -145,6 +156,9 @@ namespace IronClash.Core.Data
                 Health = 2200, Absorb = 0.85f, SpeedPenalty = 0.01f
             },
         };
+
+        internal static IEnumerable<WeaponDef> WeaponTemplates { get { foreach (var w in AddOnWeapons.Values) yield return w; foreach (var w in BaseWeapons.Values) yield return w; } }
+        internal static IEnumerable<ShieldDef> ShieldTemplates => Shields.Values;
 
         /// <summary>The 5 weapons any robot can carry as add-ons (capacity permitting).</summary>
         public static IEnumerable<WeaponType> AddOnWeaponTypes => AddOnWeapons.Keys;
@@ -205,7 +219,9 @@ namespace IronClash.Core.Data
         static (string baseId, Tier tier) SplitId(string id)
         {
             int sep = id.LastIndexOf("_t", StringComparison.Ordinal);
-            if (sep < 0 || !int.TryParse(id.Substring(sep + 2), out int tier))
+            // One digit, a tier that exists: ids arrive from phones, and tier scales damage
+            int tier = sep >= 0 && id.Length == sep + 3 ? id[sep + 2] - '0' : -1;
+            if (tier < (int)Tier.Common || tier > (int)Tier.Mythic)
                 throw new KeyNotFoundException($"Bad item id '{id}'");
             return (id.Substring(0, sep), (Tier)tier);
         }

@@ -79,6 +79,7 @@ namespace IronClash.Client.UI.Screens
         {
             string name = _input.text.Trim();
             if (!PlayerTag.IsValidName(name)) { _error.text = L.T("name.invalid"); return; }
+            if (LocalPlayer.Data.Name == "") Stats.Track("named");
             LocalPlayer.Data.Name = name;
             LocalPlayer.Save();
             Router.Reset(new HomeScreen());

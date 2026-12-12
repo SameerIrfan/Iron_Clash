@@ -1,11 +1,15 @@
 // IronClash/Robot: the paint-zone material for robots, weapons, shields and the arena kit (ArtBible sections 3 and 5).
-// URP physically based lighting plus wear and damage driven by two numbers:
+// URP physically based lighting plus wear, damage and the hit flash, driven by three numbers:
 //   _Wear    the model's everyday wear (set per material on import: robots light, arena kit grimier)
+//   _Flash   the brightening when a robot is hit, part of the way to white
 //   _Damage  0 = pristine, 1 = wrecked; the game sets it per robot from health, which starts at the robot's condition
 // Wear comes from one tileable mask texture (T_Wear, set globally as _IC_WearMap) projected in object space from three
 // sides, so the procedurally built models need no UVs. Chipped paint shows dark primer, thin scratches show bright steel,
 // grime gathers low on the model, and scorch spreads from Heavily Damaged on. _WearStrength scales all of it per zone
 // (glow strips 0, rubber low).
+// _PAINTJOB (a robot's body paint with a pattern, number or stickers; PaintLayout.cs): the pattern is laid on from above
+// and from the sides in the robot's own space, stickers from above, both under the wear.
+// _ZONES (ZoneBaker.cs): many zones baked into one mesh, each vertex carrying its zone's colour, shine, glow and wear.
 Shader "IronClash/Robot"
 {
     Properties
@@ -16,9 +20,22 @@ Shader "IronClash/Robot"
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
         _Wear ("Wear", Range(0, 1)) = 0.3
         _Damage ("Damage", Range(0, 1)) = 0
+        _Flash ("Hit flash", Range(0, 1)) = 0
         _WearStrength ("Wear strength", Range(0, 1)) = 1
         _WearScale ("Wear tiles per metre", Float) = 2.2
         _PrimerColor ("Primer", Color) = (0.07, 0.07, 0.075, 1)
+        [NoScaleOffset] _PatternMap ("Pattern (alpha)", 2D) = "white" {}
+        _PatternColor ("Pattern colour, alpha = strength", Color) = (0, 0, 0, 0)
+        [NoScaleOffset] _StickerMap ("Number and stickers", 2D) = "black" {}
+        _Sticker0 ("Sticker 0", Vector) = (0, 0, 0, 0)
+        _Sticker1 ("Sticker 1", Vector) = (0, 0, 0, 0)
+        _Sticker2 ("Sticker 2", Vector) = (0, 0, 0, 0)
+        _Sticker3 ("Sticker 3", Vector) = (0, 0, 0, 0)
+        _Sticker4 ("Sticker 4", Vector) = (0, 0, 0, 0)
+        _Sticker5 ("Sticker 5", Vector) = (0, 0, 0, 0)
+        _ToBodyX ("Mesh to robot, x", Vector) = (1, 0, 0, 0)
+        _ToBodyY ("Mesh to robot, y", Vector) = (0, 1, 0, 0)
+        _ToBodyZ ("Mesh to robot, z", Vector) = (0, 0, 1, 0)
     }
 
     SubShader
@@ -35,9 +52,13 @@ Shader "IronClash/Robot"
             half4 _EmissionColor;
             half _Wear;
             half _Damage;
+            half _Flash;
             half _WearStrength;
             float _WearScale;
             half4 _PrimerColor;
+            half4 _PatternColor;
+            float4 _Sticker0, _Sticker1, _Sticker2, _Sticker3, _Sticker4, _Sticker5;
+            float4 _ToBodyX, _ToBodyY, _ToBodyZ;
         CBUFFER_END
         ENDHLSL
 
@@ -58,17 +79,27 @@ Shader "IronClash/Robot"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
+            #pragma multi_compile_local _ _PAINTJOB _ZONES
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_IC_WearMap);
             SAMPLER(sampler_IC_WearMap);
+            TEXTURE2D(_PatternMap);
+            SAMPLER(sampler_PatternMap);
+            TEXTURE2D(_StickerMap);
+            SAMPLER(sampler_StickerMap);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                #ifdef _ZONES
+                float4 zoneColour : TEXCOORD1; // linear rgb, smoothness
+                float4 zoneGlow : TEXCOORD2;   // emission rgb, wear strength
+                float2 zoneWear : TEXCOORD3;   // metallic, everyday wear
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -80,6 +111,15 @@ Shader "IronClash/Robot"
                 float3 positionOS : TEXCOORD2;
                 float3 normalOS : TEXCOORD3;
                 half4 fogAndVertexLight : TEXCOORD4;
+                #ifdef _PAINTJOB
+                float3 bodyPos : TEXCOORD5;
+                float3 bodyNormal : TEXCOORD6;
+                #endif
+                #ifdef _ZONES
+                half4 zoneColour : TEXCOORD5;
+                half4 zoneGlow : TEXCOORD6;
+                half2 zoneWear : TEXCOORD7;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -97,6 +137,16 @@ Shader "IronClash/Robot"
                 float3 scale = float3(length(UNITY_MATRIX_M._m00_m10_m20), length(UNITY_MATRIX_M._m01_m11_m21), length(UNITY_MATRIX_M._m02_m12_m22));
                 o.positionOS = v.positionOS.xyz * scale;
                 o.normalOS = v.normalOS;
+                #ifdef _PAINTJOB
+                float4 at = float4(v.positionOS.xyz, 1.0);
+                o.bodyPos = float3(dot(_ToBodyX, at), dot(_ToBodyY, at), dot(_ToBodyZ, at));
+                o.bodyNormal = float3(dot(_ToBodyX.xyz, v.normalOS), dot(_ToBodyY.xyz, v.normalOS), dot(_ToBodyZ.xyz, v.normalOS));
+                #endif
+                #ifdef _ZONES
+                o.zoneColour = v.zoneColour;
+                o.zoneGlow = v.zoneGlow;
+                o.zoneWear = v.zoneWear;
+                #endif
                 o.fogAndVertexLight.x = ComputeFogFactor(p.positionCS.z);
                 #ifdef _ADDITIONAL_LIGHTS_VERTEX
                 o.fogAndVertexLight.yzw = VertexLighting(p.positionWS, n.normalWS);
@@ -116,22 +166,73 @@ Shader "IronClash/Robot"
                 return x * w.x + y * w.y + z * w.z;
             }
 
+            #ifdef _PAINTJOB
+            // One cell of the sheet (8 x 4) around a spot seen from above; digits (cells 0-9) are narrower than their cell
+            half4 Sticker(half4 paint, float4 spot, float2 p, float2 dx, float2 dy)
+            {
+                if (spot.z <= 0.0) return paint;
+                float turned = step(64.0, spot.w), cell = spot.w - 64.0 * turned;
+                float2 d = (p - spot.xy) / spot.z;
+                d = lerp(d, float2(d.y, -d.x), turned);
+                if (abs(d.x) > (cell < 9.5 ? 0.56 : 1.0) || abs(d.y) > 1.0) return paint;
+                float2 uv = (float2(fmod(cell, 8.0), 3.0 - floor(cell / 8.0 + 0.01)) + d * 0.5 + 0.5) / float2(8.0, 4.0);
+                float2 k = 0.5 / spot.z / float2(8.0, 4.0);
+                half4 c = SAMPLE_TEXTURE2D_GRAD(_StickerMap, sampler_StickerMap, uv, dx * k, dy * k);
+                return half4(lerp(paint.rgb, c.rgb, c.a), max(paint.a, c.a));
+            }
+
+            // rgb, and in alpha how much of it is sticker (vinyl: never metallic)
+            half4 PaintJob(half3 body, float3 p, float3 n)
+            {
+                // tail to nose runs along the picture; the sides carry it on downwards
+                float2 uv = (abs(n.x) > 0.7 ? p.zy : p.zx) / 2.4 + 0.5;
+                half a = SAMPLE_TEXTURE2D(_PatternMap, sampler_PatternMap, uv).a * _PatternColor.a;
+                half4 paint = half4(lerp(body, _PatternColor.rgb, a), 0.0);
+                if (n.y > 0.6)
+                {
+                    float2 q = p.xz, dx = ddx(q), dy = ddy(q);
+                    paint = Sticker(paint, _Sticker0, q, dx, dy);
+                    paint = Sticker(paint, _Sticker1, q, dx, dy);
+                    paint = Sticker(paint, _Sticker2, q, dx, dy);
+                    paint = Sticker(paint, _Sticker3, q, dx, dy);
+                    paint = Sticker(paint, _Sticker4, q, dx, dy);
+                    paint = Sticker(paint, _Sticker5, q, dx, dy);
+                }
+                return paint;
+            }
+            #endif
+
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half4 m = Triplanar(i.positionOS, normalize(i.normalOS));
-                half k = _WearStrength;
-                half wear = saturate(_Wear + _Damage * 0.75);
+                #ifdef _ZONES
+                half3 paint = i.zoneColour.rgb * _BaseColor.rgb;
+                half shine = i.zoneColour.a, metal = i.zoneWear.x, worn = i.zoneWear.y, k = i.zoneGlow.a;
+                half3 glow = i.zoneGlow.rgb;
+                #else
+                half3 paint = _BaseColor.rgb;
+                half shine = _Smoothness, metal = _Metallic, worn = _Wear, k = _WearStrength;
+                half3 glow = _EmissionColor.rgb;
+                #endif
+                half wear = saturate(worn + _Damage * 0.75);
 
-                half3 albedo = _BaseColor.rgb;
-                half metallic = _Metallic;
-                half smoothness = _Smoothness;
+                half3 albedo = paint;
+                #ifdef _PAINTJOB
+                half4 job = PaintJob(albedo, i.bodyPos, normalize(i.bodyNormal));
+                albedo = job.rgb;
+                #endif
+                half metallic = metal;
+                #ifdef _PAINTJOB
+                metallic *= 1.0 - job.a;
+                #endif
+                half smoothness = shine;
 
                 // Chipped paint: coverage grows with wear; the chips show dark primer (never silver, ArtBible 3)
-                half coverage = (0.01 + _Wear * 0.08 + _Damage * 0.3) * k;
+                half coverage = (0.01 + worn * 0.08 + _Damage * 0.3) * k;
                 half chip = smoothstep(1.0 - coverage - 0.025, 1.0 - coverage + 0.025, m.r);
                 // chipping shows on paint; dark bare-steel parts barely change (primer on dark steel only reads as noise)
-                chip *= saturate(dot(_BaseColor.rgb, half3(0.3, 0.59, 0.11)) * 3.0);
+                chip *= saturate(dot(paint, half3(0.3, 0.59, 0.11)) * 3.0);
                 albedo = lerp(albedo, _PrimerColor.rgb, chip);
                 metallic = lerp(metallic, 0.2, chip);
                 smoothness = lerp(smoothness, 0.25, chip);
@@ -174,11 +275,12 @@ Shader "IronClash/Robot"
                 s.metallic = metallic;
                 s.smoothness = smoothness;
                 s.occlusion = 1.0;
-                s.emission = _EmissionColor.rgb;
+                s.emission = glow;
                 s.alpha = 1.0;
                 s.normalTS = half3(0, 0, 1);
 
                 half4 c = UniversalFragmentPBR(input, s);
+                c.rgb = lerp(c.rgb, half3(1, 1, 1), _Flash);
                 c.rgb = MixFog(c.rgb, input.fogCoord);
                 c.a = 1.0;
                 return c;

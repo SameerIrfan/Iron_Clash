@@ -24,7 +24,9 @@ namespace IronClash.Core.Economy
         public static long Day(long unixSeconds) => unixSeconds / SecondsPerDay;
 
         /// <summary>The 7-day login calendar; day 7 is the weekly bonus. Then it starts again.</summary>
-        public static readonly IReadOnlyList<Reward> Calendar = new[]
+        public static IReadOnlyList<Reward> Calendar => CalendarDays;
+
+        internal static readonly Reward[] CalendarDays =
         {
             new Reward(Currency.Coins, 100),
             new Reward(Currency.Coins, 150),
@@ -64,7 +66,9 @@ namespace IronClash.Core.Economy
         }
 
         /// <summary>Spin segments with their published weights (percent).</summary>
-        public static readonly IReadOnlyList<(Reward reward, int weight)> Spin = new[]
+        public static IReadOnlyList<(Reward reward, int weight)> Spin => SpinSegments;
+
+        internal static readonly (Reward reward, int weight)[] SpinSegments =
         {
             (new Reward(Currency.Coins, 50), 30),
             (new Reward(Currency.Coins, 100), 25),

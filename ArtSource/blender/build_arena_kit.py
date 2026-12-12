@@ -1,6 +1,6 @@
 """
-Arena kit from the owner's arena pictures (Iron-Clash-Broadcast-Art-Pack/in-game/arenas) and hazard close-ups
-(Iron-Clash-Expansion-Pack/arena-hazards). The game assembles each arena from these around the exact hazard layout
+Arena kit from the owner's arena pictures (ArtSource/OwnerArtPacks/Iron-Clash-Broadcast-Art-Pack/in-game/arenas) and hazard close-ups
+(ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/arena-hazards). The game assembles each arena from these around the exact hazard layout
 in Core (so the art always matches the rules):
 
   blender -b --factory-startup -P ArtSource/blender/build_arena_kit.py -- --out <repo root>
@@ -26,6 +26,7 @@ import os
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import parts as P  # noqa: E402
 import robot_kit as K  # noqa: E402
@@ -41,26 +42,40 @@ P.ZONES.setdefault("glass", ((0.72, 0.82, 0.92, 1), 0.0, 0.05, (0, 0, 0), 0.0))
 # long and face -Y (the arena side); each carries the frame post at its +X end, and the corner columns close the ends.
 
 
+def _without(obj, hidden):
+    """Leaves out the faces nobody can see: hidden(normal) is true for them. The walls are most of an arena's triangles."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if hidden(f.normal)], context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def _wall_bolt(loc, radius):
+    return _without(P.bolt(loc, axis="Y", radius=radius), lambda n: n.y > 0.9)               # its back is in the steel
+
+
 def _frame_module(s, height, mid=True):
     """Kick plate, angle-iron cap, the post at the +X end, rails, glass panels and their clamp bolts."""
-    s.append(P.box((2.0, 0.1, 0.62), (0, 0, 0.31), "secondary", bevel=0.008))                 # kick plate
-    s.append(P.box((2.0, 0.2, 0.05), (0, -0.03, 0.645), "metal", bevel=0.004))               # angle-iron cap
-    s.extend(K.chevrons((0, -0.132, 0.645), 2.0, 0.05, axis="X", count=10, depth=0.006))
+    s.append(P.box((2.0, 0.1, 0.62), (0, 0, 0.31), "secondary", bevel=0.008, segments=1))    # kick plate
+    s.append(P.box((2.0, 0.2, 0.05), (0, -0.03, 0.645), "metal", bevel=0.004, segments=1))   # angle-iron cap
+    s.extend(_without(c, lambda n: n.y > -0.9) for c in K.chevrons((0, -0.132, 0.645), 2.0, 0.05, axis="X", count=10, depth=0.006))
     for x in [-0.85 + i * 0.34 for i in range(6)]:
         for z in (0.1, 0.5):
-            s.append(P.bolt((x, -0.06, z), axis="Y", radius=0.018))
-    s.append(P.box((0.12, 0.16, height), (0.94, 0.04, height / 2), "secondary", bevel=0.01))  # post
-    s.append(P.box((0.2, 0.24, 0.03), (0.94, 0.04, 0.015), "metal", bevel=0.004))            # its base plate
+            s.append(_wall_bolt((x, -0.06, z), 0.018))
+    s.append(P.box((0.12, 0.16, height), (0.94, 0.04, height / 2), "secondary", bevel=0.01, segments=1))  # post
+    s.append(P.box((0.2, 0.24, 0.03), (0.94, 0.04, 0.015), "metal", bevel=0.0))              # its base plate
     rails = [0.67, height]
     if mid:
         rails.insert(1, round((0.67 + height) / 2, 2))
     for z in rails[1:]:
-        s.append(P.box((2.0, 0.12, 0.09), (0, 0.04, z - 0.045), "secondary", bevel=0.006))
+        s.append(P.box((2.0, 0.12, 0.09), (0, 0.04, z - 0.045), "secondary", bevel=0.006, segments=1))
     for lo, top in zip(rails[:-1], rails[1:]):
         hi = top - 0.09
         s.append(P.box((1.86, 0.03, hi - lo), (-0.06, 0.04, (lo + hi) / 2), "glass", bevel=0.0))
         for x in (-0.8, -0.4, 0.0, 0.4, 0.8):                                                   # clamp bolts on the rails
-            s.append(P.bolt((x - 0.06, -0.025, hi + 0.045), axis="Y", radius=0.014))
+            s.append(_wall_bolt((x - 0.06, -0.025, hi + 0.045), 0.014))
     # A diagonal brace behind the post (outside the arena) holding the wall against big hits
     s.append(P.box((0.07, 0.07, height * 0.75), (0.94, 0.5, height * 0.36), "metal", bevel=0.0, rot=(math.radians(-32), 0, 0)))
 
@@ -224,11 +239,11 @@ def stand():
 
 def spike_block():
     root = K.root("HZ_SpikeBlock")
-    s = [P.box((1.0, 0.5, 0.18), (0, 0, 0.09), "secondary", bevel=0.015)]
-    s.extend(K.chevrons((0, -0.252, 0.14), 1.0, 0.05, axis="X", count=6, alt="secondary", depth=0.006))
+    s = [P.box((1.0, 0.5, 0.18), (0, 0, 0.09), "secondary", bevel=0.015, segments=1)]      # dozens stand along the walls
+    s.extend(_without(c, lambda n: n.y > -0.9) for c in K.chevrons((0, -0.252, 0.14), 1.0, 0.05, axis="X", count=6, alt="secondary", depth=0.006))
     for x in (-0.25, 0.25):
-        s.append(P.box((0.3, 0.3, 0.04), (x, 0, 0.17), "rubber", bevel=0.0))          # slots
-        s.append(P.bolt((x - 0.18, -0.2, 0.185), radius=0.02))
+        s.append(_without(P.box((0.3, 0.3, 0.04), (x, 0, 0.17), "rubber", bevel=0.0), lambda n: n.z < 0.9))   # slots
+        s.append(_without(P.bolt((x - 0.18, -0.2, 0.185), radius=0.02), lambda n: n.z < -0.9))
     K.finish_robot(root, s, "Block")
     spikes = []
     for x in (-0.25, 0.25):

@@ -8,7 +8,7 @@ namespace IronClash.Client
     /// interface. Music crossfades between menu and battle tracks and ducks under big moments (Final Blow, finishers).
     /// Effects pan left or right with where they happen on screen. Continuous sounds (saws, flames, engines) are loops
     /// that stay on while something keeps asking for them each frame, and fade out on their own when it stops.
-    /// Every sound is synthesised by ArtSource/audio/make_audio.py into Resources/Audio.
+    /// The sounds are recordings from free libraries, cut and blended by ArtSource/audio/build_audio.py into Resources/Audio.
     /// </summary>
     public sealed class GameAudio : MonoBehaviour
     {
@@ -80,6 +80,9 @@ namespace IronClash.Client
             return takes.Length == 0 ? null : takes[Random.Range(0, takes.Length)];
         }
 
+        /// <summary>Slow motion: effects and loops play lower and slower by this factor (1 = normal; the interface is never slowed).</summary>
+        public static float SlowMo = 1f;
+
         /// <summary>A one-shot effect. <paramref name="pan"/> is -1 (left) to 1 (right); ui sounds use the interface volume.</summary>
         public static void Play(string name, float volume = 1f, float pitch = 1f, float pan = 0f, bool ui = false)
         {
@@ -90,7 +93,7 @@ namespace IronClash.Client
             _i._next = (_i._next + 1) % _i._pool.Length;
             s.clip = clip;
             s.volume = volume * GameSettings.EffectsVolume * (ui ? 0.6f : 1f);
-            s.pitch = pitch * Random.Range(0.97f, 1.03f); // a little variation so repeats don't sound copied
+            s.pitch = pitch * (ui ? 1f : SlowMo) * Random.Range(0.97f, 1.03f); // a little variation so repeats don't sound copied
             s.panStereo = Mathf.Clamp(pan, -1f, 1f) * 0.7f;
             s.Play();
         }
@@ -120,7 +123,7 @@ namespace IronClash.Client
             }
             v.Alive = 0.12f;
             v.TargetVolume = volume;
-            v.Source.pitch = pitch;
+            v.Source.pitch = pitch * SlowMo;
             v.Source.panStereo = Mathf.Clamp(pan, -1f, 1f) * 0.7f;
         }
 

@@ -1,5 +1,5 @@
 """
-Robot "Bulwark" (Juggernaut, Epic) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/bulwark).
+Robot "Bulwark" (Juggernaut, Epic) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/bulwark).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_bulwark.py -- --out <repo root>
 

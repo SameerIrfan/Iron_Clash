@@ -1,5 +1,5 @@
 """
-Robot "Yard Dog" (Trickster, Common) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/yard-dog).
+Robot "Yard Dog" (Trickster, Common) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/yard-dog).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_yarddog.py -- --out <repo root>
 

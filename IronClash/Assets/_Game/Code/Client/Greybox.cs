@@ -84,10 +84,33 @@ namespace IronClash.Client
             return m;
         }
 
+        static readonly Dictionary<PrimitiveType, Mesh> Meshes = new Dictionary<PrimitiveType, Mesh>();
+
+        /// <summary>
+        /// A primitive shape with no collider. GameObject.CreatePrimitive always adds one, and on phones the physics colliders are
+        /// stripped from the build (the game uses none), so it logged "MeshCollider doesn't exist" about twenty times a match.
+        /// </summary>
+        public static GameObject Primitive(PrimitiveType type)
+        {
+            if (!Meshes.TryGetValue(type, out var mesh) || mesh == null)
+            {
+                mesh = Resources.GetBuiltinResource<Mesh>(type == PrimitiveType.Plane ? "New-Plane.fbx" : type + ".fbx");
+                Meshes[type] = mesh;
+            }
+            if (mesh == null)
+            {
+                var fallback = GameObject.CreatePrimitive(type);
+                Object.Destroy(fallback.GetComponent<Collider>());
+                return fallback;
+            }
+            var go = new GameObject(type.ToString(), typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            return go;
+        }
+
         public static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 scale, Color color, string name = null, bool unlit = false)
         {
-            var go = GameObject.CreatePrimitive(type);
-            Object.Destroy(go.GetComponent<Collider>());
+            var go = Primitive(type);
             go.name = name ?? type.ToString();
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;

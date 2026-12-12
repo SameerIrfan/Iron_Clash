@@ -1,5 +1,5 @@
 """
-Robot "IronCrusher" (Vanguard, Uncommon) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/ironcrusher).
+Robot "IronCrusher" (Vanguard, Uncommon) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/ironcrusher).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_ironcrusher.py -- --out <repo root>
 

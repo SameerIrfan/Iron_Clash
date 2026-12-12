@@ -1,0 +1,10 @@
+{
+  "tool": "built-in image_gen",
+  "destination": "G:\\UnrealEngineProjects\\tank\\Iron_Clash\\IronClash\\Assets\\_Game\\Art\\AppIcon",
+  "backup": "G:\\UnrealEngineProjects\\tank\\Iron_Clash\\ArtSource\\AppIcon\\2026-12-06\\previous",
+  "prompts": [
+    "Redesign the existing red low wheeled saw-bot icon: saturated crimson worn steel, yellow hazard stripes, cyan wheel light, dark navy arena, clear small-size silhouette, no text.",
+    "Create matching transparent adaptive foreground; retain robot design and pose, remove arena and floor, center robot with generous transparent margins."
+  ],
+  "validation": "Dimensions, alpha, foreground margins, copied hashes and existing Unity icon GUID bindings verified. No game build run."
+}

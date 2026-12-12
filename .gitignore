@@ -6,6 +6,7 @@ IronClash/[Bb]uild/
 IronClash/[Bb]uilds/
 IronClash/[Ll]ogs/
 IronClash/[Uu]ser[Ss]ettings/
+IronClash/.utmp/
 IronClash/MemoryCaptures/
 IronClash/*.csproj
 IronClash/*.sln
@@ -42,3 +43,6 @@ Tools/shots/
 
 # Downloaded sound recordings: licensed for use inside the game only, never redistributed as files (Docs/AudioCredits.md)
 ArtSource/audio/raw/
+
+# Downloaded effect zips (the sheets used are in ArtSource/vfx/sheets and Resources/Vfx)
+ArtSource/vfx/raw/

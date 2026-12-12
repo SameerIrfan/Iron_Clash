@@ -1,0 +1,686 @@
+{
+  "tool": "Built-in image_gen",
+  "final_prompt_specifications": [
+    {
+      "asset": "shields/front-shield/front-shield-inventory-768.png",
+      "subject": "Front Shield: broad beveled steel nose armour with rear mounting brackets, standalone, no robot or weapon.",
+      "size": [
+        768,
+        768
+      ],
+      "transparent_background": true,
+      "style": "Match existing sledge-hammer inventory reference: worn industrial steel, dark primer, yellow-black hazard stripes, bolts, elevated three-quarter view."
+    },
+    {
+      "asset": "shields/wrap-armour/wrap-armour-inventory-768.png",
+      "subject": "Standalone U-shaped wrap armour assembly, thick bolted plates protecting BOTH SIDES and REAR of a low wheeled combat robot, open front and open center, no robot. Worn steel and yellow-black hazard stripes. Elevated three-quarter inventory view.",
+      "size": [
+        768,
+        768
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/weapon-mechanism.png",
+      "subject": "Intermeshing gear and compact weapon actuator",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/drive.png",
+      "subject": "Heavy rubber drive wheel with steel axle",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/power-pack.png",
+      "subject": "Industrial battery power pack with two terminals and lightning emblem",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/armour-plating.png",
+      "subject": "Three overlapping bolted armour plates",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/lock.png",
+      "subject": "Sturdy closed steel padlock",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/notification-dot.png",
+      "subject": "Bright red round notification badge with bold white exclamation mark",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/repair-clock.png",
+      "subject": "Steel clock face with wrench overlay",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/speed-up.png",
+      "subject": "Two bold yellow fast-forward chevrons",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/add-friend.png",
+      "subject": "Steel person silhouette with clear green plus symbol",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/icons/invite.png",
+      "subject": "Steel envelope with outgoing yellow arrow",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/bare-metal.png",
+      "subject": "Bare low combat robot chassis with empty mounting sockets",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/heavy-hitters.png",
+      "subject": "Heavy hammer striking with two bold impact chevrons",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/hazard-storm.png",
+      "subject": "Warning triangle containing a saw blade with flame accents",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/overcharged.png",
+      "subject": "Battery with double lightning bolts",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/glass-cannons.png",
+      "subject": "Cracked glass cannon barrel with bright muzzle flash",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "challenges/sudden-death.png",
+      "subject": "Half-filled heart and small clock",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/interrupt.png",
+      "subject": "Broken attack arrow stopped by steel impact bar",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/wall-slam.png",
+      "subject": "Steel block smashing against brick wall",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/expose.png",
+      "subject": "Split armour plate exposing red core",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/charge.png",
+      "subject": "Forward pointing ram with speed arrows",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/unbalance.png",
+      "subject": "Tilted gear on off-center pivot",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/drain.png",
+      "subject": "Battery with downward siphon arrow",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/bite.png",
+      "subject": "Two serrated steel jaws closing",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "battle/traits/gyro.png",
+      "subject": "Spinning gyroscope with circular arrow",
+      "size": [
+        128,
+        128
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "rivals/ironjaw.png",
+      "subject": "Ironjaw, burly adult male pit driver with squared steel jaw guard, gold-black flame racing suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/sparky.png",
+      "subject": "Sparky Mae, lively adult female electrical mechanic, short swept hair and goggles, teal-black lightning racing suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/torque.png",
+      "subject": "Torque, calm adult male mechanic, dark skin, short hair, steel-grey gunmetal racing suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/gus.png",
+      "subject": "Grinder Gus, stocky older male mechanic with orange-black hazard suit, heavy brow and scruffy beard",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/vex.png",
+      "subject": "Nova Vex, confident adult female racer with asymmetrical dark hair, purple-black hex-pattern racing suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/brick.png",
+      "subject": "Brickwall, broad adult male pit driver with cropped hair, sand-olive camouflage padded suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/hal.png",
+      "subject": "Hatchet Hal, intense adult male racer with swept red hair, maroon-black tiger-stripe suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/volta.png",
+      "subject": "Volta, composed adult female engineer with dark skin, yellow-black chevron racing suit and protective goggles",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/rosa.png",
+      "subject": "Rivet Rosa, adult female mechanic with tied dark curls and freckles, pink-black checker racing suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/dozer.png",
+      "subject": "Dozer, broad adult male mechanic with close beard, lime-forest green paint-splattered work suit",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/coil.png",
+      "subject": "Coil, lean androgynous adult racer with short silver hair, white-black racing stripes and spider insignia",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "rivals/smokestack.png",
+      "subject": "Smokestack, older adult male pit mechanic with grey moustache, gunmetal-black suit with subtle flame patches",
+      "size": [
+        512,
+        512
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Original fictional human robot driver, head and shoulders, isolated transparent cutout, no environment, no frame, no lettering."
+    },
+    {
+      "asset": "achievements/first_fight.png",
+      "subject": "bronze achievement medal, hexagonal bolted border, Crossed combat gloves",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/first_win.png",
+      "subject": "bronze achievement medal, hexagonal bolted border, Winner cup with single star",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/repair.png",
+      "subject": "bronze achievement medal, hexagonal bolted border, Wrench over bolted plate",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/painted.png",
+      "subject": "bronze achievement medal, hexagonal bolted border, Spray paint can with colorful spray",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/part_swap.png",
+      "subject": "bronze achievement medal, hexagonal bolted border, Gear and swap arrows",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/ten_wins.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Trophy engraved 10",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/perfect.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Bullseye with central star",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/three_robots.png",
+      "subject": "Silver badge with three miniature low wheeled combat vehicles: wedge robot, circular saw robot, hammer robot. No humanoids, heads, legs, arms or guns.",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/level5.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Raised numeral 5 with upward chevrons",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/fusion.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Two gears merging into one glowing gear",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/trader.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Three coins and exchange arrows",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/mechanic.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Crossed wrenches and small gear",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/rival_hunter.png",
+      "subject": "silver achievement medal, hexagonal bolted border, Four stars around target",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/fifty_wins.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Champion cup engraved 50",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/perfect_ten.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Bullseye star engraved 10",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/streak_ten.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Flaming victory laurel engraved 10",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/level_twenty.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Raised numeral 20 with upward chevrons",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/full_roster.png",
+      "subject": "Gold badge: central crown above large numeral 8 and two miniature low wheeled combat vehicles, wedge and saw bot. No humanoids, heads, legs, arms or guns.",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/master_trader.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Coin stack with exchange arrows and numeral 25",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "achievements/rival_master.png",
+      "subject": "gold achievement medal, hexagonal bolted border, Crown with twelve small stars",
+      "size": [
+        256,
+        256
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Single isolated asset, strong readable silhouette, centered, 8 percent padding, transparent background; no text except requested numerals or symbols."
+    },
+    {
+      "asset": "menus/backgrounds/workshop-1920x1080.png",
+      "subject": "Robot combat workshop repair bay, hydraulic lift, partly repaired LOW WHEELED combat robot, tool walls, welding equipment, overhead work lamps, worn concrete steel floor, hazard yellow markings, dark quiet center for UI panels, detailed peripheral storytelling, no people, no text",
+      "size": [
+        1920,
+        1080
+      ],
+      "transparent_background": false,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Cinematic environment, landscape 16:9, opaque full bleed."
+    },
+    {
+      "asset": "menus/backgrounds/crew-1920x1080.png",
+      "subject": "Robot combat team crew room opening onto stadium pit lane, lockers, helmets, worn workbench, spare wheels, steel cabinets, red and blue accent lights, dark quiet center for profile UI overlay, industrial street atmosphere, no people, no text",
+      "size": [
+        1920,
+        1080
+      ],
+      "transparent_background": false,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Cinematic environment, landscape 16:9, opaque full bleed."
+    },
+    {
+      "asset": "menus/nine-slice/button-disabled.png",
+      "subject": "Disabled UI button, horizontal rectangle, chamfered steel border, muted charcoal flat center, subdued grey trim, tiny corner bolts confined to corner margins, absolutely no text or icon, straight orthographic front view, center designed to stretch",
+      "size": [
+        320,
+        112
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Match reference button silhouette and steel edging, transparent exterior, wide 20:7."
+    },
+    {
+      "asset": "menus/nine-slice/button-primary.png",
+      "subject": "Primary action UI button, horizontal rectangle, chamfered steel border, strong hazard-yellow flat center with restrained black edge stripes, tiny corner bolts confined to corners, absolutely no text or icon, straight orthographic front view, center designed to stretch",
+      "size": [
+        320,
+        112
+      ],
+      "transparent_background": true,
+      "style": "Iron Clash realistic industrial street: worn brushed steel, dark primer chips, thin polished edges, bolts, restrained hazard yellow accents.",
+      "composition": "Match reference button silhouette and steel edging, transparent exterior, wide 20:7."
+    }
+  ]
+}

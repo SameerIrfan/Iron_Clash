@@ -22,14 +22,15 @@ namespace IronClash.Core.Tests
             AddOns = addOns.ToList(),
         };
 
-        /// <summary>Robot 0 faces robot 1 from 0.8 m; robot 1 is turned so robot 0 strikes the given zone.</summary>
+        /// <summary>Robot 0 faces robot 1 from 0.1 m; robot 1 is turned so robot 0 strikes the given zone.</summary>
         static float HammerHitOn(HitZone zone, RobotLoadout target, out MatchState state)
         {
             var s = TestMatches.Fighting(HammerBot(), target);
-            TestMatches.FaceOff(s, 0.8f);
+            TestMatches.FaceOff(s, 0.1f);
             var t = s.Robots[1];
             // FaceOff turns robot 1 toward robot 0 (front). Turn it away for side and rear hits.
             t.Heading = zone == HitZone.Front ? FMath.Pi : zone == HitZone.Side ? FMath.Pi * 0.5f : 0f;
+            TestMatches.Place(s, 0.1f);
             Assert.That(Simulation.ZoneOf(t, s.Robots[0].Pos), Is.EqualTo(zone));
             float before = t.Health;
             TestMatches.Run(s, 30, Hammer, InputCmd.Idle);
@@ -99,7 +100,7 @@ namespace IronClash.Core.Tests
             bool broke = false;
             for (int swing = 0; swing < 30 && !broke; swing++)
             {
-                TestMatches.FaceOff(s, 0.8f);
+                TestMatches.FaceOff(s, 0.1f);
                 TestMatches.Run(s, 1, Hammer, InputCmd.Idle);
                 broke |= s.Events.Any(e => e.Type == SimEventType.ShieldBroken && e.Robot == 1);
                 TestMatches.Run(s, 95, InputCmd.Idle, InputCmd.Idle); // wind-up and cooldown
@@ -109,7 +110,7 @@ namespace IronClash.Core.Tests
             Assert.That(t.ShieldFor(HitZone.Front), Is.Null);
 
             // Once broken, a front hit lands in full again
-            TestMatches.FaceOff(s, 0.8f);
+            TestMatches.FaceOff(s, 0.1f);
             float before = t.Health;
             TestMatches.Run(s, 30, Hammer, InputCmd.Idle);
             float raw = GameData.Weapon(WeaponType.SledgeHammer).Damage * 100f / (100f + t.Stats.Armour) * t.Def.Zones.Front;
@@ -146,7 +147,7 @@ namespace IronClash.Core.Tests
             var loadout = RobotLoadout.For(GameData.Robot("brawler_bolt"), AddOnDef.Of(GameData.Weapon(WeaponType.Chainsaw)));
             Assert.That(loadout.Primary.Type, Is.EqualTo(WeaponType.ShockClaws), "Bolt's base weapon");
             var s = TestMatches.Fighting(loadout, Target("jugg_anvil"));
-            TestMatches.FaceOff(s, 0.6f);
+            TestMatches.FaceOff(s, 0.1f);
             float before = s.Robots[1].Health;
             TestMatches.Run(s, 25, new InputCmd(0, 0, InputButtons.Secondary), InputCmd.Idle);
             Assert.That(s.Robots[1].Health, Is.LessThan(before), "chainsaw add-on cuts");
@@ -160,7 +161,7 @@ namespace IronClash.Core.Tests
             var loadout = RobotLoadout.For(GameData.Robot("brawler_bolt"),
                 AddOnDef.Of(GameData.Weapon(WeaponType.Chainsaw)), AddOnDef.Of(GameData.Weapon(WeaponType.SpinningBlade)));
             var s = TestMatches.Fighting(loadout, Target("jugg_anvil"));
-            TestMatches.FaceOff(s, 0.4f);
+            TestMatches.FaceOff(s, 0.1f);
             var hits = new HashSet<WeaponType>();
             for (int i = 0; i < 25; i++)
             {
@@ -177,7 +178,7 @@ namespace IronClash.Core.Tests
         {
             var shield = AddOnDef.Of(GameData.Shield(ShieldType.FrontShield));
             var s = TestMatches.Fighting(HammerBot(), Target("jugg_anvil", shield));
-            TestMatches.FaceOff(s, 0.8f);
+            TestMatches.FaceOff(s, 0.1f);
             SimEvent? hit = null;
             for (int i = 0; i < 30 && hit == null; i++)
             {

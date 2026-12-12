@@ -4,3 +4,6 @@ Slice_button-pressed 32 32 32 32
 Slice_panel 41 41 41 41
 Slice_tab 29 29 29 29
 Slice_tab-selected 29 29 29 29
+Slice_button-disabled 32 32 32 32
+Slice_button-primary 32 32 32 32
+Slice_callout 100 32 100 32

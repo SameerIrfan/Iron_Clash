@@ -1,0 +1,25 @@
+Iron Clash supplemental art delivery — 5 December 2026
+
+62 PNG assets generated with the built-in image_gen tool.
+2 shields (768x768); 10 part/menu icons (128x128); 6 challenge icons (128x128);
+8 weapon trait icons (128x128); 12 rival portraits (512x512);
+20 achievement badges (256x256); 2 backgrounds (1920x1080);
+2 optional buttons (320x112).
+
+Source pack:
+G:\UnrealEngineProjects\tank\Iron_Clash\Iron-Clash-Expansion-Pack\Iron Clash Expansion
+
+Imported game assets:
+G:\UnrealEngineProjects\tank\Iron_Clash\IronClash\Assets\_Game\Resources\UI
+
+Validation: all 62 dimensions match; all 60 foreground assets have real transparency;
+all 62 imported copies match their source SHA-256 hashes.
+Expanded ArtSource/tools/import_expansion_pack.py to import shields, rivals,
+challenges, weapon traits and achievements. Registered both new button borders
+in menus/nine-slice/nine-slice.json and generated UI/slices.txt.
+
+Run again from Iron_Clash: python ArtSource/tools/import_expansion_pack.py
+
+Scope: artwork delivered and imported. Existing screen code still needs to select
+the new resource names to replace its stand-ins. No Unity runtime visual test was run.
+The manifest maps every source file to its Unity Resources name.

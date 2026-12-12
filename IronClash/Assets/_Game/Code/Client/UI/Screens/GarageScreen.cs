@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using IronClash.Client.Flow;
 using IronClash.Core.Data;
 using IronClash.Core.Economy;
@@ -19,10 +20,16 @@ namespace IronClash.Client.UI.Screens
         public override Vector2? Showcase => new Vector2(0.69f, 0.42f);
         GameObject _picker;
 
+        /// <summary>Back from the shop: a robot may have been bought.</summary>
+        public override void OnShown() => Build();
+
+        public override void OnClose() => GameFlow.Instance.Showcase.Tilted = false;
+
         public override void Build()
         {
             foreach (Transform c in Root) Object.Destroy(c.gameObject);
             _picker = null;
+            GameFlow.Instance.Showcase.Tilted = false;
             var robot = LocalPlayer.SelectedRobot;
             var def = robot.Def;
             var stats = Upgrades.EffectiveStats(def, robot.Level);
@@ -60,8 +67,9 @@ namespace IronClash.Client.UI.Screens
 
             // Base weapon (part of the robot)
             var bw = GameData.BaseWeapon(def);
-            var bwl = UiKit.Label("Base", p, "garage.base_weapon", 26, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -320f), new Vector2(760f, 46f), bw.Name);
+            var bwl = UiKit.Label("Base", p, "garage.base_weapon", 26, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -320f), new Vector2(760f, 46f), WeaponTraits.WithTrait(bw));
             bwl.color = UiKit.Hazard;
+            if (Art.TraitIcon(bw) != null) Art.IconBefore(bwl, Art.TraitIcon(bw), 44f);
 
             // Two add-on slots
             var fitted = LocalPlayer.FittedTo(robot);
@@ -71,6 +79,7 @@ namespace IronClash.Client.UI.Screens
                 var a = slot < fitted.Count ? fitted[slot] : null;
                 Slot(p, s, a, new Vector2(40f + slot * 380f, -380f));
             }
+            LoadoutRow(p, robot);
 
             // Upgrade
             bool max = robot.Level >= Upgrades.MaxLevel(def.Tier);
@@ -78,94 +87,255 @@ namespace IronClash.Client.UI.Screens
             var up = UiKit.MakeButton("Upgrade", p, null, () => Upgrade(robot), TopLeft, new Vector2(40f, -620f), new Vector2(500f, 100f), "Icon_upgrade", primary: !max);
             up.GetComponentInChildren<Text>().text = max ? L.T("garage.upgrade.max") : L.T("garage.upgrade", cost.ToString("N0"));
             if (max) UiKit.SetEnabled(up, false);
-            UiKit.MakeButton("Paint", p, "garage.paint", OpenPaint, TopLeft, new Vector2(560f, -620f), new Vector2(220f, 100f));
+            GuideMark.Add(up.transform, FirstStep.Upgrade);
+            var paintButton = UiKit.MakeButton("Paint", p, "garage.paint", OpenPaint, TopLeft, new Vector2(560f, -620f), new Vector2(220f, 100f));
+            // Parts, under the panel: the four areas and the worst one's state
+            int worstArea = -1;
+            float worst = 0f;
+            for (int i = 0; i < PartDef.Count; i++)
+            {
+                var part = LocalPlayer.PartIn(robot, (PartSlot)i);
+                float w = part == null ? 1f : part.Wear;
+                if (w > worst) { worst = w; worstArea = i; }
+            }
+            var partsButton = UiKit.MakeButton("Parts", Root, null, () => Router.Push(new PartsScreen(robot)), TopLeft, new Vector2(30f, -895f), new Vector2(820f, 92f), "Icon_wrench");
+            var partsText = partsButton.GetComponentInChildren<Text>();
+            partsText.text = !LocalPlayer.CanFight(robot) ? L.T("garage.parts_missing")
+                : worst >= IronClash.Core.Combat.SimConstants.WearDamaged ? L.T("garage.parts_worn", Items.AreaName((PartSlot)worstArea), Items.WearText(worst))
+                : L.T("garage.parts_ok");
+            if (worst >= IronClash.Core.Combat.SimConstants.WearDamaged) partsText.color = Items.WearColour(worst);
+            GuideMark.Add(paintButton.transform, FirstStep.Paint);
 
             // Collection along the bottom right
             var robots = LocalPlayer.Data.Robots;
+            var locked = new List<RobotDef>();
+            foreach (var d in GameData.Robots) if (!LocalPlayer.Owns(d.Id)) locked.Add(d);
+            int cards = robots.Count + locked.Count;
             for (int i = 0; i < robots.Count; i++)
             {
                 var r = robots[i];
                 bool sel = r.InstanceId == robot.InstanceId;
-                var card = UiKit.Img("Robot" + i, Root, sel ? "Slice_tab-selected" : "Slice_tab", BottomRight, new Vector2(-30f - (robots.Count - 1 - i) * 132f, 30f), new Vector2(124f, 150f), raycast: true);
-                var b = card.gameObject.AddComponent<Button>();
-                b.onClick.AddListener(() => { LocalPlayer.Select(r); Build(); });
+                var card = UiKit.Img("Robot" + i, Root, sel ? "Slice_tab-selected" : "Slice_tab", BottomRight, new Vector2(-30f - (cards - 1 - i) * 132f, 30f), new Vector2(124f, 150f), raycast: true);
+                UiKit.Clickable(card, () => { LocalPlayer.Select(r); Build(); });
                 UiKit.Img("Pic", card.rectTransform, Art.Robot(r.Def, "red"), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(116f, 104f));
                 var n = UiKit.Label("Name", card.rectTransform, null, 18, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(124f, 30f));
                 n.text = r.Def.Name;
                 n.color = sel ? UiKit.Hazard : UiKit.TextColour;
             }
+            // Robots still to get: their price, and a tap goes to the shop
+            for (int i = 0; i < locked.Count; i++)
+            {
+                var d = locked[i];
+                var card = UiKit.Img("Locked" + i, Root, "Slice_tab", BottomRight, new Vector2(-30f - (locked.Count - 1 - i) * 132f, 30f), new Vector2(124f, 150f), raycast: true);
+                UiKit.Clickable(card, () => Router.Push(new ShopScreen(ShopScreen.RobotsTab)));
+                UiKit.Img("Pic", card.rectTransform, Art.Robot(d, "red"), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(116f, 104f)).color = new Color(0.35f, 0.38f, 0.42f, 0.8f);
+                UiKit.Img("Lock", card.rectTransform, "Icon_lock", new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(56f, 56f)).preserveAspect = true;
+                UiKit.Img("Coin", card.rectTransform, "Currency_coins", new Vector2(0f, 0f), new Vector2(10f, 6f), new Vector2(34f, 34f));
+                var n = UiKit.Label("Price", card.rectTransform, null, 18, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(16f, 8f), new Vector2(90f, 30f));
+                n.text = ShopCatalogue.RobotPrice(d).ToString("N0");
+                n.color = UiKit.Muted;
+            }
             var hint = UiKit.Label("Hint", Root, "garage.drag_hint", 22, TextAnchor.MiddleRight, BottomRight, new Vector2(-40f, 196f), new Vector2(700f, 36f));
             hint.color = UiKit.Muted;
+            GuideCard.Add(this, 820f);
         }
 
         void Slot(RectTransform p, int slot, AddOnInstance a, Vector2 pos)
         {
-            var img = UiKit.Img("Slot" + slot, p, "Slice_tab", TopLeft, pos, new Vector2(360f, 200f), raycast: true);
-            img.gameObject.AddComponent<Button>().onClick.AddListener(() => OpenPicker(slot));
+            var img = UiKit.Img("Slot" + slot, p, "Slice_tab", TopLeft, pos, new Vector2(360f, 162f), raycast: true);
+            UiKit.Clickable(img, () => OpenPicker(slot));
             var head = UiKit.Label("Head", img.rectTransform, "garage.slot", 20, TextAnchor.MiddleLeft, TopLeft, new Vector2(20f, -10f), new Vector2(320f, 30f), slot + 1);
             head.color = UiKit.Muted;
             if (a == null)
             {
-                var empty = UiKit.Label("Empty", img.rectTransform, "garage.slot_empty", 26, TextAnchor.MiddleCenter, Centre, new Vector2(0f, -10f), new Vector2(320f, 120f));
+                var empty = UiKit.Label("Empty", img.rectTransform, "garage.slot_empty", 26, TextAnchor.MiddleCenter, Centre, new Vector2(0f, -12f), new Vector2(320f, 100f));
                 empty.color = UiKit.Muted;
                 return;
             }
             var d = a.Def;
             string pic = Art.AddOn(d);
-            if (pic != null) UiKit.Img("Pic", img.rectTransform, pic, new Vector2(0f, 0.5f), new Vector2(14f, -12f), new Vector2(130f, 130f));
-            var n = UiKit.Label("Name", img.rectTransform, null, 26, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(pic != null ? 150f : 20f, 0f), new Vector2(200f, 120f));
+            if (pic != null) UiKit.Img("Pic", img.rectTransform, pic, new Vector2(0f, 0.5f), new Vector2(14f, -14f), new Vector2(104f, 104f));
+            var n = UiKit.Label("Name", img.rectTransform, null, 26, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(pic != null ? 132f : 20f, 4f), new Vector2(220f, 90f));
             n.text = d.Name;
             n.fontStyle = FontStyle.Bold;
             var k = UiKit.Label("Kind", img.rectTransform, d.Kind == AddOnKind.Shield ? "garage.kind_shield" : "garage.kind_weapon", 20, TextAnchor.MiddleLeft,
-                new Vector2(0f, 0f), new Vector2(pic != null ? 150f : 20f, 14f), new Vector2(200f, 30f));
+                new Vector2(0f, 0f), new Vector2(pic != null ? 132f : 20f, 10f), new Vector2(220f, 30f));
             k.color = d.Kind == AddOnKind.Shield ? new Color(0.62f, 0.78f, 1f) : UiKit.Hazard;
         }
 
-        static readonly (string key, uint rgba)[] Trims =
-        {
-            ("paint.trim.gunmetal", 0x2B2F36FF), ("paint.trim.black", 0x121315FF), ("paint.trim.steel", 0x8A8F96FF), ("paint.trim.gold", 0xC9A227FF),
-            ("paint.trim.orange", 0xE06A1BFF), ("paint.trim.lime", 0x7CC242FF), ("paint.trim.purple", 0x6B3FA0FF), ("paint.trim.white", 0xE6E6E6FF),
-        };
-        static readonly string[] Finishes = { "matte", "satin", "metallic" };
+        static readonly string[] PaintTabs = { "paint.tab.colours", "paint.tab.pattern", "paint.tab.stickers", "paint.tab.number", "paint.tab.pose" };
+        const int PoseTab = 4;
+        int _paintTab, _stickerSlot;
 
-        /// <summary>Paint (GDD 12): trim colour and finish, shown on the 3D robot as you pick.</summary>
+        /// <summary>Opens the paint panel on a tab (for autoplay's screen tour).</summary>
+        public void ShowPaint(int tab) { _paintTab = tab; OpenPaint(); }
+
+        /// <summary>Paint (GDD 12): trim, finish, pattern, stickers and race number, shown on the 3D robot as you pick.</summary>
         void OpenPaint()
         {
             if (_picker != null) Object.Destroy(_picker);
             var robot = LocalPlayer.SelectedRobot;
-            var paint = robot.Paint ?? (robot.Paint = new Customisation());
+            robot.Paint = Cosmetics.Clean(robot.Paint);
+            var paint = robot.Paint;
             var p = UiKit.Panel("Paint", Root, TopLeft, new Vector2(30f, -125f), new Vector2(820f, 760f)).rectTransform;
             _picker = p.gameObject;
-            var t = UiKit.Label("Title", p, "garage.paint", 44, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -30f), new Vector2(600f, 60f));
+            GameFlow.Instance.Showcase.Tilted = _paintTab != PoseTab; // a pose is seen with the robot on its wheels
+            var t = UiKit.Label("Title", p, "garage.paint", 44, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -24f), new Vector2(600f, 60f));
             t.fontStyle = FontStyle.Bold;
             UiKit.IconButton("Close", p, "Icon_close", Build, TopRight, new Vector2(-24f, -20f), new Vector2(84f, 84f));
-            var note = UiKit.Label("Note", p, "paint.note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -100f), new Vector2(740f, 80f));
+            for (int i = 0; i < PaintTabs.Length; i++)
+            {
+                int tab = i;
+                Pick(p, "Tab" + i, new Vector2(40f + i * 150f, -112f), new Vector2(144f, 72f), i == _paintTab, () => { _paintTab = tab; OpenPaint(); }, PaintTabs[i], 22);
+            }
+            switch (_paintTab)
+            {
+                case 0: ColourTab(p, paint); break;
+                case 1: PatternTab(p, paint); break;
+                case 2: StickerTab(p, paint); break;
+                case 3: NumberTab(p, paint); break;
+                default: PoseTabContent(p, paint); break;
+            }
+        }
+
+        static Image Pick(RectTransform p, string name, Vector2 pos, Vector2 size, bool on, System.Action act, string key = null, int font = 20)
+        {
+            var cell = UiKit.Img(name, p, on ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, size, raycast: true);
+            UiKit.Clickable(cell, act);
+            if (key == null) return cell;
+            var n = UiKit.Label("Name", cell.rectTransform, key, font, TextAnchor.MiddleCenter, Centre, Vector2.zero, size);
+            n.color = on ? UiKit.Hazard : UiKit.TextColour;
+            return cell;
+        }
+
+        void Painted(System.Action change)
+        {
+            change();
+            LocalPlayer.Save();
+            OpenPaint();
+        }
+
+        static void Heading(RectTransform p, string key, float y)
+            => UiKit.Label(key, p, key, 26, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, y), new Vector2(740f, 40f));
+
+        void Swatches(RectTransform p, uint current, float y, System.Action<uint> pick, bool pattern = false)
+        {
+            int i = 0;
+            foreach (var (_, rgba) in Cosmetics.Colours)
+            {
+                if (pattern && !Cosmetics.ForPattern(rgba)) continue;
+                bool on = rgba == current;
+                var cell = Pick(p, "Colour" + i, new Vector2(40f + (i % 8) * 93f, y - (i / 8) * 93f), new Vector2(88f, 88f), on, () => pick(rgba));
+                UiKit.Img("Swatch", cell.rectTransform, null, Centre, Vector2.zero, new Vector2(on ? 62f : 56f, on ? 62f : 56f)).color = Greybox.Hex(rgba);
+                i++;
+            }
+        }
+
+        void ColourTab(RectTransform p, Customisation paint)
+        {
+            Heading(p, "paint.trim", -205f);
+            Swatches(p, paint.SecondaryColor, -250f, c => Painted(() => paint.SecondaryColor = c));
+            Heading(p, "paint.finish", -450f);
+            for (int i = 0; i < Cosmetics.Finishes.Length; i++)
+            {
+                string f = Cosmetics.Finishes[i];
+                Pick(p, "Finish" + i, new Vector2(40f + i * 248f, -495f), new Vector2(240f, 90f), paint.FinishId == f, () => Painted(() => paint.FinishId = f), "paint.finish." + f, 26);
+            }
+            var note = UiKit.Label("Note", p, "paint.note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -615f), new Vector2(740f, 110f));
             note.color = UiKit.Muted;
+        }
 
-            UiKit.Label("TrimLabel", p, "paint.trim", 28, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -190f), new Vector2(600f, 44f));
-            for (int i = 0; i < Trims.Length; i++)
+        void PatternTab(RectTransform p, Customisation paint)
+        {
+            for (int i = 0; i < Cosmetics.Patterns.Length; i++)
             {
-                var (key, rgba) = Trims[i];
-                bool on = paint.SecondaryColor == rgba;
-                var cell = UiKit.Img("Trim" + i, p, on ? "Slice_tab-selected" : "Slice_tab", TopLeft, new Vector2(40f + (i % 4) * 185f, -245f - (i / 4) * 150f), new Vector2(170f, 138f), raycast: true);
-                var sw = UiKit.Img("Swatch", cell.rectTransform, null, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(120f, 62f));
-                sw.color = Greybox.Hex(rgba);
-                var n = UiKit.Label("Name", cell.rectTransform, key, 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(160f, 34f));
+                string id = Cosmetics.Patterns[i];
+                bool on = paint.PatternId == id;
+                var cell = Pick(p, "Pattern" + i, new Vector2(40f + (i % 6) * 124f, -205f - (i / 6) * 148f), new Vector2(118f, 140f), on, () => Painted(() => paint.PatternId = id));
+                var pic = UiKit.Img("Pic", cell.rectTransform, null, new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(86f, 86f));
+                pic.color = PracticeSession.PlayerPaint * new Color(0.8f, 0.8f, 0.8f, 1f);
+                if (id != "none") Picture(pic.rectTransform, PaintLayout.Pattern(id), new Rect(0f, 0f, 1f, 1f), new Vector2(86f, 86f)).color = Greybox.Hex(paint.AccentColor);
+                var n = UiKit.Label("Name", cell.rectTransform, "paint.pattern." + id, 18, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(116f, 28f));
                 n.color = on ? UiKit.Hazard : UiKit.TextColour;
-                uint pick = rgba;
-                cell.gameObject.AddComponent<Button>().onClick.AddListener(() => { paint.SecondaryColor = pick; LocalPlayer.Save(); OpenPaint(); });
             }
+            Heading(p, "paint.pattern_colour", -505f);
+            Swatches(p, paint.AccentColor, -550f, c => Painted(() => paint.AccentColor = c), pattern: true);
+        }
 
-            UiKit.Label("FinishLabel", p, "paint.finish", 28, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -560f), new Vector2(600f, 44f));
-            for (int i = 0; i < Finishes.Length; i++)
+        void StickerTab(RectTransform p, Customisation paint)
+        {
+            for (int i = 0; i < Cosmetics.StickerSlots; i++)
             {
-                string f = Finishes[i];
-                bool on = (paint.FinishId ?? "satin") == f;
-                var cell = UiKit.Img("Finish" + i, p, on ? "Slice_tab-selected" : "Slice_tab", TopLeft, new Vector2(40f + i * 248f, -615f), new Vector2(236f, 96f), raycast: true);
-                var n = UiKit.Label("Name", cell.rectTransform, "paint.finish." + f, 26, TextAnchor.MiddleCenter, Centre, Vector2.zero, new Vector2(230f, 90f));
-                n.color = on ? UiKit.Hazard : UiKit.TextColour;
-                cell.gameObject.AddComponent<Button>().onClick.AddListener(() => { paint.FinishId = f; LocalPlayer.Save(); OpenPaint(); });
+                int slot = i;
+                Pick(p, "Place" + i, new Vector2(40f + i * 248f, -205f), new Vector2(240f, 80f), i == _stickerSlot, () => { _stickerSlot = slot; OpenPaint(); }, "paint.place." + i, 24);
             }
+            for (int i = 0; i <= Cosmetics.Stickers.Length; i++)
+            {
+                string id = i == 0 ? "" : Cosmetics.Stickers[i - 1];
+                var cell = Pick(p, "Sticker" + i, new Vector2(40f + (i % 7) * 106f, -305f - (i / 7) * 106f), new Vector2(100f, 100f), paint.DecalIds[_stickerSlot] == id,
+                    () => Painted(() => paint.DecalIds[_stickerSlot] = id), i == 0 ? "paint.none" : null, 20);
+                if (i > 0) Picture(cell.rectTransform, PaintLayout.Sheet, PaintLayout.Uv(PaintLayout.Cell(id)), new Vector2(82f, 82f));
+            }
+            var note = UiKit.Label("Note", p, "paint.sticker_note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -635f), new Vector2(740f, 80f));
+            note.color = UiKit.Muted;
+        }
+
+        /// <summary>Victory poses: what the robot does when it wins. Picking one plays it on the robot here.</summary>
+        void PoseTabContent(RectTransform p, Customisation paint)
+        {
+            Heading(p, "paint.pose_heading", -205f);
+            var poses = Cosmetics.Poses;
+            for (int i = 0; i < poses.Length; i++)
+            {
+                string id = poses[i];
+                bool on = paint.PoseId == id;
+                var size = new Vector2(360f, 150f);
+                var cell = Pick(p, "Pose" + i, new Vector2(40f + (i % 2) * 380f, -255f - (i / 2) * 170f), size, on, () =>
+                {
+                    Painted(() => paint.PoseId = id);
+                    GameFlow.Instance.Showcase.PlayPose(id);
+                });
+                var n = UiKit.Label("Name", cell.rectTransform, "paint.pose." + id, 30, TextAnchor.UpperLeft, TopLeft, new Vector2(22f, -16f), new Vector2(320f, 44f));
+                n.fontStyle = FontStyle.Bold;
+                n.color = on ? UiKit.Hazard : UiKit.TextColour;
+                var d = UiKit.Label("What", cell.rectTransform, "paint.pose." + id + ".what", 20, TextAnchor.UpperLeft, TopLeft, new Vector2(22f, -62f), new Vector2(320f, 76f));
+                d.color = UiKit.Muted;
+            }
+            var note = UiKit.Label("Note", p, "paint.pose_note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -615f), new Vector2(740f, 110f));
+            note.color = UiKit.Muted;
+        }
+
+        void NumberTab(RectTransform p, Customisation paint)
+        {
+            var shown = UiKit.Label("Number", p, null, 90, TextAnchor.MiddleCenter, TopLeft, new Vector2(40f, -250f), new Vector2(300f, 140f));
+            shown.text = paint.NumberPlate == "" ? "-" : paint.NumberPlate;
+            shown.fontStyle = FontStyle.Bold;
+            var note = UiKit.Label("Note", p, "paint.number_note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -430f), new Vector2(300f, 220f));
+            note.color = UiKit.Muted;
+            for (int i = 0; i < 12; i++)
+            {
+                var pos = new Vector2(380f + (i % 3) * 135f, -215f - (i / 3) * 125f);
+                var size = new Vector2(128f, 118f);
+                if (i == 9) Pick(p, "Clear", pos, size, false, () => Painted(() => paint.NumberPlate = ""), "paint.none", 24);
+                else if (i == 11) Pick(p, "Back", pos, size, false, () => Painted(() => paint.NumberPlate = paint.NumberPlate == "" ? "" : paint.NumberPlate.Substring(0, paint.NumberPlate.Length - 1)), "paint.back", 24);
+                else
+                {
+                    string d = i == 10 ? "0" : (i + 1).ToString();
+                    var cell = Pick(p, "Key" + d, pos, size, false, () => Painted(() => { if (paint.NumberPlate.Length < Cosmetics.NumberDigits) paint.NumberPlate += d; }));
+                    var n = UiKit.Label("Digit", cell.rectTransform, null, 48, TextAnchor.MiddleCenter, Centre, Vector2.zero, size);
+                    n.text = d;
+                    n.fontStyle = FontStyle.Bold;
+                }
+            }
+        }
+
+        static RawImage Picture(RectTransform parent, Texture tex, Rect uv, Vector2 size)
+        {
+            var img = UiKit.Rect("Picture", parent, Centre, Vector2.zero, size).gameObject.AddComponent<RawImage>();
+            img.texture = tex;
+            img.uvRect = uv;
+            img.raycastTarget = false;
+            return img;
         }
 
         void OpenPicker(int slot)
@@ -182,16 +352,19 @@ namespace IronClash.Client.UI.Screens
             t.fontStyle = FontStyle.Bold;
             UiKit.IconButton("Close", p, "Icon_close", () => { Object.Destroy(_picker); _picker = null; }, TopRight, new Vector2(-30f, -24f), new Vector2(90f, 90f));
 
-            var owned = LocalPlayer.Data.AddOns;
-            for (int i = 0; i < owned.Count; i++)
+            // One card per item and tier: the copy in this slot, or one this robot does not carry yet
+            var stacks = LocalPlayer.Data.AddOns.GroupBy(a => a.DefId).ToList();
+            var list = UiKit.Scroll("List", p, 40f, 115f, 1432f, 125f, (stacks.Count + 3) / 4 * 290f);
+            for (int i = 0; i < stacks.Count; i++)
             {
-                var inst = owned[i];
+                var copies = stacks[i];
+                bool here = slot < fitted.Count && fitted[slot].DefId == copies.Key;
+                var inst = here ? fitted[slot] : copies.FirstOrDefault(a => !fitted.Exists(f => f.InstanceId == a.InstanceId)) ?? copies.First();
                 var d = inst.Def;
-                bool here = slot < fitted.Count && fitted[slot].InstanceId == inst.InstanceId;
                 bool elsewhere = !here && fitted.Exists(f => f.InstanceId == inst.InstanceId);
                 bool heavy = !robot.Def.CanMount(d);
-                var pos = new Vector2(50f + (i % 4) * 352f, -120f - (i / 4) * 290f);
-                var card = UiKit.Img("AddOn" + i, p, here ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, new Vector2(336f, 270f), raycast: true);
+                var pos = new Vector2(10f + (i % 4) * 352f, -5f - (i / 4) * 290f);
+                var card = UiKit.Img("AddOn" + i, list, here ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, new Vector2(336f, 270f), raycast: true);
                 string pic = Art.AddOn(d);
                 if (pic != null) UiKit.Img("Pic", card.rectTransform, pic, new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(170f, 160f));
                 else
@@ -201,17 +374,51 @@ namespace IronClash.Client.UI.Screens
                     sh.color = new Color(0.62f, 0.78f, 1f);
                 }
                 var n = UiKit.Label("Name", card.rectTransform, null, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 56f), new Vector2(320f, 40f));
-                n.text = d.Name;
+                n.text = copies.Count() > 1 ? $"{d.Name} ×{copies.Count()}" : d.Name;
                 n.fontStyle = FontStyle.Bold;
+                if (d.Tier > 0) UiKit.Img("Tier", card.rectTransform, Art.Rarity(d.Tier), TopLeft, new Vector2(10f, -10f), new Vector2(56f, 56f));
                 var st = UiKit.Label("State", card.rectTransform, null, 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(320f, 36f));
                 st.text = heavy ? L.T("garage.too_heavy") : here ? L.T("garage.fitted_here") : elsewhere ? L.T("garage.fitted_other") : L.T("garage.class_" + d.Class.ToString().ToLowerInvariant());
                 st.color = heavy ? new Color(1f, 0.45f, 0.38f) : here ? UiKit.Hazard : UiKit.Muted;
-                var b = card.gameObject.AddComponent<Button>();
-                b.interactable = !heavy && !elsewhere;
-                b.onClick.AddListener(() => Fit(slot, here ? null : inst));
+                UiKit.Clickable(card, () => Fit(slot, here ? null : inst)).interactable = !heavy && !elsewhere;
             }
             if (slot < fitted.Count)
                 UiKit.MakeButton("Remove", p, "garage.remove", () => Fit(slot, null), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(360f, 90f), "Icon_close");
+        }
+
+        /// <summary>Under the slots: the three saved sets of add-ons, and a button that fits the strongest ones owned.</summary>
+        void LoadoutRow(RectTransform p, RobotInstance robot)
+        {
+            Loadouts.Ensure(robot);
+            var head = UiKit.Label("SetsHead", p, "garage.loadout", 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -556f), new Vector2(130f, 52f));
+            head.color = UiKit.Muted;
+            for (int i = 0; i < Loadouts.Sets; i++)
+            {
+                int set = i;
+                bool on = robot.ActiveLoadout == i;
+                var cell = Pick(p, "Set" + i, new Vector2(170f + i * 76f, -556f), new Vector2(70f, 52f), on, () => UseSet(robot, set));
+                var n = UiKit.Label("N", cell.rectTransform, null, 26, TextAnchor.MiddleCenter, Centre, Vector2.zero, new Vector2(70f, 52f));
+                n.text = (i + 1).ToString();
+                n.fontStyle = FontStyle.Bold;
+                n.color = on ? UiKit.Hazard : UiKit.TextColour;
+            }
+            UiKit.MakeButton("Best", p, "garage.equip_best", () => EquipBest(robot), TopLeft, new Vector2(420f, -556f), new Vector2(360f, 52f));
+        }
+
+        void UseSet(RobotInstance robot, int set)
+        {
+            if (robot.ActiveLoadout == set) return;
+            int dropped = LocalPlayer.UseLoadout(robot, set);
+            Router.Toast(dropped > 0 ? L.T("garage.loadout_missing", set + 1, dropped) : L.T("garage.loadout_on", set + 1));
+            Build();
+        }
+
+        void EquipBest(RobotInstance robot)
+        {
+            int changed = LocalPlayer.EquipBest(robot);
+            Router.Toast(changed > 0 ? L.T("garage.best_fitted", changed)
+                : LocalPlayer.FittedTo(robot).Count == 0 ? L.T("garage.best_none") : L.T("garage.best_already"));
+            Build();
         }
 
         void Fit(int slot, AddOnInstance inst)

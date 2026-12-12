@@ -47,24 +47,56 @@ def check_hierarchy(root_name):
         raise RuntimeError(f"Objects outside {root_name}: {strays[:10]}")
 
 
+LOW = "_LOW"
+
+
+def build_distant(build):
+    """The model for far away: the same build with fewer bevels and facets. Only its meshes stay, renamed X_LOW."""
+    P.DISTANT = True
+    build()
+    P.DISTANT = False
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in meshes:
+        o.parent = None
+        o.name = o.data.name = o.name + LOW
+    for o in [o for o in bpy.data.objects if o.type != "MESH"]:
+        bpy.data.objects.remove(o)
+    return meshes
+
+
+def place_distant(meshes):
+    """Puts every X_LOW where X is. Unity makes it X's second detail level (DetailBuilder.cs)."""
+    for o in meshes:
+        full = bpy.data.objects[o.name[:-len(LOW)]]
+        o.parent = full.parent
+        o.matrix_parent_inverse = full.matrix_parent_inverse
+        o.matrix_basis = full.matrix_basis
+
+
 def run(asset_name, folder, build, height=1.0, distance=4.2, subtitle="", render_dir=None, category="Robots", budget=None):
     """category: the Art subfolder (Robots, Weapons, Shields). budget: triangle limit for non-robot assets."""
     repo = repo_root()
     P.clear_scene()
+    far = build_distant(build) if category != "Arenas" else []
     build()
+    place_distant(far)
     check_hierarchy(asset_name)
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    meshes = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith(LOW)]
     tris = P.triangle_count(meshes)
+    far_tris = P.triangle_count(far)
 
     fbx = os.path.join(repo, "IronClash", "Assets", "_Game", "Art", category, folder, asset_name + ".fbx")
     export_fbx(fbx)
 
+    for o in far:
+        o.hide_render = True
     out_dir = render_dir or os.path.join(repo, "ArtSource", "out", folder)
     engine = render.setup_stage(int(os.environ.get("IRONCLASH_RENDER_SIZE", "1024")))
     shots = render.render_turnaround(height, out_dir, asset_name, distance=distance)
 
     report = (f"{asset_name}\n{subtitle}\n"
               f"triangles: {tris} (robot+weapons budget {TRI_BUDGET}; body target <= {int(TRI_BUDGET * 0.6)})\n"
+              f"triangles from far away: {far_tris or 'same'}\n"
               f"meshes: {len(meshes)}, sockets: {len([o for o in bpy.data.objects if o.type == 'EMPTY']) - 1}\n"
               f"render engine: {engine}\nfbx: {fbx}\n")
     if budget:

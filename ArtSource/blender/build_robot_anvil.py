@@ -1,10 +1,11 @@
 """
-Robot "Anvil" (Juggernaut, Uncommon) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/anvil).
+Robot "Anvil" (Juggernaut, Uncommon) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/anvil).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_anvil.py -- --out <repo root>
 
 A low, heavy body with a wide plough at the front and a long hammer arm on a rear hinge, driven by two yellow
-hydraulic rams, ending in a block hammer head held high over the nose (base weapon: Sledge Hammer).
+hydraulic rams, ending in a block hammer head held high out past the plough (base weapon: Sledge Hammer). The arm is long enough
+that the head, held out past the plough, comes down on a robot within the weapon's reach (0.45 m past the front).
 Simulation radius 1.15 m. Faces -Y; its left is +X.
 """
 import os
@@ -52,17 +53,17 @@ def build():
     hx, hy, hz = HINGE
     # The arm rises from the hinge to an elbow, then runs forward to the head held high over the nose
     arm = [K.prism([(hy + 0.12, hz - 0.08), (hy + 0.12, hz + 0.12), (0.1, 1.42), (0.1, 1.24)], -0.1, 0.1, "secondary", bevel=0.015, name="ArmRise"),
-           K.prism([(0.16, 1.24), (0.16, 1.42), (-0.74, 1.4), (-0.74, 1.26)], -0.09, 0.09, "secondary", bevel=0.015, name="ArmReach")]
+           K.prism([(0.16, 1.24), (0.16, 1.42), (-1.45, 1.47), (-1.45, 1.33)], -0.09, 0.09, "secondary", bevel=0.015, name="ArmReach")]
     arm.append(P.cylinder(0.13, 0.42, HINGE, "metal", axis="X", verts=16, bevel=0.01))
     arm.append(P.cylinder(0.1, 0.24, (0, 0.12, 1.33), "metal", axis="X", verts=12, bevel=0.01))        # elbow
-    arm.append(P.box((0.38, 0.36, 0.4), (0, -0.86, 1.3), "metal", bevel=0.03))                         # hammer head
-    arm.extend(K.stripes((0, -0.3, 1.415), (0.16, 0.36), "Z", count=2, width=0.04, angle=35))
+    arm.append(P.box((0.38, 0.36, 0.4), (0, -1.57, 1.4), "metal", bevel=0.03))                         # hammer head
+    arm.extend(K.stripes((0, -0.65, 1.45), (0.16, 0.36), "Z", count=2, width=0.04, angle=35))
     for x in (-0.15, 0.15):
         arm.extend(P.piston((x, 0.34, 0.66), (x, -0.05, 1.28), radius=0.05))
     K.weapon(root, HINGE, arm)
 
     K.wheels(0.37, 0.32, [("Wheel_FL", 0.74, -0.48), ("Wheel_FR", -0.74, -0.48), ("Wheel_RL", 0.74, 0.55), ("Wheel_RR", -0.74, 0.55)], root)
-    K.sockets(root, primary=(0, -0.86, 1.3), addon1=(0.42, -0.1, 0.7), addon2=(-0.42, -0.1, 0.7), smoke=[(0.25, 0.85, 0.6), (-0.25, 0.85, 0.6)])
+    K.sockets(root, primary=(0, -1.57, 1.4), addon1=(0.42, -0.1, 0.7), addon2=(-0.42, -0.1, 0.7), smoke=[(0.25, 0.85, 0.6), (-0.25, 0.85, 0.6)])
     return root
 
 

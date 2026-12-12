@@ -1,5 +1,5 @@
 """
-Robot "Bolt" (Brawler, Common, wheels) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/bolt).
+Robot "Bolt" (Brawler, Common, wheels) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/bolt).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_bolt.py -- --out <repo root>
 

@@ -55,21 +55,58 @@ namespace IronClash.EditorTools
                 AssetDatabase.CreateAsset(pipeline, pipelinePath);
             }
 
-            // Mobile-friendly defaults (budgets in workflow Appendix B).
-            pipeline.shadowDistance = 30f;
-            pipeline.msaaSampleCount = 2;
-            pipeline.renderScale = 1f;
-            pipeline.supportsHDR = false;
-            EditorUtility.SetDirty(pipeline);
+            // One set of render settings per graphics level (budgets in workflow Appendix B). The project's quality levels
+            // are Low, Medium, High, in GameSettings.Quality order; Medium is the default. The render scale is set at
+            // startup from the screen (GameSettings.Apply).
+            Tune(pipeline, msaa: 2, shadows: true, shadowMap: 1024, shadowDistance: 24f, softShadows: false, pixelLights: true);
+            var low = Copy(pipelinePath, SettingsDir + "/Mobile_URP_Low.asset");
+            Tune(low, msaa: 1, shadows: false, shadowMap: 512, shadowDistance: 1f, softShadows: false, pixelLights: false);
+            var high = Copy(pipelinePath, SettingsDir + "/Mobile_URP_High.asset");
+            Tune(high, msaa: 4, shadows: true, shadowMap: 2048, shadowDistance: 32f, softShadows: true, pixelLights: true);
 
             GraphicsSettings.defaultRenderPipeline = pipeline;
             int current = QualitySettings.GetQualityLevel();
+            var levels = new[] { low, pipeline, high };
+            for (int i = 0; i < levels.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = levels[i];
+            }
+            QualitySettings.SetQualityLevel(current, false);
+        }
+
+        static UniversalRenderPipelineAsset Copy(string from, string to)
+        {
+            if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(to) == null) AssetDatabase.CopyAsset(from, to);
+            return AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(to);
+        }
+
+        static void Tune(UniversalRenderPipelineAsset asset, int msaa, bool shadows, int shadowMap, float shadowDistance, bool softShadows, bool pixelLights)
+        {
+            var s = new SerializedObject(asset); // some of these have no public setter
+            s.FindProperty("m_MSAA").intValue = msaa;
+            s.FindProperty("m_RenderScale").floatValue = 1f;
+            s.FindProperty("m_SupportsHDR").boolValue = false;
+            s.FindProperty("m_MainLightShadowsSupported").boolValue = shadows;
+            s.FindProperty("m_MainLightShadowmapResolution").intValue = shadowMap;
+            s.FindProperty("m_ShadowDistance").floatValue = shadowDistance;
+            s.FindProperty("m_SoftShadowsSupported").boolValue = softShadows;
+            s.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
+            s.FindProperty("m_AdditionalLightsRenderingMode").intValue = (int)(pixelLights ? LightRenderingMode.PerPixel : LightRenderingMode.PerVertex);
+            s.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+        }
+
+        /// <summary>Only the graphics levels: -executeMethod IronClash.EditorTools.ProjectSetup.Graphics</summary>
+        public static void Graphics()
+        {
+            SetupRenderPipeline();
+            AssetDatabase.SaveAssets();
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
                 QualitySettings.SetQualityLevel(i, false);
-                QualitySettings.renderPipeline = pipeline;
+                Debug.Log($"[IronClash] Graphics level {i} {QualitySettings.names[i]}: {QualitySettings.renderPipeline}");
             }
-            QualitySettings.SetQualityLevel(current, false);
         }
 
         /// <summary>
@@ -129,6 +166,31 @@ namespace IronClash.EditorTools
             EditorUtility.SetDirty(mat);
         }
 
+        /// <summary>Only the player settings: -executeMethod IronClash.EditorTools.ProjectSetup.Player</summary>
+        public static void Player()
+        {
+            SetupPlayer();
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>The owner's icon (broadcast art pack): adaptive layers on Android, the flat picture everywhere else.</summary>
+        static void SetupIcon()
+        {
+            const string dir = "Assets/_Game/Art/AppIcon/";
+            var flat = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "AppIcon.png");
+            var back = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "AppIcon_Background.png");
+            var front = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "AppIcon_Foreground.png");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { flat }, IconKind.Any);
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var icon in icons)
+                    if (icon.minLayerCount > 1) icon.SetTextures(back, front);
+                    else icon.SetTexture(flat);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
+        }
+
         static void SetupPlayer()
         {
             PlayerSettings.companyName = "Iron Clash";
@@ -138,6 +200,8 @@ namespace IronClash.EditorTools
             PlayerSettings.Android.bundleVersionCode = 1;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            // ASTC takes any size; the old default (ETC2) left every picture whose sides are not multiples of 4 uncompressed
+            PlayerSettings.Android.textureCompressionFormats = new[] { TextureCompressionFormat.ASTC };
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -148,6 +212,7 @@ namespace IronClash.EditorTools
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.SetMobileMTRendering(NamedBuildTarget.Android, true);
             QualitySettings.vSyncCount = 0;
+            SetupIcon();
         }
 
         static void SetupScene()

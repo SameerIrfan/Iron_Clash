@@ -1,5 +1,5 @@
 """
-Robot "RoboRage" (Ripper, Rare) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/roborage).
+Robot "RoboRage" (Ripper, Rare) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/roborage).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_roborage.py -- --out <repo root>
 

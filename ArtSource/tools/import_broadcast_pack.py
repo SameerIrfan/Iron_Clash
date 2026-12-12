@@ -1,5 +1,5 @@
 """
-Imports the owner's broadcast art pack (Iron-Clash-Broadcast-Art-Pack) into the Unity project.
+Imports the owner's broadcast art pack (ArtSource/OwnerArtPacks/Iron-Clash-Broadcast-Art-Pack) into the Unity project.
 
   python ArtSource/tools/import_broadcast_pack.py
 
@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-PACK = os.path.join(ROOT, "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game", "broadcast-hud")
+PACK = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game", "broadcast-hud")
 OUT = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "HUD", "Pack")
 OWN = os.path.join(ROOT, "ArtSource", "out", "Portraits")
 

@@ -1,6 +1,7 @@
 using System.Linq;
 using IronClash.Core.Data;
 using IronClash.Core.Economy;
+using IronClash.Core.Combat;
 using IronClash.Core.Matchmaking;
 using IronClash.Core.Progression;
 using NUnit.Framework;
@@ -252,6 +253,52 @@ namespace IronClash.Core.Tests
     [TestFixture]
     public class MatchmakingTests
     {
+        static RobotInstance Mine(string id, int level, float condition = 1f) => new RobotInstance { InstanceId = "me", DefId = id, Level = level, Condition = condition };
+
+        [Test]
+        public void A_bot_is_built_to_the_players_power()
+        {
+            foreach (var def in GameData.Robots)
+                foreach (int level in new[] { 0, Upgrades.MaxLevel(def.Tier) / 2 })
+                    for (int seed = 0; seed < 20; seed++)
+                    {
+                        var rnd = new System.Random(seed);
+                        var me = Mine(def.Id, level);
+                        int power = PowerRating.Of(me, new AddOnInstance { DefId = "shield_front_t0" });
+                        var bot = BotOpponent.Build(def, 1, power, rnd.Next);
+                        Assert.That(bot.Robot.DefId, Is.Not.EqualTo(def.Id));
+                        Assert.That(bot.Robot.Level, Is.InRange(0, Upgrades.MaxLevel(bot.Robot.Def.Tier)));
+                        Assert.That(bot.Robot.Condition, Is.InRange(BotOpponent.WorstCondition, 1f));
+                        Assert.That(bot.AddOns.Count, Is.EqualTo(1));
+                        Assert.That(GameData.ValidateAddOns(bot.Robot.Def, bot.AddOns.ConvertAll(GameData.AddOnById)), Is.Null);
+                        Assert.That(bot.Power, Is.InRange(power * 0.75f, power * 1.2f), $"{def.Id} level {level} met {bot.Robot.DefId} level {bot.Robot.Level}");
+                    }
+        }
+
+        [Test]
+        public void A_bot_gets_stronger_with_the_player()
+        {
+            float Average(int level)
+            {
+                float sum = 0f;
+                for (int seed = 0; seed < 30; seed++)
+                    sum += BotOpponent.Build(GameData.Robot("brawler_bolt"), 2, PowerRating.Of(Mine("brawler_bolt", level)), new System.Random(seed).Next).Power;
+                return sum / 30f;
+            }
+            Assert.That(Average(5), Is.GreaterThan(Average(0)));
+        }
+
+        [Test]
+        public void Bots_go_easy_on_beginners_and_losers_and_hard_on_winners()
+        {
+            Assert.That(BotOpponent.Skill(0, 0), Is.EqualTo(BotDifficulty.Easy));
+            Assert.That(BotOpponent.Skill(1, 1), Is.EqualTo(BotDifficulty.Easy));
+            Assert.That(BotOpponent.Skill(2, 0), Is.EqualTo(BotDifficulty.Normal));
+            Assert.That(BotOpponent.Skill(20, -2), Is.EqualTo(BotDifficulty.Easy));
+            Assert.That(BotOpponent.Skill(20, 2), Is.EqualTo(BotDifficulty.Normal));
+            Assert.That(BotOpponent.Skill(20, 3), Is.EqualTo(BotDifficulty.Hard));
+        }
+
         static MatchTicket T(string id, int skill, int power, double at, string region = "eu") =>
             new MatchTicket { PlayerId = id, Skill = skill, Power = power, EnqueuedAt = at, Region = region };
 
@@ -313,6 +360,55 @@ namespace IronClash.Core.Tests
             var hurt = new RobotInstance { DefId = "brawler_bolt", Condition = 0.4f };
             Assert.That(PowerRating.Of(hurt, w), Is.LessThan(PowerRating.Of(full, w)));
             Assert.That(PowerRating.Of(full, w, new AddOnInstance { DefId = "shield_front_t0" }), Is.GreaterThan(PowerRating.Of(full, w)), "a shield adds power");
+        }
+
+        [Test]
+        public void Achievements_count_towards_their_goals()
+        {
+            Assert.That(Achievements.All.Count, Is.EqualTo(20));
+            Assert.That(Achievements.All.Select(a => a.Id).Distinct().Count(), Is.EqualTo(20));
+            var fresh = new PlayerRecord { Level = 1, Robots = 1, RosterSize = 8 };
+            Assert.That(Achievements.All.Any(a => a.Done(fresh)), Is.False, "a new player has none");
+            var some = new PlayerRecord { TutorialDone = true, Wins = 12, RobotsWonWith = 2, Level = 4, Robots = 8, RosterSize = 8 };
+            var done = Achievements.All.Where(a => a.Done(some)).Select(a => a.Id);
+            Assert.That(done, Is.EquivalentTo(new[] { "first_fight", "first_win", "ten_wins", "full_roster" }));
+            var ten = Achievements.All.First(a => a.Id == "ten_wins");
+            Assert.That(ten.Progress(some), Is.EqualTo(10), "never past the goal");
+            Assert.That(Achievements.All.First(a => a.Id == "three_robots").Progress(some), Is.EqualTo(2));
+            // Rivals: four beaten is the medium one, all of them the hard one
+            var rivals = new PlayerRecord { Level = 1, Robots = 1, RosterSize = 8, RivalsBeaten = 4, RivalCount = 12 };
+            Assert.That(Achievements.All.Where(a => a.Done(rivals)).Select(a => a.Id), Is.EquivalentTo(new[] { "rival_hunter" }));
+            rivals.RivalsBeaten = 12;
+            Assert.That(Achievements.All.Where(a => a.Done(rivals)).Select(a => a.Id), Is.EquivalentTo(new[] { "rival_hunter", "rival_master" }));
+        }
+
+        [Test]
+        public void New_players_are_shown_repair_then_upgrade_then_paint_then_play()
+        {
+            var r = new PlayerRecord();
+            Assert.That(FirstSteps.Next(r, true, true), Is.EqualTo(FirstStep.Repair));
+            r.Repairs = 1;
+            Assert.That(FirstSteps.Next(r, true, true), Is.EqualTo(FirstStep.Upgrade));
+            Assert.That(FirstSteps.Next(r, true, false), Is.EqualTo(FirstStep.Paint), "never sent to an upgrade they cannot pay for");
+            r.UpgradedRobots = 1;
+            Assert.That(FirstSteps.Next(r, true, true), Is.EqualTo(FirstStep.Paint));
+            r.PaintedRobots = 1;
+            Assert.That(FirstSteps.Next(r, true, true), Is.EqualTo(FirstStep.Play));
+            Assert.That(FirstSteps.Next(new PlayerRecord(), false, true), Is.EqualTo(FirstStep.Upgrade), "nothing to repair");
+            r.MatchesAfterFirstFight = 1;
+            Assert.That(FirstSteps.Next(r, true, true), Is.EqualTo(FirstStep.None));
+        }
+
+        [TestCase(1f)]
+        [TestCase(0.4f)]
+        [TestCase(0f)]
+        public void First_fight_leaves_a_free_quick_repair(float healthAfter)
+        {
+            var bolt = new RobotInstance { DefId = "brawler_bolt", IsStarter = true };
+            bolt.Condition = FirstSteps.ConditionAfterFirstFight(1f, healthAfter);
+            Assert.That(bolt.Condition, Is.InRange(0.5f, 0.9f));
+            Assert.That(Repair.CoinCost(bolt), Is.EqualTo(0));
+            Assert.That(Repair.DurationSeconds(bolt), Is.InRange(1, 120));
         }
     }
 }

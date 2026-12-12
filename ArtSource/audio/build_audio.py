@@ -4,7 +4,7 @@ ArtSource/audio/raw/ into the game's sounds in IronClash/Assets/_Game/Resources/
 
   python ArtSource/audio/build_audio.py
 
-Sources and licences are listed in Docs/AudioCredits.md (Mixkit Sound Effects Free License; Pixabay Content License).
+Sources and licences are listed in ArtSource/legal/AudioCredits.md (Mixkit Sound Effects Free License; Pixabay Content License).
 The raw recordings are never shipped as they are: only these mixes go into the game. A layer whose recording is not
 downloaded yet (raw/pixabay is optional) is simply left out, so the build always works; rerun it after adding files.
 Music: new pieces edited from licensed tracks in raw/music/ (see music() below), written as OGG; one battle piece is
@@ -50,6 +50,8 @@ def px(key):
 
 
 def _load(path):
+    if SECTION[0] and os.path.exists(path):
+        note(SECTION[0], path)
     if path in _cache:
         return _cache[path]
     if not os.path.exists(path):
@@ -60,6 +62,9 @@ def _load(path):
     x = x - np.mean(x)
     _cache[path] = x
     return x
+
+
+SECTION = [None]   # the part of the build running now: every recording it reads is credited to it
 
 
 def note(game_sound, *paths):
@@ -267,6 +272,100 @@ def machines():
                                 (0.15, gain(cut(mk(396), 0.2, 3.5), 0.8))), hall=0.12, low=90))
 
 
+def weapons():
+    """
+    Each weapon's own sounds: what its hit sounds like, what firing it sounds like and, for the saws and blades, the
+    grind of the edge on armour. All real recordings, layered so every weapon is told apart by ear:
+    the hammer is a slow, deep strike with the floor thudding; the ram a blast of air and a crash; the wedge a scrape
+    and a hollow clank as the robot goes over; the lance a sharp bright puncture; the forks a hydraulic heave;
+    the claws and the shocker two different electrical shorts.
+    """
+    boom = M.hp(mk(1687), 90)
+    deep = M.hp(mk(783), 110)
+    debris = mk(396)
+    scrap = px("debris-on-metal")
+    air = px("compressed-air-gun")
+
+    variants("hammer_hit", [
+        lambda: tidy(mix((0, hit(mk(2980), 0, 1.4)), (0, gain(hit(px("hammer-steel-impact"), 0, 1.0), 0.9)),
+                         (0.01, gain(hit(px("mallet-hits-cement"), 0, 1.2), 1.1)), (0, gain(cut(boom, 0, 1.8), 0.7)),
+                         (0.08, gain(hit(debris, 1, 1.6, 0.3), 0.35))), hall=0.14),
+        lambda: tidy(mix((0, speed(hit(mk(833), 0, 1.0), 0.8)), (0, gain(hit(px("iron-smash"), 0, 1.8), 0.8)),
+                         (0.01, gain(hit(px("mallet-hits-cement"), 4, 1.2), 1.1)), (0, gain(hit(deep, 0, 2.0), 0.6)),
+                         (0.07, gain(cut(scrap, 0, 2.0), 0.3))), hall=0.14)])
+    variants("ram_hit", [
+        lambda: tidy(mix((0, gain(hit(air, 0, 0.7, 0.4), 0.8)), (0.04, hit(px("metal-crash"), 0, 0.9)),
+                         (0.04, gain(hit(mk(2774), 0, 1.3), 0.8)), (0.04, gain(cut(boom, 0, 1.4), 0.5)),
+                         (0.12, gain(cut(px("release_air"), 0.25, 1.4), 0.4))), hall=0.12),
+        lambda: tidy(mix((0, gain(hit(px("pneumatic-71078"), 2, 0.5), 0.8)), (0.03, hit(px("impact-on-metal"), 0, 1.3)),
+                         (0.03, gain(hit(deep, 1, 1.8), 0.5)), (0.1, gain(hit(debris, 2, 1.4, 0.3), 0.3))), hall=0.12)])
+    variants("wedge_hit", [
+        lambda: tidy(mix((0, gain(cut(px("metal-scrape"), 1.7, 2.4), 0.9)), (0.05, hit(px("universfield-metal-hit"), 0, 1.0)),
+                         (0.08, gain(hit(px("knocking-empty-metal-tank"), 0, 1.4), 0.9)), (0.02, gain(hit(px("hydraulics-87154"), 1, 0.6), 0.5))), hall=0.12),
+        lambda: tidy(mix((0, gain(speed(cut(mk(809), 0, 0.6), 0.85), 0.9)), (0.04, hit(mk(3139), 0, 1.0)),
+                         (0.1, gain(speed(hit(px("knocking-empty-metal-tank"), 0, 1.4), 0.9), 0.9)), (0.2, gain(hit(debris, 3, 1.2, 0.3), 0.3))), hall=0.12)])
+    variants("lance_hit", [
+        lambda: tidy(mix((0, speed(hit(px("universfield-metal-hit"), 0, 0.7), 1.25)), (0, gain(hit(px("spinopel-impact"), 0, 1.2), 0.8)),
+                         (0.02, gain(speed(cut(mk(809), 0, 0.4), 1.4), 0.6)), (0.03, gain(hit(mk(3158), 0, 0.8), 0.4))), hall=0.1),
+        lambda: tidy(mix((0, speed(hit(px("hammer-steel-impact"), 0, 0.8), 1.3)), (0, gain(hit(px("spinopel-impact"), 0, 1.2), 0.7)),
+                         (0.02, gain(cut(px("metal-scrape"), 7.6, 8.0), 0.6))), hall=0.1)])
+    variants("forks_hit", [
+        lambda: tidy(mix((0, gain(cut(mk(2709), 0, 1.0), 0.7)), (0.05, hit(px("knocking-empty-metal-tank"), 0, 1.3)),
+                         (0.05, gain(hit(mk(3139), 0, 0.9), 0.7)), (0, gain(cut(px("hydraulics-87154"), 5.0, 6.0), 0.6))), hall=0.12),
+        lambda: tidy(mix((0, gain(hit(px("hydraulics-87154"), 0, 1.0), 0.7)), (0.04, hit(mk(2980), 0, 1.0)),
+                         (0.04, gain(hit(px("knocking-empty-metal-tank"), 0, 1.3), 0.7))), hall=0.12)])
+    variants("claws_hit", [
+        lambda: tidy(mix((0, hit(mk(833), 0, 0.6)), (0, gain(cut(mk(2603), 0.9, 1.9), 0.9)),
+                         (0, gain(cut(px("electric-sparks-6130"), 2.0, 2.9), 0.8)), (0, gain(cut(mk(1455), 0.2, 1.1), 0.6))), hall=0.08),
+        lambda: tidy(mix((0, hit(mk(3139), 0, 0.7)), (0, gain(cut(mk(2603), 4.2, 5.2), 0.9)),
+                         (0, gain(cut(px("electricity-sparks-long"), 18.0, 18.9), 0.8))), hall=0.08)])
+    variants("shocker_hit", [
+        lambda: tidy(mix((0, gain(cut(mk(2599), 3.62, 4.9), 1.0)), (0, gain(cut(px("electricity-sparks-long"), 35.0, 36.2), 0.8)),
+                         (0, gain(cut(mk(1455), 0, 1.0), 0.6)), (0, gain(cut(mk(2967), 0, 0.7), 0.6))), hall=0.08),
+        lambda: tidy(mix((0, gain(speed(cut(mk(2599), 3.62, 4.9), 0.85), 1.0)), (0, gain(cut(px("electric-sparks-6130"), 6.0, 7.2), 0.9)),
+                         (0.05, gain(cut(mk(1455), 0.5, 1.5), 0.6))), hall=0.08)])
+    # Flames catching on armour: the burst of a flamethrower and a fire whooshing up
+    write("flame_hit", tidy(mix((0, cut(px("blast-flamethrower-cooldown"), 0, 1.8)), (0, gain(cut(mk(1343), 0.1, 2.0), 0.6))), hall=0.08))
+
+    # Edges on armour, played every few hundredths while a continuous weapon cuts
+    write("grind_chain", tidy(mix((0, cut(px("chainsaw-cutting-long"), 44.0, 44.6)), (0, gain(cut(mk(809), 0, 0.5), 0.5)),
+                                  (0, gain(cut(px("foley-grinding-metal"), 29.0, 29.6), 0.5))), low=150))
+    write("grind_blade", tidy(mix((0, cut(px("angle-grinder-on-metal"), 13.0, 13.6)), (0, gain(cut(mk(824), 0.1, 0.7), 0.6)),
+                                  (0, gain(hit(mk(3158), 0, 0.4), 0.3))), low=250))
+
+    # Firing: each mechanism's own action
+    write("swing_hammer", tidy(mix((0, speed(cut(px("hydraulics-87154"), 5.0, 6.4), 0.8)), (0, gain(speed(cut(mk(1458), 0.22, 1.25), 0.7), 0.7))), hall=0.08))
+    write("swing_ram", tidy(mix((0, cut(air, 3.0, 3.9)), (0, gain(cut(px("release_air"), 0.25, 1.0), 0.6))), hall=0.08))
+    write("swing_lance", tidy(mix((0, speed(cut(air, 3.0, 3.6), 1.2)), (0, gain(cut(px("servo-motor"), 0, 0.5), 0.6))), hall=0.08))
+    write("swing_forks", tidy(mix((0, cut(px("hydraulics-87154"), 0.8, 2.0)), (0, gain(cut(px("servo-motor"), 1.3, 2.3), 0.5))), hall=0.08))
+    write("swing_wedge", tidy(mix((0, cut(px("servo-motor"), 1.3, 2.2)), (0, gain(cut(px("robotic-arm"), 7.4, 8.3), 0.7))), hall=0.08))
+    write("charge_shock", tidy(mix((0, cut(mk(2967), 0, 0.9)), (0, gain(speed(cut(px("electricity-sparks-long"), 10.0, 11.0), 1.2), 0.6))), hall=0.06))
+
+    # The Final Blow: a low drone and a heartbeat under the slow motion, a rising swell into the hit, and the hit
+    # itself slowed to half speed so it lands as a huge, deep impact
+    hum = loop(mk(3178), 2.0, 2.0)
+    rumble = M.lp(loop(px("electricity-sparks-long"), 20.0, 4.0), 400, circular=True)
+    drone = speed(np.tile(hum, 2), 0.5)[: len(rumble)]
+    write("fb_drone", M.hp(drone + 0.5 * matched(drone, rumble), 45, circular=True), loudness=0.18)
+    beat = M.lp(speed(hit(px("mallet-hits-cement"), 0, 0.6), 0.6), 220)
+    write("fb_heartbeat", tidy(mix((0, beat), (0.26, gain(beat, 0.7))), hall=0.05, low=30))
+    # A struck plate's ring with the hall on it, played backwards: it swells up to the moment of the hit
+    rise = speed(M.hall(hit(mk(2983), 0, 2.0), 0.5)[::-1], 0.8)[-int(1.4 * SR):]
+    rise = cut(rise, 0, None, fade_in=0.3, fade_out=0.01)
+    write("fb_rise", mix((0, rise), (0.2, gain(speed(cut(mk(1458), 0.0, 0.6), 0.5), 0.5))))
+    write("fb_impact", tidy(mix((0, speed(hit(mk(2980), 0, 1.4), 0.6)), (0, gain(speed(hit(px("iron-smash"), 0, 3.0), 0.55), 0.9)),
+                                (0, gain(speed(cut(boom, 0, 2.2), 0.6), 0.9)), (0.05, gain(speed(cut(mk(1701), 0.1, 3.3), 0.7), 0.5)),
+                                (0.2, gain(speed(cut(debris, 0.2, 3.5), 0.7), 0.5))), hall=0.2))
+
+
+def loops_weapons():
+    # Chainsaw: a real chainsaw cutting flat out; spinning blade: an angle grinder's disc at full speed, pitched down
+    cs = loop(px("chainsaw-cutting-long"), 10.0, 2.0)
+    write("chain_loop", M.hp(cs, 80, circular=True), loudness=0.2)
+    g = speed(loop(px("angle-grinder-on-metal"), 15.0, 2.4), 0.8)
+    write("blade_loop", M.hp(g, 80, circular=True), loudness=0.18)
+
+
 def matched(a, b):
     """Scales b to a's loudness, so a recipe's gains mean the same whatever the recordings' levels."""
     return b * rms(a) / rms(b)
@@ -316,7 +415,7 @@ def ui():
 def music():
     """
     The game's music, edited from licensed tracks (Pixabay Content License: modification and use in games allowed; the
-    sources are credited in Docs/AudioCredits.md). Three new pieces, in stereo:
+    sources are credited in ArtSource/legal/AudioCredits.md). Three new pieces, in stereo:
 
       music_battle    Battle A: two 129 BPM tracks (MrClaps "Industrial", AlexGrohl "Motivation") alternating in
                       16-bar sections, beat-matched, every change marked by a real metal hit on the downbeat.
@@ -329,9 +428,10 @@ def music():
     raw/music, the existing music stays.
     """
     root = os.path.join(RAW, "music")
-    if not glob.glob(os.path.join(root, "*.mp3")):
+    if not glob.glob(os.path.join(root, "*.mp3")) and not glob.glob(os.path.join(root, "*.wav")):
         return
-    audio_io.decode_mp3s(root, stereo=True)
+    if os.path.isdir(root):
+        audio_io.decode_mp3s(root, stereo=True)       # only MP3s that have no WAV yet; decoded WAVs alone are enough
 
     def track(key):
         hits = [p for p in sorted(glob.glob(os.path.join(root, f"*{key}*.wav"))) if "(1)" not in p]
@@ -529,7 +629,7 @@ def write_music(name, x):
 
 
 def credits():
-    path = os.path.join(HERE, "..", "..", "Docs", "AudioCredits.md")
+    path = os.path.join(HERE, "..", "legal", "AudioCredits.md")
     lines = ["# Audio credits", "",
              "Every sound effect in the game is mixed by `ArtSource/audio/build_audio.py` from these recordings. None is",
              "shipped as downloaded. The three music pieces are new edits of the Pixabay tracks marked \"music\" below (the",
@@ -552,14 +652,13 @@ def credits():
 
 
 if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     pix = os.path.join(RAW, "pixabay")
     if os.path.isdir(pix) and glob.glob(os.path.join(pix, "*.mp3")):
         audio_io.decode_mp3s(pix)
-    for section in (impacts, machines, loops, arena, ui, music):
-        before = set(k for k, v in _cache.items() if v is not None)
+    for section in (impacts, machines, weapons, loops, loops_weapons, arena, ui, music):
+        SECTION[0] = section.__name__.replace("loops_weapons", "loops")
         section()
-        for k, v in _cache.items():
-            if v is not None and k not in before:
-                note(section.__name__, k)
     credits()
     print(f"wrote {len(SHEET)} sounds from {len(USED)} recordings; not downloaded yet: {sorted(MISSING) or 'none'}")

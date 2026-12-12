@@ -714,6 +714,9 @@ if __name__ == "__main__":
         combat()
         loops()
         crowd()
+    if os.path.exists(os.path.join(OUT, "music_menu.ogg")):
+        # A music_menu.wav beside music_menu.ogg would give the game two files with one name
+        raise SystemExit("The game already has edited music (music_*.ogg, build_audio.py); delete those first to use the synthesised music.")
     music()
     sheet()
     print("wrote", len(SHEET), "sounds to", OUT)

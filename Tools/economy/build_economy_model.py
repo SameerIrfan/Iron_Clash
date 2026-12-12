@@ -227,6 +227,7 @@ def build():
         "sessions_cut_short_per_day": "Sessions cut short", "ads_used": "Ads used for repairs",
         "coins_earned": "Coins earned", "repair_coins": "Repair coins spent", "repair_demand": "Repair cost of damage taken",
         "starter_matches": "Matches on starter robot", "coin_balance": "Coin balance (end of day)",
+        "reward_coins": "Coins from level, achievement, first-win and streak rewards", "level": "Player level (end of day)",
     }
     header = data[0]
     for j, h in enumerate(header):

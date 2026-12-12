@@ -1,5 +1,5 @@
 """
-Robot "Dart" (Striker, Common) from the owner's roster art (Iron-Clash-Expansion-Pack/robots/dart).
+Robot "Dart" (Striker, Common) from the owner's roster art (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots/dart).
 
   blender -b --factory-startup -P ArtSource/blender/build_robot_dart.py -- --out <repo root>
 
