@@ -173,6 +173,8 @@ namespace IronClash.Core.Combat
         public ShieldSim[] Shields = Array.Empty<ShieldSim>();
         /// <summary>The match's rules (the daily challenge's twist): damage taken, knockback taken and energy regained, 1 = normal.</summary>
         public float RuleDamage = 1f, RuleKnock = 1f, RuleRegen = 1f;
+        /// <summary>How hard collisions push this robot, 1 = normal (Push Out shoves harder).</summary>
+        public float RuleShove = 1f;
 
         // Changes every tick
         public Vec2 Pos;
@@ -251,6 +253,12 @@ namespace IronClash.Core.Combat
         public int Place;
         /// <summary>Robots this one knocked out (the last to hurt a robot within a few seconds gets the credit).</summary>
         public int Knockouts;
+        /// <summary>King of the Hill: seconds it has held the hill alone (its points).</summary>
+        public float HillTime;
+        /// <summary>Push Out: times it has fallen off the platform.</summary>
+        public int Falls;
+        /// <summary>Push Out: a push or a blow that hurts nothing still makes this robot's next fall the pusher's ring-out.</summary>
+        public bool TouchCredit;
         /// <summary>The robot that last hurt this one (-1 none), and how long ago.</summary>
         public int LastHitBy = -1;
         /// <summary>Its drop-in spot (kept in <see cref="Home"/>) has been chosen.</summary>
@@ -296,7 +304,7 @@ namespace IronClash.Core.Combat
 
     public enum MatchPhase { Countdown, Fighting, FinalBlow, Ended }
 
-    public enum WinReason { None, Destroyed, Timeout, Draw, Forfeit }
+    public enum WinReason { None, Destroyed, Timeout, Draw, Forfeit, Points }
 
     public enum SimEventType
     {
@@ -316,6 +324,11 @@ namespace IronClash.Core.Combat
         Eliminated,
         /// <summary>A rumble robot dropped into the arena (Robot), at Position.</summary>
         Entered,
+        /// <summary>Boss Brawl: the Titan (Robot) slams the floor at Position. Other -2: the wind-up starts (Amount the ring's
+        /// radius); -1: it lands (Amount the radius); a slot: that robot was caught (Amount the damage).</summary>
+        BossSlam,
+        /// <summary>Boss Brawl: the Titan (Robot) got angrier: Amount 1 enraged, 2 overdrive.</summary>
+        BossStage,
     }
 
     /// <summary>What a <see cref="SimEventType.Malfunction"/> event reports.</summary>
@@ -379,10 +392,25 @@ namespace IronClash.Core.Combat
         public int Loser = -1;
         /// <summary>A fight of more than two robots: its rules (drop-ins, pits). Null for a duel.</summary>
         public RumbleRules Rumble;
+        /// <summary>King of the Hill (<see cref="RumbleRules.Hill"/>): where the ring is, where it goes next (chosen and shown
+        /// once <see cref="HillNoticed"/>), the fight time it moves, and who holds it (a slot; -1 nobody, -2 contested).</summary>
+        public Vec2 HillAt, HillNext;
+        public float HillMoveAt;
+        public bool HillNoticed;
+        public int HillHolder = -1;
+        /// <summary>Boss Brawl (<see cref="RumbleRules.Boss"/>): the fight time the Titan's slam under way lands
+        /// (<see cref="float.MaxValue"/>: none), where, when the next may start, and how angry it is (0 calm, 1 enraged, 2 overdrive).</summary>
+        public float BossSlamAt = float.MaxValue, BossNextSlam;
+        public Vec2 BossSlamCentre;
+        public int BossStage;
         public WinReason Reason;
         public FinalBlowRating FinalBlow;
         /// <summary>Practice on a training dummy: no timer, no knockouts; both robots are repaired when left alone.</summary>
         public bool Training;
+        /// <summary>Training against the dummy that strikes back (<see cref="SparringDummy"/>): it stays bolted down but turns.</summary>
+        public bool Sparring;
+        /// <summary>A round of a series that cannot decide it (Matchmaking.Series): a knockout ends the round at once, with no Final Blow.</summary>
+        public bool SkipFinalBlow;
         /// <summary>How long the fight lasts (the daily challenge can shorten it).</summary>
         public float FightSeconds = SimConstants.MatchSeconds;
         public DetRandom Rng;

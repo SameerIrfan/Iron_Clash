@@ -48,6 +48,10 @@ namespace IronClash.Client.Flow
         public List<string> NewRobots = new List<string>();
         public DailyRewards.LoginState Login = new DailyRewards.LoginState();
         public MissionState Missions = new MissionState();
+        /// <summary>This week's three bigger missions (reset on Monday with the Gauntlet's week).</summary>
+        public WeeklyState Weekly = new WeeklyState();
+        /// <summary>The last visit and the welcome-back gifts given.</summary>
+        public WelcomeState Welcome = new WelcomeState();
         public List<RepairJob> Repairs = new List<RepairJob>();
         public int WorkshopSlots = 1;
         /// <summary>Every part the player owns, fitted in a robot or loose in the inventory.</summary>
@@ -68,11 +72,45 @@ namespace IronClash.Client.Flow
         public int ChallengeWins;
         /// <summary>Scrap Rumbles played and won, and the knockouts scored in them.</summary>
         public int Rumbles, RumbleWins, RumbleKnockouts;
+        /// <summary>King of the Hill fights played and won, and the most points scored in one.</summary>
+        public int Hills, HillWins, HillBest;
+        /// <summary>Push Out fights played and won, and the most ring-outs scored in one.</summary>
+        public int Pushes, PushWins, PushBest;
+        /// <summary>Meltdowns played and won, and the knockouts scored in them.</summary>
+        public int Meltdowns, MeltdownWins, MeltdownKnockouts;
+        /// <summary>The sparring dummy: the most of its strikes dodged or blocked in a row (Appendix A, 6n).</summary>
+        public int SparBest;
+        /// <summary>The Collection book (Appendix A, 7f): the milestones claimed ("glows.half", "book"...), and those already
+        /// announced after a fight.</summary>
+        public List<string> CollectionClaimed = new List<string>(), CollectionSeen = new List<string>();
+        /// <summary>The inbox (Appendix A, 7h): its letters, newest first, and the id of every letter ever sent.</summary>
+        public List<Letter> Inbox = new List<Letter>();
+        public List<string> InboxSent = new List<string>();
+        /// <summary>Skill trials (README 7j): each one's best score and best medal.</summary>
+        public List<TrialRecord> Trials = new List<TrialRecord>();
+        /// <summary>The weekend event (README 7k): this weekend's points and goals paid, and the event flags won.</summary>
+        public WeekendState Weekend = new WeekendState();
+        /// <summary>Boss Brawls played and won; the robots whose Titan the player has brought down (a trophy each); the week
+        /// (Gauntlet.Week) the week's Titan was last beaten, so its prize is paid once, and the fastest win that week (seconds).</summary>
+        public int Bosses, BossWins;
+        public List<string> Trophies = new List<string>();
+        /// <summary>Flair already announced ("glow.violet", "trail.sparks"; Appendix A, 7c).</summary>
+        public List<string> FlairSeen = new List<string>();
+        public long BossWeek = -1;
+        public int BossWeekBest;
         /// <summary>An online match that is still being played: the app may be closed and come back to it. Empty token: none.</summary>
         public string RejoinToken = "", RejoinAddress = "", RejoinRoom = "";
         public long RejoinUntil;
         /// <summary>Battle statistics over every fight played against the AI here (online fights wait for the server's numbers).</summary>
         public IronClash.Core.Combat.BattleTally Battle = new IronClash.Core.Combat.BattleTally();
+        /// <summary>The Gauntlet: the run under way, this week's best and milestones, and the all-time record.</summary>
+        public GauntletState Gauntlet = new GauntletState();
+        /// <summary>The Circuit: the stars won in every event and the league prizes paid.</summary>
+        public CircuitState Circuit = new CircuitState();
+        /// <summary>Mastery points and paid ranks of every robot the player has fought with.</summary>
+        public List<MasteryRecord> Mastery = new List<MasteryRecord>();
+        /// <summary>Final Blows landed with each weapon and the finishing move picked for it (the second move is earned).</summary>
+        public List<FinisherRecord> Finishers = new List<FinisherRecord>();
     }
 
     public static class LocalPlayer
@@ -81,7 +119,14 @@ namespace IronClash.Client.Flow
         /// PROTOTYPE GRANT: in development builds a new profile owns every robot and add-on so the whole roster can be
         /// tested. A released game starts a new player with Bolt and two add-ons.
         /// </summary>
-        public static bool PrototypeGrantAll = Debug.isDebugBuild || Edition.Admin;
+        public static bool PrototypeGrantAll = Debug.isDebugBuild || Edition.AdminBuild;
+
+        /// <summary>A new profile owns everything: test builds, and the developer profile (Flow.DevMode).</summary>
+        static bool GrantAll => PrototypeGrantAll || (Edition.Admin && !_plainStart);
+        static bool _plainStart;
+
+        /// <summary>The save file in use (player.json, or DevMode's).</summary>
+        public static string FileName => _file;
 
         static PlayerSave _save;
         static string _file = "player.json";
@@ -100,7 +145,13 @@ namespace IronClash.Client.Flow
         public static event Action Changed;
 
         /// <summary>Stand-in for the server's clock (Unix seconds). Rewards and repairs never trust the phone online.</summary>
-        public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds() + ClockShift;
+
+        /// <summary>
+        /// Seconds the game's clock runs ahead, to try what a later day brings (a weekend event on a weekday): set only on the
+        /// developer profile (DevMode.ClockDays) and by autoplay's -days. Always 0 on a real profile.
+        /// </summary>
+        public static long ClockShift;
 
         public static PlayerSave Data
         {
@@ -122,6 +173,8 @@ namespace IronClash.Client.Flow
             Edition.TopUp(_save.Balances); // admin build: the wallet never runs low
             if (_save.Login == null) _save.Login = new DailyRewards.LoginState();
             if (_save.Missions == null) _save.Missions = new MissionState();
+            _save.Weekly ??= new WeeklyState();
+            _save.Welcome ??= new WelcomeState();
             if (_save.Repairs == null) _save.Repairs = new List<RepairJob>();
             if (_save.WonWith == null) _save.WonWith = new List<string>();
             if (_save.NewRobots == null) _save.NewRobots = new List<string>();
@@ -136,6 +189,9 @@ namespace IronClash.Client.Flow
             if (_save.RecentRivals == null) _save.RecentRivals = new List<string>();
             _save.Nemesis ??= "";
             _save.Battle ??= new IronClash.Core.Combat.BattleTally();
+            _save.Gauntlet ??= new GauntletState();
+            _save.Circuit ??= new CircuitState();
+            _save.Mastery ??= new List<MasteryRecord>();
             _save.Battle.Fix();
             Check(_save);
             CheckParts(_save);
@@ -172,6 +228,28 @@ namespace IronClash.Client.Flow
         {
             int wrong = ProfileCheck.Clean(s.Robots, s.AddOns, s.Repairs, s.Login, s.Balances, Now);
             wrong += DailyMissions.Clean(s.Missions, Now);
+            wrong += WeeklyMissions.Clean(s.Weekly, Now);
+            wrong += IronClash.Core.Matchmaking.Gauntlet.Clean(s.Gauntlet, Now);
+            wrong += IronClash.Core.Progression.Mastery.Clean(s.Mastery);
+            s.Finishers ??= new List<FinisherRecord>();
+            wrong += IronClash.Core.Progression.Finishers.Clean(s.Finishers);
+            s.CollectionClaimed ??= new List<string>();
+            s.CollectionSeen ??= new List<string>();
+            s.Inbox ??= new List<Letter>();
+            s.Inbox.RemoveAll(l => l == null || string.IsNullOrEmpty(l.Id));
+            foreach (var l in s.Inbox) l.Args ??= new string[0];
+            s.InboxSent ??= new List<string>();
+            s.Trials ??= new List<TrialRecord>();
+            s.Weekend ??= new WeekendState();
+            s.Weekend.Flags ??= new List<string>();
+            s.Weekend.Flags.RemoveAll(f => !Array.Exists(IronClash.Core.Matchmaking.Weekend.Events, e => e.FlagId == f));
+            s.Trials.RemoveAll(t => t == null || IronClash.Core.Progression.Trials.Get(t.Id) == null);
+            wrong += IronClash.Core.Matchmaking.Circuit.Clean(s.Circuit);
+            if (IronClash.Core.Matchmaking.Gauntlet.Running(s.Gauntlet) && !s.Robots.Exists(r => r.DefId == s.Gauntlet.RobotId))
+            {
+                IronClash.Core.Matchmaking.Gauntlet.Abandon(s.Gauntlet); // the run's robot is gone (sold)
+                wrong++;
+            }
             s.Level = Mathf.Max(1, s.Level);
             s.Xp = Mathf.Clamp(s.Xp, 0, XpForNext(s.Level));
             s.Wins = Mathf.Max(0, s.Wins);
@@ -281,13 +359,13 @@ namespace IronClash.Client.Flow
             foreach (var r in GameData.Robots)
             {
                 bool starter = r.Id == "brawler_bolt";
-                if (!starter && !PrototypeGrantAll) continue;
+                if (!starter && !GrantAll) continue;
                 s.Robots.Add(new RobotInstance { InstanceId = "r_" + r.Id, DefId = r.Id, IsStarter = starter });
             }
             foreach (var a in GameData.AllAddOns())
             {
                 bool starterKit = a.Id == "chainsaw_t0" || a.Id == "shield_front_t0";
-                if (!starterKit && !PrototypeGrantAll) continue;
+                if (!starterKit && !GrantAll) continue;
                 s.AddOns.Add(new AddOnInstance { InstanceId = "a_" + a.Id, DefId = a.Id });
             }
             s.Selected = "r_brawler_bolt";
@@ -315,6 +393,139 @@ namespace IronClash.Client.Flow
                     RivalsBeaten = _save.Rivals.FindAll(x => x.Wins > 0 && Rivals.Get(x.Id) != null).Count, RivalCount = Rivals.All.Count,
                 };
             }
+        }
+
+        /// <summary>The numbers that earn flair (Appendix A, 7c).</summary>
+        public static Flair.Progress FlairProgress
+        {
+            get
+            {
+                var d = Data;
+                int best = 0;
+                foreach (var m in d.Mastery) best = Math.Max(best, m.Rank);
+                return new Flair.Progress
+                {
+                    Level = d.Level, Wins = d.Wins, Achievements = d.Achieved.Count, BestMastery = best,
+                    CircuitStars = Circuit.TotalStars(d.Circuit), CrowdWins = d.RumbleWins + d.HillWins + d.PushWins + d.MeltdownWins,
+                    Trophies = d.Trophies.Count, EventFlags = d.Weekend.Flags,
+                };
+            }
+        }
+
+        /// <summary>Letters not yet read or with a gift waiting (Home's Inbox button shows the count).</summary>
+        public static int InboxWaiting => IronClash.Core.Progression.Inbox.Waiting(Data.Inbox);
+
+        /// <summary>The crew chief's letters that are due: a welcome once the first steps are done; after that, what is new in
+        /// this version and a brief at the start of each week. A new player gets the welcome alone.</summary>
+        public static void CheckMail()
+        {
+            var d = Data;
+            if (!d.TutorialDone) return;
+            long week = IronClash.Core.Matchmaking.Gauntlet.Week(Now);
+            bool sent;
+            if (!d.InboxSent.Contains("welcome"))
+            {
+                sent = IronClash.Core.Progression.Inbox.Send(d.Inbox, d.InboxSent, IronClash.Core.Progression.Inbox.Welcome(Now));
+                d.InboxSent.Add("news." + IronClash.Core.Progression.Inbox.NewsEdition);
+                d.InboxSent.Add("week." + week);
+                d.InboxSent.Add("weekend." + week);
+            }
+            else
+            {
+                sent = IronClash.Core.Progression.Inbox.Send(d.Inbox, d.InboxSent, IronClash.Core.Progression.Inbox.News(Now));
+                sent |= IronClash.Core.Progression.Inbox.Send(d.Inbox, d.InboxSent,
+                    IronClash.Core.Progression.Inbox.Week(week, IronClash.Core.Combat.BossBrawl.WeeksTitan(Now).Id, Now));
+                // A weekend event has started (README 7k)
+                var weekend = IronClash.Core.Matchmaking.Weekend.Now(Now);
+                if (weekend != null)
+                    sent |= IronClash.Core.Progression.Inbox.Send(d.Inbox, d.InboxSent, IronClash.Core.Progression.Inbox.WeekendStarts(week, weekend.Id, Now));
+            }
+            if (sent) Save();
+        }
+
+        /// <summary>Marks a letter read; true when it was not before.</summary>
+        public static bool ReadLetter(string id)
+        {
+            var l = IronClash.Core.Progression.Inbox.Find(Data.Inbox, id);
+            if (l == null || l.Read) return false;
+            l.Read = true;
+            Save();
+            return true;
+        }
+
+        /// <summary>Takes a letter's gift; false when there is none waiting.</summary>
+        public static bool ClaimLetter(string id, out Reward gift)
+        {
+            if (!IronClash.Core.Progression.Inbox.Claim(Data.Inbox, id, out gift)) return false;
+            Add(gift.Currency, gift.Amount, "inbox");
+            Stats.Track("letter_gift", ("letter", IronClash.Core.Progression.Inbox.Find(Data.Inbox, id).Kind));
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>A skill trial played to the end (README 7j): the best kept, each medal won for the first time paid.</summary>
+        public static TrialResult RecordTrial(string id, int score, int[] targets)
+        {
+            var res = IronClash.Core.Progression.Trials.Record(Data.Trials, id, score, targets);
+            foreach (var (_, reward) in res.NewMedals) Add(reward.Currency, reward.Amount, "trial");
+            Stats.Track("trial_end", ("trial", id), ("robot", SelectedRobot.DefId), ("score", score), ("medal", res.Medal.ToString()), ("new_medals", res.NewMedals.Count));
+            Save();
+            Changed?.Invoke();
+            return res;
+        }
+
+        public static TrialRecord TrialOf(string id) => IronClash.Core.Progression.Trials.RecordOf(Data.Trials, id);
+
+        /// <summary>What the player has, for the Collection book (Appendix A, 7f).</summary>
+        public static Collection.Facts CollectionFacts
+        {
+            get
+            {
+                var d = Data;
+                var robots = new HashSet<string>();
+                foreach (var r in d.Robots) robots.Add(r.DefId);
+                return new Collection.Facts { Robots = robots, Flair = FlairProgress, Finishers = d.Finishers, Trophies = new HashSet<string>(d.Trophies) };
+            }
+        }
+
+        public static List<Collection.SetState> CollectionSets => Collection.All(CollectionFacts);
+
+        /// <summary>Collection milestones reached and not yet claimed (Home and the Profile show a marker).</summary>
+        public static int CollectionWaiting => Collection.Claimable(CollectionSets, Data.CollectionClaimed).Count;
+
+        /// <summary>Claims a Collection milestone and pays its prize; false when it is not there to claim.</summary>
+        public static bool ClaimCollection(string key, out Collection.Prize prize)
+        {
+            if (!Collection.Claim(key, CollectionSets, Data.CollectionClaimed, out prize)) return false;
+            if (!Data.CollectionSeen.Contains(key)) Data.CollectionSeen.Add(key);
+            if (prize.Coins > 0) Add(Currency.Coins, prize.Coins, "collection");
+            if (prize.SpecialCash > 0) Add(Currency.SpecialCash, prize.SpecialCash, "collection");
+            Stats.Track("collection_claim", ("milestone", key));
+            Save();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>Collection milestones newly reached (not claimed, not yet announced), now counted as announced.</summary>
+        public static List<string> TakeNewCollectionMilestones()
+        {
+            var news = Collection.Claimable(CollectionSets, Data.CollectionClaimed).FindAll(k => !Data.CollectionSeen.Contains(k));
+            Data.CollectionSeen.AddRange(news);
+            return news;
+        }
+
+        /// <summary>The next piece of flair earned and not yet announced, now counted as announced; or null.</summary>
+        public static string TakeNewFlair()
+        {
+            var d = Data;
+            d.FlairSeen ??= new List<string>();
+            var news = Flair.NewlyUnlocked(FlairProgress, d.FlairSeen);
+            if (news.Count == 0) return null;
+            d.FlairSeen.Add(news[0]);
+            Stats.Track("flair", ("id", news[0]));
+            Save();
+            return news[0];
         }
 
         /// <summary>
@@ -403,10 +614,12 @@ namespace IronClash.Client.Flow
         {
             bool all = PrototypeGrantAll;
             PrototypeGrantAll = false;
+            _plainStart = true;
             _save = NewProfile();
             Save();
             DeleteOldCopies();
             PrototypeGrantAll = all;
+            _plainStart = false;
             Stats.NewPlayer();
         }
 
@@ -512,8 +725,36 @@ namespace IronClash.Client.Flow
         public sealed class MatchPay
         {
             /// <summary>The match's own coins, the first win of the day's, the win streak's and a rival's bounty.</summary>
-            public long Match, FirstWin, Streak, Bounty, Challenge;
-            public long Coins => Match + FirstWin + Streak + Bounty + Challenge;
+            public long Match, FirstWin, Streak, Bounty, Challenge, Gauntlet, Circuit;
+            /// <summary>The extra for winning a best of three.</summary>
+            public long SeriesBonus;
+            /// <summary>Boss Brawl: the prize for the first win over the week's Titan; a trophy new to the collection (its robot's
+            /// id, or null); a new fastest win this week.</summary>
+            public long BossWeekly;
+            public string BossTrophy;
+            public bool BossBest;
+            /// <summary>Boss Brawl: the crew won, but the player did too little of the damage for the trophy and the week's prize.</summary>
+            public bool BossShort;
+            /// <summary>A rival who wrote to the player after this fight (their id), or null.</summary>
+            public string LetterFrom;
+            public long Coins => Match + FirstWin + Streak + Bounty + Challenge + Gauntlet + Circuit + SeriesBonus + BossWeekly + Spotlight;
+            /// <summary>The extra for playing the brawl in the day's spotlight (the events calendar, Appendix A 7g).</summary>
+            public long Spotlight;
+            /// <summary>The weekend event the fight counted towards (README 7k), the points it added, and the goals it reached
+            /// (each paid, the last's flag kept).</summary>
+            public string WeekendEvent;
+            public int WeekendPoints;
+            public readonly List<WeekendGoal> WeekendGoals = new List<WeekendGoal>();
+            /// <summary>What a Gauntlet fight did to the run (null for other matches).</summary>
+            public GauntletResult GauntletRun;
+            /// <summary>What a Circuit fight earned: the goals met, new stars, prizes (null for other matches).</summary>
+            public CircuitResult CircuitRun;
+            /// <summary>The robot's mastery: the robot, its points before the match, the points earned and the ranks reached (each paid).</summary>
+            public string MasteryRobot;
+            public int MasteryBefore, MasteryPoints;
+            public readonly List<int> MasteryRanks = new List<int>();
+            /// <summary>The weapon whose second finishing move this match earned, or null.</summary>
+            public WeaponType? FinisherUnlocked;
             /// <summary>Power Cells from the daily challenge's reward.</summary>
             public long ChallengeCells;
             /// <summary>What the new levels paid, one entry per currency.</summary>
@@ -521,6 +762,9 @@ namespace IronClash.Client.Flow
             /// <summary>Daily missions the match finished (each paid its reward), and whether that finished all of today's.</summary>
             public readonly List<Mission> Missions = new List<Mission>();
             public bool AllMissions;
+            /// <summary>Weekly missions this match finished, and whether it finished the week's set.</summary>
+            public readonly List<WeeklyMission> Weekly = new List<WeeklyMission>();
+            public bool AllWeekly;
         }
 
         /// <summary>
@@ -528,10 +772,13 @@ namespace IronClash.Client.Flow
         /// rewards and (competitive modes) lasting damage. Leaving early is a loss that pays nothing.
         /// </summary>
         public static MatchPay RecordMatch(MatchMode mode, bool won, bool draw, FinalBlowRating finalBlow, float healthFractionAfter = -1f, bool left = false,
-            IronClash.Core.Combat.MatchState fight = null, string rival = null, bool challenge = false)
+            IronClash.Core.Combat.MatchState fight = null, string rival = null, bool challenge = false, string circuit = null, SeriesState series = null,
+            WeaponType? finisher = null)
         {
             var d = Data;
-            bool rumble = mode == MatchMode.Rumble;
+            bool rumble = mode == MatchMode.Rumble, hill = mode == MatchMode.Hill, push = mode == MatchMode.PushOut, melt = mode == MatchMode.Meltdown;
+            bool boss = mode == MatchMode.BossBrawl;
+            bool crowdCircuit = mode == MatchMode.Circuit && fight?.Rumble != null; // placed, not won or lost
             if (healthFractionAfter >= 0f && MatchRewards.AppliesPersistentDamage(mode))
             {
                 var robot = SelectedRobot;
@@ -557,8 +804,38 @@ namespace IronClash.Client.Flow
                 if (won) d.RumbleWins++;
                 d.RumbleKnockouts += fight != null ? fight.Robots[0].Knockouts : 0;
             }
+            else if (hill)
+            {
+                // So has King of the Hill
+                d.Hills++;
+                if (won) d.HillWins++;
+                if (fight != null && !left) d.HillBest = Mathf.Max(d.HillBest, Mathf.FloorToInt(fight.Robots[0].HillTime));
+            }
+            else if (push)
+            {
+                // And Push Out
+                d.Pushes++;
+                if (won) d.PushWins++;
+                if (fight != null && !left) d.PushBest = Mathf.Max(d.PushBest, fight.Robots[0].Knockouts);
+            }
+            else if (melt)
+            {
+                // And Meltdown
+                d.Meltdowns++;
+                if (won) d.MeltdownWins++;
+                d.MeltdownKnockouts += fight != null ? fight.Robots[0].Knockouts : 0;
+            }
+            else if (boss)
+            {
+                // And Boss Brawl
+                d.Bosses++;
+                if (won) d.BossWins++;
+            }
+            else if (crowdCircuit) { }
             else if (draw) d.Draws++; else if (won) d.Wins++; else d.Losses++;
-            if (mode != MatchMode.Practice && !rumble)
+            bool gauntlet = mode == MatchMode.Gauntlet;
+            // A Gauntlet run and the Circuit are their own records: they move no streak or bot skill
+            if (mode != MatchMode.Practice && !rumble && !hill && !push && !melt && !boss && !gauntlet && mode != MatchMode.Circuit)
             {
                 d.QuickMatches++;
                 d.Streak = draw ? 0 : won ? Mathf.Max(0, d.Streak) + 1 : Mathf.Min(0, d.Streak) - 1;
@@ -569,8 +846,24 @@ namespace IronClash.Client.Flow
             var pay = new MatchPay();
             pay.Match = left || mode == MatchMode.Practice ? 0
                 : rumble ? (fight != null ? IronClash.Core.Combat.Rumble.Coins(fight.Robots[0].Place, fight.Robots[0].Knockouts) : 0)
+                : hill ? (fight != null ? IronClash.Core.Combat.Hill.Coins(fight.Robots[0].Place, fight.Robots[0].Knockouts) : 0)
+                : push ? (fight != null ? IronClash.Core.Combat.PushOut.Coins(fight.Robots[0].Place, fight.Robots[0].Knockouts) : 0)
+                : melt ? (fight != null ? IronClash.Core.Combat.Meltdown.Coins(fight.Robots[0].Place, fight.Robots[0].Knockouts) : 0)
+                : boss ? (fight != null ? IronClash.Core.Combat.BossBrawl.Coins(won, IronClash.Core.Combat.BossBrawl.Share(fight, fight.Robots[0]), IronClash.Core.Combat.BossBrawl.TitanDown(fight), false) : 0)
                 : MatchRewards.Coins(mode, won, draw, won ? finalBlow : FinalBlowRating.None);
             Add(Currency.Coins, pay.Match, "match");
+            if ((rumble || hill || push || melt) && !left && EventCalendar.IsSpotlight(mode, Now))
+            {
+                pay.Spotlight = EventCalendar.SpotlightCoins(pay.Match);
+                Add(Currency.Coins, pay.Spotlight, "spotlight");
+            }
+            if (series != null && won && !draw && !left && pay.Match > 0)
+            {
+                // Best of three takes longer: winning it pays half again
+                pay.SeriesBonus = Series.WinBonus(pay.Match);
+                Add(Currency.Coins, pay.SeriesBonus, "series");
+            }
+            if (boss && won && !left && fight != null) CountBoss(fight, pay);
             var extras = Milestones.ForMatch(mode, won && !draw, left, pay.Match, d.Streak, ref d.FirstWinDay, Now);
             pay.FirstWin = extras.FirstWin;
             pay.Streak = extras.Streak;
@@ -581,6 +874,11 @@ namespace IronClash.Client.Flow
                 // Named rivals: the first win over each pays a bounty; one who beats the player may come back for a rematch
                 pay.Bounty = left ? 0 : Rivals.Count(d.Rivals, rival, won, draw);
                 if (left) Rivals.RecordOf(d.Rivals, rival).Losses++;
+                // After the first loss to a rival, and after the first win over them, they write (the inbox, 7h)
+                var record = Rivals.RecordOf(d.Rivals, rival);
+                if (!left && d.TutorialDone && IronClash.Core.Progression.Inbox.RivalWrites(record.Wins, record.Losses, won, draw)
+                    && IronClash.Core.Progression.Inbox.Send(d.Inbox, d.InboxSent, IronClash.Core.Progression.Inbox.Rival(rival, won, SelectedRobot.DefId, Now)))
+                    pay.LetterFrom = rival;
                 Add(Currency.Coins, pay.Bounty, "rival");
                 Rivals.Met(d.RecentRivals, rival);
                 if (!won && !draw) d.Nemesis = rival;
@@ -596,7 +894,19 @@ namespace IronClash.Client.Flow
                 Add(Currency.Coins, pay.Challenge, "challenge");
                 Add(Currency.PowerCells, pay.ChallengeCells, "challenge");
             }
+            if (gauntlet) CountGauntlet(fight, won && !draw, left, healthFractionAfter, finalBlow, pay);
+            if (mode == MatchMode.Circuit && circuit != null) CountCircuit(circuit, fight, won && !draw, left, pay);
             if (fight != null) CountMissions(fight, mode, won && !draw, left, pay);
+            // The weekend event: fights against bots and the daily challenge count, as mastery does
+            if (fight != null && !left && (mode != MatchMode.Practice || challenge)) CountWeekend(fight, won && !draw, pay);
+            if (fight != null && !left && (mode != MatchMode.Practice || challenge)) CountMastery(fight, won && !draw, draw, fight.Rumble != null, pay);
+            // A Final Blow counts toward the weapon's second finishing move wherever mastery counts
+            if (finisher.HasValue && won && !left && (mode != MatchMode.Practice || challenge)
+                && IronClash.Core.Progression.Finishers.Count(d.Finishers, finisher.Value, finalBlow))
+            {
+                pay.FinisherUnlocked = finisher.Value;
+                Stats.Track("finisher_unlocked", ("weapon", finisher.Value.ToString()), ("total", IronClash.Core.Progression.Finishers.UnlockedCount(d.Finishers)));
+            }
             if (fight != null && !left) d.Battle.Add(fight.Robots[0].Tally);
             // A challenge earns the XP of a real match; other Practice very little
             if (!left) d.Xp += (int)MatchRewards.Xp(challenge ? MatchMode.QuickMatch : mode, won);
@@ -616,6 +926,190 @@ namespace IronClash.Client.Flow
             return pay;
         }
 
+        // ---------- Boss Brawl ----------
+
+        /// <summary>A Titan brought down: its trophy if it is new, the week's prize the first time this week's Titan falls, and
+        /// the week's fastest win.</summary>
+        static void CountBoss(IronClash.Core.Combat.MatchState fight, MatchPay pay)
+        {
+            var d = Data;
+            if (!IronClash.Core.Combat.BossBrawl.Helped(fight, fight.Robots[0])) { pay.BossShort = true; return; }
+            var titan = IronClash.Core.Combat.BossBrawl.Titan(fight).Def;
+            string id = (titan.Base ?? titan).Id;
+            if (!d.Trophies.Contains(id)) { d.Trophies.Add(id); pay.BossTrophy = id; }
+            long week = IronClash.Core.Matchmaking.Gauntlet.Week(Now);
+            bool weeks = id == IronClash.Core.Combat.BossBrawl.WeeksTitan(Now).Id;
+            if (weeks && d.BossWeek != week)
+            {
+                d.BossWeek = week;
+                d.BossWeekBest = 0;
+                pay.BossWeekly = IronClash.Core.Combat.BossBrawl.WeeklyCoins;
+                Add(Currency.Coins, pay.BossWeekly, "boss_week");
+            }
+            int seconds = Mathf.Max(1, Mathf.FloorToInt(fight.FightTime));
+            if (weeks && (d.BossWeekBest == 0 || seconds < d.BossWeekBest)) { d.BossWeekBest = seconds; pay.BossBest = true; }
+        }
+
+        /// <summary>This week's Titan has been beaten (its prize paid), and the fastest win this week (seconds, 0 none).</summary>
+        public static bool BossBeatenThisWeek => Data.BossWeek == IronClash.Core.Matchmaking.Gauntlet.Week(Now);
+        public static int BossWeekBest => BossBeatenThisWeek ? Data.BossWeekBest : 0;
+
+        // ---------- Gauntlet ----------
+
+        /// <summary>The Gauntlet, its week brought up to date.</summary>
+        public static GauntletState Gauntlet
+        {
+            get
+            {
+                if (IronClash.Core.Matchmaking.Gauntlet.Refresh(Data.Gauntlet, Now)) Save();
+                return Data.Gauntlet;
+            }
+        }
+
+        /// <summary>The robot fighting the run under way (null when none, or when it is no longer owned).</summary>
+        public static RobotInstance GauntletRobot =>
+            IronClash.Core.Matchmaking.Gauntlet.Running(Data.Gauntlet) ? Data.Robots.Find(r => r.DefId == Data.Gauntlet.RobotId) : null;
+
+        /// <summary>Starts a new run with the selected robot (a run under way is given up).</summary>
+        public static void StartGauntlet()
+        {
+            if (IronClash.Core.Matchmaking.Gauntlet.Running(Data.Gauntlet)) EndGauntletRun(false);
+            IronClash.Core.Matchmaking.Gauntlet.Start(Data.Gauntlet, SelectedRobot.DefId, Now);
+            Stats.Track("gauntlet_start", ("robot", SelectedRobot.DefId));
+            Save();
+        }
+
+        /// <summary>Gives up the run under way.</summary>
+        public static void AbandonGauntlet()
+        {
+            if (!IronClash.Core.Matchmaking.Gauntlet.Running(Data.Gauntlet)) return;
+            EndGauntletRun(false);
+            IronClash.Core.Matchmaking.Gauntlet.Abandon(Data.Gauntlet);
+            Save();
+        }
+
+        static void EndGauntletRun(bool cleared)
+        {
+            var g = Data.Gauntlet;
+            Stats.Track("gauntlet_end", ("robot", g.RobotId), ("rounds", cleared ? IronClash.Core.Matchmaking.Gauntlet.Rounds : g.Round - 1), ("score", g.Score), ("cleared", cleared));
+        }
+
+        /// <summary>The run's pit stop: back to full health before the next round. False when it cannot be used.</summary>
+        public static bool GauntletPitStop()
+        {
+            var g = Data.Gauntlet;
+            float before = g.Health;
+            if (!IronClash.Core.Matchmaking.Gauntlet.PitStop(g)) return false;
+            Stats.Track("pit_stop", ("round", g.Round), ("health", before));
+            Save();
+            return true;
+        }
+
+        /// <summary>Counts a fight towards the weekend event running now (README 7k): pays the goals it reached.</summary>
+        static void CountWeekend(IronClash.Core.Combat.MatchState fight, bool won, MatchPay pay)
+        {
+            var e = IronClash.Core.Matchmaking.Weekend.Now(Now);
+            if (e == null) return;
+            int points = IronClash.Core.Matchmaking.Weekend.PointsOf(e.Kind, fight, won);
+            pay.WeekendEvent = e.Id;
+            pay.WeekendPoints = points;
+            foreach (var g in IronClash.Core.Matchmaking.Weekend.Count(Data.Weekend, Now, points))
+            {
+                if (g.Flag == null) Add(g.Reward.Currency, g.Reward.Amount, "weekend");
+                pay.WeekendGoals.Add(g);
+                Stats.Track("weekend_goal", ("event", e.Id), ("goal", g.Index + 1), ("flag", g.Flag != null));
+            }
+        }
+
+        /// <summary>The weekend event's state for this week (points from an earlier weekend cleared).</summary>
+        public static WeekendState WeekendNow => IronClash.Core.Matchmaking.Weekend.Current(Data.Weekend, Now);
+
+        /// <summary>Counts a Gauntlet fight: pays the round and the week's milestones, and moves the run on or ends it.</summary>
+        static void CountGauntlet(IronClash.Core.Combat.MatchState fight, bool won, bool left, float healthAfter, FinalBlowRating finalBlow, MatchPay pay)
+        {
+            var g = Data.Gauntlet;
+            if (!IronClash.Core.Matchmaking.Gauntlet.Running(g)) return;
+            int round = g.Round;
+            bool knockout = fight != null && fight.Reason == IronClash.Core.Combat.WinReason.Destroyed;
+            var result = IronClash.Core.Matchmaking.Gauntlet.Record(g, won && !left, knockout, healthAfter, finalBlow, Now);
+            pay.GauntletRun = result;
+            pay.Gauntlet = result.Coins;
+            Add(Currency.Coins, result.Coins, "gauntlet");
+            foreach (var r in result.Milestones) Add(r.Currency, r.Amount, "gauntlet_week");
+            if (result.Outcome == GauntletOutcome.Over || result.Outcome == GauntletOutcome.Cleared)
+                Stats.Track("gauntlet_end", ("robot", g.RobotId == "" ? SelectedRobot.DefId : g.RobotId), ("rounds", result.Cleared), ("score", result.Score), ("cleared", result.Outcome == GauntletOutcome.Cleared));
+        }
+
+        // ---------- Circuit ----------
+
+        /// <summary>
+        /// Adds a Circuit fight to its event: the goals met become stars (kept for good), each new star pays its league's
+        /// coins once, and a league prize reached pays once. A fight left early counts as fought and earns nothing.
+        /// </summary>
+        static void CountCircuit(string id, IronClash.Core.Combat.MatchState fight, bool won, bool left, MatchPay pay)
+        {
+            var c = Data.Circuit;
+            var o = new CircuitOutcome { Won = won };
+            if (fight != null)
+            {
+                var me = fight.Robots[0];
+                o.Reason = fight.Reason;
+                o.HealthLeft = me.HealthFraction;
+                o.FightSeconds = fight.FightTime;
+                if (fight.Rumble != null)
+                {
+                    o.Place = me.Place;
+                    o.Knockouts = me.Knockouts;
+                    o.ReachedTarget = fight.Rumble.Hill != null && me.HillTime >= fight.Rumble.Hill.Target - 1e-3f;
+                }
+            }
+            var result = IronClash.Core.Matchmaking.Circuit.Record(c, id, o, left || fight == null);
+            pay.CircuitRun = result;
+            pay.Circuit = result.Coins;
+            Add(Currency.Coins, result.Coins, "circuit");
+            foreach (var r in result.Prizes) Add(r.Currency, r.Amount, "circuit_prize");
+            if (result.NewStars > 0)
+                Stats.Track("circuit_stars", ("event", id), ("stars", IronClash.Core.Matchmaking.Circuit.Count(IronClash.Core.Matchmaking.Circuit.StarsOf(c, id))),
+                    ("total", IronClash.Core.Matchmaking.Circuit.TotalStars(c)));
+            if (result.Opened >= 0) Stats.Track("circuit_league", ("league", result.Opened));
+        }
+
+        // ---------- Robot mastery ----------
+
+        /// <summary>A robot's mastery record (points and rank); a fresh one when it has never fought.</summary>
+        public static MasteryRecord MasteryOf(string robotId) =>
+            Data.Mastery.Find(m => m.RobotId == robotId) ?? new MasteryRecord { RobotId = robotId };
+
+        /// <summary>Adds the match to the fighting robot's mastery and pays every rank it reached.</summary>
+        /// <summary>Picks which finishing move a weapon plays (once its second is earned).</summary>
+        public static void ChooseFinisher(WeaponType weapon, FinisherPick pick)
+        {
+            if (!IronClash.Core.Progression.Finishers.Choose(Data.Finishers, weapon, pick)) return;
+            Stats.Track("finisher_pick", ("weapon", weapon.ToString()), ("pick", pick.ToString()));
+            Save();
+        }
+
+        static void CountMastery(IronClash.Core.Combat.MatchState fight, bool won, bool draw, bool crowd, MatchPay pay)
+        {
+            var me = fight.Robots[0];
+            string robot = me.Def.Id;
+            if (!Owns(robot)) return; // a test drive's robot, or one sold since
+            var m = new MasteryMatch
+            {
+                Won = won, Draw = draw, Knockout = fight.Reason == IronClash.Core.Combat.WinReason.Destroyed, FinalBlow = fight.FinalBlow,
+                RumblePlace = crowd ? me.Place : 0, RumbleKnockouts = crowd ? me.Knockouts : 0, // a rumble or a hill: by place
+            };
+            pay.MasteryRobot = robot;
+            pay.MasteryBefore = MasteryOf(robot).Points;
+            pay.MasteryPoints = IronClash.Core.Progression.Mastery.PointsFor(m);
+            foreach (int rank in IronClash.Core.Progression.Mastery.Add(Data.Mastery, robot, pay.MasteryPoints))
+            {
+                foreach (var r in IronClash.Core.Progression.Mastery.RewardFor(rank)) Add(r.Currency, r.Amount, "mastery");
+                Stats.Track("mastery_rank", ("robot", robot), ("rank", rank));
+                pay.MasteryRanks.Add(rank);
+            }
+        }
+
         // ---------- Daily missions ----------
 
         /// <summary>Today's missions; new ones when the UTC day has changed.</summary>
@@ -626,6 +1120,72 @@ namespace IronClash.Client.Flow
                 if (RefreshMissions()) Save();
                 return Data.Missions;
             }
+        }
+
+        /// <summary>What the crew had waiting for a player back after days away.</summary>
+        public sealed class WelcomeGift
+        {
+            public int DaysAway;
+            public IReadOnlyList<Reward> Rewards;
+            /// <summary>Robots the crew repaired while the player was away (not those already in the workshop).</summary>
+            public int Repaired;
+        }
+
+        /// <summary>
+        /// The player is on the home screen: after three or more days away, pays the welcome-back gift once and repairs every
+        /// robot not already in the workshop (WelcomeBack). Null when nothing is due.
+        /// </summary>
+        public static WelcomeGift Welcome()
+        {
+            int days = WelcomeBack.Visit(Data.Welcome, Now, Data.Matches);
+            if (days <= 0) { Save(); return null; }
+            var gift = new WelcomeGift { DaysAway = days, Rewards = WelcomeBack.GiftFor(days) };
+            foreach (var r in gift.Rewards) Add(r.Currency, r.Amount, "welcome_back");
+            foreach (var robot in Data.Robots)
+            {
+                if (InRepair(robot)) continue;
+                bool fixedAny = robot.Condition < 0.999f;
+                robot.Condition = 1f;
+                for (int i = 0; robot.PartIds != null && i < robot.PartIds.Length; i++)
+                {
+                    var part = Part(robot.PartIds[i]);
+                    if (part == null || part.Wear <= 0f) continue;
+                    part.Wear = 0f;
+                    fixedAny = true;
+                }
+                if (fixedAny) gift.Repaired++;
+            }
+            Stats.Track("welcome_back", ("days", days), ("tier", WelcomeBack.TierOf(days)));
+            Save();
+            return gift;
+        }
+
+        /// <summary>This week's missions; new ones when the week has changed.</summary>
+        public static WeeklyState Weekly
+        {
+            get
+            {
+                if (RefreshWeekly()) Save();
+                return Data.Weekly;
+            }
+        }
+
+        static bool RefreshWeekly() => WeeklyMissions.Refresh(Data.Weekly, Now, (uint)Data.Discriminator * 7919u + 1u, Data.Robots.Count);
+
+        /// <summary>Adds the match to this week's missions and pays the ones it finished.</summary>
+        static void CountWeekly(MatchSummary summary, MatchPay pay)
+        {
+            RefreshWeekly();
+            foreach (var m in WeeklyMissions.Record(Data.Weekly, summary))
+            {
+                var r = WeeklyMissions.RewardFor(m.Tier);
+                Add(r.Currency, r.Amount, "weekly_mission");
+                Stats.Track("weekly_mission", ("kind", m.Kind), ("tier", m.Tier));
+                pay.Weekly.Add(m);
+            }
+            if (!WeeklyMissions.TakeAllDoneBonus(Data.Weekly)) return;
+            Add(WeeklyMissions.AllDoneReward.Currency, WeeklyMissions.AllDoneReward.Amount, "weekly_all");
+            pay.AllWeekly = true;
         }
 
         static bool RefreshMissions() =>
@@ -641,7 +1201,9 @@ namespace IronClash.Client.Flow
                 Mode = mode, Won = won, Left = left, Reason = fight.Reason, FinalBlow = fight.FinalBlow,
                 Damage = me.DamageDealt, SideDamage = me.SideDamageDealt, RearDamage = me.RearDamageDealt,
                 HealthLeft = me.HealthFraction, RobotId = me.Def.Id,
+                RumblePlace = mode == MatchMode.Rumble ? me.Place : 0, RumbleKnockouts = mode == MatchMode.Rumble || mode == MatchMode.Meltdown ? me.Knockouts : 0,
             };
+            CountWeekly(summary, pay);
             foreach (var m in DailyMissions.Record(Data.Missions, summary))
             {
                 var r = DailyMissions.RewardFor(m.Level);

@@ -41,6 +41,8 @@ namespace IronClash.Client.Flow
         public int LastXp { get; private set; }
 
         bool _inBattle, _resultsShown;
+        /// <summary>The knockout replay is on, over the results (Appendix A, 6m).</summary>
+        public bool Replaying { get; private set; }
         /// <summary>Autoplay: an AI drives the player's robot in every match.</summary>
         public System.Func<BotBrain> Autopilot;
         Vector2 _lastPointer;
@@ -59,6 +61,7 @@ namespace IronClash.Client.Flow
             Coach = TutorialCoach.Create(transform, session);
             TrainingPanel.Create(transform, session);
             PracticeHelpers.Create(transform, session);
+            CourseView.Create(transform, session);
             Showcase = Showcase.Create(transform, fx, cam.Cam);
             Battle.PauseRequested += Pause;
             Router.BackInBattle += Pause;
@@ -88,6 +91,78 @@ namespace IronClash.Client.Flow
             };
         }
 
+        // ---------- Skill trials (README 7j) ----------
+
+        /// <summary>The trials' dummy (the first robot, bare) and arena, the same for every player and every trial.</summary>
+        static string TrialDummy => GameData.Robots[0].Id;
+
+        /// <summary>A skill trial with the selected robot: the dummy standing or striking back, the trial's targets set.</summary>
+        public MatchSetup TrialSetup(TrialDef t)
+        {
+            var setup = SetupFor(TrialDummy, new List<string>(), Arenas.All[0], BotDifficulty.Normal);
+            setup.Training = true;
+            setup.Sparring = t.Sparring;
+            setup.BestOf = 1;
+            setup.Trial = t.Id;
+            setup.TrialTargets = TrialTargets(t, setup);
+            return setup;
+        }
+
+        public void StartTrial(TrialDef t) => Versus(TrialSetup(t), MatchMode.Practice);
+
+        readonly Dictionary<string, float> _trialPar = new Dictionary<string, float>();
+
+        /// <summary>
+        /// A trial's bronze, silver and gold. The damage race's come from what the Hard bot deals with the same robot, as
+        /// fitted now, to the same dummy (worked out once for each robot build, in the simulation alone).
+        /// </summary>
+        public int[] TrialTargets(TrialDef t, MatchSetup setup = null)
+        {
+            if (t.Targets != null) return Trials.TargetsFor(t, 0f);
+            setup ??= SetupFor(TrialDummy, new List<string>(), Arenas.All[0], BotDifficulty.Normal);
+            string key = $"{t.Id}|{setup.PlayerRobot}|{setup.PlayerLevel}|{string.Join(",", setup.PlayerAddOns)}|{(setup.PlayerParts == null ? "" : string.Join(",", setup.PlayerParts.Select(f => f.Def == null ? "-" : f.Def.Id + f.Level)))}";
+            if (!_trialPar.TryGetValue(key, out float par))
+            {
+                var a = MatchSetup.Loadout(setup.PlayerRobot, setup.PlayerAddOns);
+                a.RobotLevel = a.PrimaryLevel = setup.PlayerLevel;
+                a.Condition = 1f; // the targets are for the robot at its best: a damaged robot is not made easier
+                a.Parts = setup.PlayerParts;
+                var b = MatchSetup.Loadout(setup.OpponentRobot, setup.OpponentAddOns);
+                b.RobotLevel = b.PrimaryLevel = setup.OpponentLevel;
+                b.Condition = setup.OpponentCondition;
+                _trialPar[key] = par = Trials.Par(t, setup.Arena, a, b);
+            }
+            return Trials.TargetsFor(t, par);
+        }
+
+        /// <summary>The trial's clock ran out: its result over the stopped fight, a moment after "Time!".</summary>
+        void EndTrial()
+        {
+            _resultsShown = true;
+            var run = Session.Trial;
+            LastTrial = LocalPlayer.RecordTrial(run.Def.Id, run.Score, run.Targets);
+            foreach (var (medal, reward) in LastTrial.NewMedals)
+                _news.Enqueue(L.T("trials.medal_toast", L.T("trials.medal." + medal.ToString().ToLowerInvariant()), L.T("trials.name." + run.Def.Id),
+                    reward.Amount.ToString("N0"), Hub.CurrencyName(reward.Currency, reward.Amount)));
+            _announceIn = Mathf.Min(_announceIn, 1f);
+            Router.ShowMenus();
+            Router.Push(new TrialResultScreen(LastTrial, run.Def));
+        }
+
+        /// <summary>The last trial's result, for its screen.</summary>
+        public TrialResult LastTrial { get; private set; }
+
+        /// <summary>From a trial's result: the same trial again (targets worked out afresh), or back to the trials.</summary>
+        public void TrialAgain(bool again)
+        {
+            var t = Trials.Get(LastSetup?.Trial);
+            EndBattle();
+            Router.Reset(new HomeScreen());
+            Router.Push(new ModeSelectScreen());
+            Router.Push(new TrialsScreen());
+            if (again && t != null) StartTrial(t);
+        }
+
         /// <summary>A bot worth the player's power, playing as well as the player has been doing (Quick Match backfill until servers exist).</summary>
         public MatchSetup QuickMatchSetup()
         {
@@ -105,6 +180,7 @@ namespace IronClash.Client.Flow
             setup.OpponentCondition = bot.Robot.Condition;
             setup.RivalId = rival.Id;
             setup.Rematch = rematch;
+            setup.BestOf = rematch ? 3 : 1; // a rival back for a rematch makes it a grudge match: best of three
             setup.OpponentPaintJob = rival.Paint.Clone();
             return setup;
         }
@@ -138,16 +214,81 @@ namespace IronClash.Client.Flow
         /// power, in the Scrapheap. The first starts with the player; the rest drop in. Skill follows Quick Match's, with
         /// every other bot a step easier when it would be Hard, so five at once stay fair. No lasting damage.
         /// </summary>
-        public MatchSetup RumbleSetup()
+        public MatchSetup RumbleSetup() => CrowdSetup(RumbleSize, IronClash.Core.Combat.Rumble.Scrapheap, false);
+
+        /// <summary>
+        /// King of the Hill against bots: three named rivals, built and skilled as for a rumble, in the Scrapheap, all four
+        /// starting in the corners. No lasting damage.
+        /// </summary>
+        public MatchSetup HillSetup() => CrowdSetup(IronClash.Core.Combat.Hill.Robots, IronClash.Core.Combat.Rumble.Scrapheap, true);
+
+        /// <summary>
+        /// Push Out against bots: three named rivals, built and skilled as for a rumble, on the Plate, all four starting in
+        /// the corners. Nothing hurts, so no damage of any kind.
+        /// </summary>
+        public MatchSetup PushSetup() => CrowdSetup(IronClash.Core.Combat.PushOut.Robots, IronClash.Core.Combat.PushOut.Plate, false, push: true);
+
+        /// <summary>
+        /// Meltdown against bots: five named rivals, built and skilled as for a rumble, in the Foundry, all six starting
+        /// together round the middle. No lasting damage.
+        /// </summary>
+        public MatchSetup MeltdownSetup() => CrowdSetup(IronClash.Core.Combat.Meltdown.Robots, IronClash.Core.Combat.Meltdown.Foundry, false, melt: true);
+
+        /// <summary>
+        /// Boss Brawl against bots: the player and two named rivals as the crew, against this week's Titan (BossBrawl.WeeksTitan)
+        /// built to the player's power, in the Scrapheap. The Titan's skill follows Quick Match's; the allies are never Easy.
+        /// No lasting damage.
+        /// </summary>
+        public MatchSetup BossSetup()
         {
             var me = LocalPlayer.SelectedRobot;
             var fitted = LocalPlayer.FittedTo(me);
             int power = PowerRating.Of(me, fitted.ToArray());
             var skill = BotOpponent.Skill(LocalPlayer.Data.QuickMatches, 0);
+            var allies = skill == BotDifficulty.Easy ? BotDifficulty.Normal : skill;
             var pool = Rivals.All.ToList();
             var setup = SetupFor(me.DefId, new List<string>(), IronClash.Core.Combat.Rumble.Scrapheap, skill);
             setup.Rumblers = new List<MatchSetup.RumbleEntrant>();
-            for (int i = 1; i < RumbleSize && pool.Count > 0; i++)
+            setup.Boss = true;
+            for (int i = 1; i < IronClash.Core.Combat.BossBrawl.Crew && pool.Count > 0; i++)
+            {
+                var rival = pool[UnityEngine.Random.Range(0, pool.Count)];
+                pool.Remove(rival);
+                var ally = BotOpponent.Build(me.Def, fitted.Count, power, n => UnityEngine.Random.Range(0, n), rival.Robots, force: true);
+                setup.Rumblers.Add(new MatchSetup.RumbleEntrant
+                {
+                    Robot = ally.Robot.DefId, AddOns = ally.AddOns, Level = ally.Robot.Level, Condition = 1f,
+                    Paint = rival.Paint.Clone(), RivalId = rival.Id, Difficulty = allies,
+                });
+            }
+            var def = IronClash.Core.Combat.BossBrawl.WeeksTitan(LocalPlayer.Now);
+            var titan = BotOpponent.Build(me.Def, fitted.Count, power, n => UnityEngine.Random.Range(0, n), new[] { def.Id }, force: true);
+            setup.Rumblers.Add(new MatchSetup.RumbleEntrant
+            {
+                Robot = def.Id, AddOns = titan.AddOns, Level = titan.Robot.Level, Condition = 1f, Difficulty = skill,
+            });
+            // The Opponent fields describe the Titan, for anything that shows a single opponent
+            setup.OpponentRobot = def.Id;
+            setup.OpponentAddOns = titan.AddOns;
+            setup.OpponentLevel = titan.Robot.Level;
+            setup.OpponentCondition = 1f;
+            setup.OpponentPaintJob = null;
+            return setup;
+        }
+
+        MatchSetup CrowdSetup(int size, ArenaDef arena, bool hill, float powerScale = 1f, BotDifficulty? fixedSkill = null, bool push = false, bool melt = false)
+        {
+            var me = LocalPlayer.SelectedRobot;
+            var fitted = LocalPlayer.FittedTo(me);
+            int power = Mathf.RoundToInt(PowerRating.Of(me, fitted.ToArray()) * powerScale);
+            var skill = fixedSkill ?? BotOpponent.Skill(LocalPlayer.Data.QuickMatches, 0);
+            var pool = Rivals.All.ToList();
+            var setup = SetupFor(me.DefId, new List<string>(), arena, skill);
+            setup.Rumblers = new List<MatchSetup.RumbleEntrant>();
+            setup.Hill = hill;
+            setup.Push = push;
+            setup.Melt = melt;
+            for (int i = 1; i < size && pool.Count > 0; i++)
             {
                 var rival = pool[UnityEngine.Random.Range(0, pool.Count)];
                 pool.Remove(rival);
@@ -168,6 +309,80 @@ namespace IronClash.Client.Flow
             setup.OpponentPaintJob = first.Paint;
             setup.Difficulty = first.Difficulty;
             return setup;
+        }
+
+        /// <summary>
+        /// A Circuit event (Matchmaking.Circuit): a duel against the event's rival in their own robot, in its arena, under its
+        /// rule if it has one; or a rumble or hill in the Scrapheap. The bots are built to the player's power times the
+        /// event's scale and play at its skill. Fought at full condition, with no lasting damage.
+        /// </summary>
+        public MatchSetup CircuitSetup(CircuitEvent e)
+        {
+            MatchSetup setup;
+            if (e.Format == CircuitFormat.Duel)
+            {
+                var me = LocalPlayer.SelectedRobot;
+                bool bare = e.Rule == ChallengeRule.BareMetal;
+                var fitted = bare ? new List<AddOnInstance>() : LocalPlayer.FittedTo(me);
+                int power = Mathf.RoundToInt(PowerRating.Of(me, fitted.ToArray()) * e.PowerScale);
+                var bot = BotOpponent.Build(me.Def, fitted.Count, power, n => UnityEngine.Random.Range(0, n), new[] { e.Robot }, force: true);
+                var arena = Arenas.ById(e.ArenaId);
+                if (e.Rule == ChallengeRule.HazardStorm) arena = DailyChallenge.Storm(arena);
+                setup = SetupFor(e.Robot, bot.AddOns, arena, e.Skill);
+                if (bare) setup.PlayerAddOns = new List<string>();
+                setup.OpponentLevel = bot.Robot.Level;
+                setup.OpponentCondition = 1f;
+                setup.RivalId = e.RivalId;
+                setup.OpponentPaintJob = e.Rival.Paint.Clone();
+            }
+            else setup = CrowdSetup(e.Format == CircuitFormat.Hill ? IronClash.Core.Combat.Hill.Robots : RumbleSize, IronClash.Core.Combat.Rumble.Scrapheap,
+                e.Format == CircuitFormat.Hill, e.PowerScale, e.Skill);
+            setup.Rule = e.Rule;
+            setup.CircuitEvent = e.Id;
+            return setup;
+        }
+
+        /// <summary>Fights a Circuit event, after the ready checks, if it is open.</summary>
+        public void FightCircuit(CircuitEvent e)
+        {
+            if (e == null || !Circuit.Open(LocalPlayer.Data.Circuit, e) || !ReadyForCompetitive()) return;
+            Versus(CircuitSetup(e), MatchMode.Circuit);
+        }
+
+        /// <summary>
+        /// The next round of the Gauntlet run: a named rival the run has not met, in one of their own robots built to the
+        /// player's power times the round's scale, at the round's skill, in a random arena. The player fights with the run's
+        /// robot, as new, starting at the health carried from the last round.
+        /// </summary>
+        public MatchSetup GauntletSetup()
+        {
+            var g = LocalPlayer.Gauntlet;
+            var me = LocalPlayer.GauntletRobot;
+            if (me == null) return null;
+            if (me.InstanceId != LocalPlayer.SelectedRobot.InstanceId) LocalPlayer.Select(me); // the run is fought with one robot
+            var fitted = LocalPlayer.FittedTo(me);
+            var round = Gauntlet.Round(g.Round);
+            int power = Mathf.RoundToInt(PowerRating.Of(me, fitted.ToArray()) * round.PowerScale);
+            var rival = Gauntlet.NextRival(g, n => UnityEngine.Random.Range(0, n));
+            LocalPlayer.Save(); // the rival is now met in this run
+            var bot = BotOpponent.Build(me.Def, Mathf.Max(fitted.Count, round.Number >= 4 ? 1 : 0), power, n => UnityEngine.Random.Range(0, n), rival.Robots, force: true);
+            var setup = SetupFor(bot.Robot.DefId, bot.AddOns, Arenas.All[UnityEngine.Random.Range(0, Arenas.All.Count)], round.Skill);
+            setup.OpponentLevel = bot.Robot.Level;
+            setup.OpponentCondition = 1f;
+            setup.RivalId = rival.Id;
+            setup.OpponentPaintJob = rival.Paint.Clone();
+            setup.GauntletRound = round.Number;
+            return setup;
+        }
+
+        /// <summary>Fights the next round of the run under way (after the ready checks).</summary>
+        public void NextGauntletRound()
+        {
+            if (!Gauntlet.Running(LocalPlayer.Gauntlet) || LocalPlayer.GauntletRobot == null) { Router.Push(new GauntletScreen()); return; }
+            if (LocalPlayer.GauntletRobot.InstanceId != LocalPlayer.SelectedRobot.InstanceId) LocalPlayer.Select(LocalPlayer.GauntletRobot);
+            if (!ReadyForCompetitive()) return;
+            var setup = GauntletSetup();
+            if (setup != null) Versus(setup, MatchMode.Gauntlet);
         }
 
         /// <summary>
@@ -261,7 +476,7 @@ namespace IronClash.Client.Flow
                 var id = System.Guid.NewGuid().ToByteArray();
                 token = System.BitConverter.ToUInt64(id, 0) ^ System.BitConverter.ToUInt64(id, 8);
             }
-            var spec = new LoadoutSpec { Robot = me.DefId, Level = me.Level, AddOns = LocalPlayer.FittedIds(me), Paint = me.Paint };
+            var spec = new LoadoutSpec { Robot = me.DefId, Level = me.Level, AddOns = LocalPlayer.FittedIds(me), Paint = Cosmetics.ForFight(me.Paint, LocalPlayer.MasteryOf(me.DefId)?.Rank ?? 0) };
             for (int i = 0; i < PartDef.Count; i++)
             {
                 var p = LocalPlayer.PartIn(me, (PartSlot)i);
@@ -324,10 +539,12 @@ namespace IronClash.Client.Flow
 
         void StartOnline(NetMatchClient client, IPacketLink link)
         {
+            MatchSeries = Session.MatchSeries = null; // online matches are single fights
             var setup = new MatchSetup
             {
                 PlayerRobot = client.Mine.Robot, PlayerAddOns = client.Mine.AddOns, PlayerPaintJob = client.Mine.Paint,
                 OpponentRobot = client.Theirs.Robot, OpponentAddOns = client.Theirs.AddOns, OpponentPaintJob = client.Theirs.Paint, Arena = Arenas.All[client.ArenaIndex],
+                PlayerMastery = client.Mine.Paint?.MasteryRank ?? 0,
             };
             LastSetup = setup;
             var d = LocalPlayer.Data;
@@ -381,14 +598,33 @@ namespace IronClash.Client.Flow
             _address = _room = null;
             // Competitive matches start at the robot's lasting condition (GDD 3.3); Practice is always at full health.
             setup.PlayerCondition = MatchRewards.AppliesPersistentDamage(mode) ? LocalPlayer.SelectedRobot.Condition : 1f;
+            // A Gauntlet round starts with the damage carried from the last one
+            if (mode == MatchMode.Gauntlet) setup.PlayerCondition = Mathf.Clamp(LocalPlayer.Gauntlet.Health, 0.05f, 1f);
             // and with its parts as worn as they are (Practice: as new)
             // Matches that keep damage use the parts as worn; the others use them as new unless the setup says otherwise
             if (setup.PlayerRobot == LocalPlayer.SelectedRobot.DefId)
                 setup.PlayerParts = MatchRewards.AppliesPersistentDamage(mode) ? LocalPlayer.Fits(LocalPlayer.SelectedRobot, true) : setup.PlayerParts ?? LocalPlayer.Fits(LocalPlayer.SelectedRobot, false);
             LastSetup = setup;
             LastMode = mode;
+            // Best of three: a series of rounds, each a whole fight (never the First Fight, a test drive or the dummy)
+            MatchSeries = setup.BestOf > 1 && !Tutorial && !setup.TestDrive && !setup.Training && !setup.Rumble ? Series.Start(setup.BestOf) : null;
             Session.Begin(setup);
+            Session.MatchSeries = MatchSeries;
+            if (MatchSeries != null) Series.Prepare(MatchSeries, Session.State);
             EnterBattle();
+        }
+
+        /// <summary>The best of three under way (null for a single fight).</summary>
+        public SeriesState MatchSeries { get; private set; }
+
+        /// <summary>The next round of the series: the same robots, arena and condition, a fresh fight.</summary>
+        void NextRound()
+        {
+            Session.Begin(LastSetup);
+            Session.MatchSeries = MatchSeries;
+            Series.Prepare(MatchSeries, Session.State);
+            Session.Paused = false;
+            if (Autopilot != null) Session.Autopilot = Autopilot();
         }
 
         /// <summary>
@@ -427,8 +663,27 @@ namespace IronClash.Client.Flow
             return true;
         }
 
+        /// <summary>"Replay KO" on the results: the last seconds of the knockout again, then back to the same results.
+        /// Nothing is paid, counted or saved (Appendix A, 6m).</summary>
+        public void WatchReplay()
+        {
+            if (!_inBattle || !_resultsShown || Replaying || Session.Online != null) return;
+            if (!Session.BeginReplay()) return;
+            Replaying = true;
+            Router.Hide();
+            Battle.Show(true);
+            Stats.Track("replay_watched", ("mode", ModeName), ("finisher", Session.LastRecording?.FinisherVariant ?? -1));
+        }
+
+        void ReplayDone()
+        {
+            Replaying = false;
+            Router.ShowMenus();
+        }
+
         public void Pause()
         {
+            if (Replaying) { Session.SkipReplay(); return; } // Back during a replay skips it
             if (!_inBattle || Session.State == null || Session.State.IsOver || Router.Visible) return;
             Session.Paused = true; // an online match runs on
             Router.ShowMenus();
@@ -444,7 +699,7 @@ namespace IronClash.Client.Flow
 
         // ---------- Analytics (the First Fight has its own events) ----------
 
-        string ModeName => LastSetup.Training ? "Training" : LastSetup.TestDrive ? "TestDrive" : LastSetup.Challenge != null ? "Challenge" : LastMode.ToString();
+        string ModeName => LastMode == MatchMode.Gauntlet ? "Gauntlet" : LastMode == MatchMode.Circuit ? "Circuit" : LastSetup.Trial != null ? "Trial" : LastSetup.Training ? (LastSetup.Sparring ? "Sparring" : "Training") : LastSetup.TestDrive ? "TestDrive" : LastSetup.Challenge != null ? "Challenge" : LastMode.ToString();
 
         void TrackStart()
         {
@@ -480,8 +735,10 @@ namespace IronClash.Client.Flow
         public void Leave()
         {
             TrackLeft();
-            if (Session.State != null && !Session.State.IsOver && LastMode != MatchMode.Practice)
-                LocalPlayer.RecordMatch(LastMode, false, false, FinalBlowRating.None, Session.State.Robots[0].HealthFraction, left: true, rival: Session.Online == null ? LastSetup?.RivalId : null);
+            // A series still going (even in the pause between rounds) is left as one loss
+            if (Session.State != null && (!Session.State.IsOver || Session.RoundOnly) && LastMode != MatchMode.Practice)
+                LocalPlayer.RecordMatch(LastMode, false, false, FinalBlowRating.None, Session.State.Robots[0].HealthFraction, left: true, rival: Session.Online == null ? LastSetup?.RivalId : null,
+                    circuit: LastSetup?.CircuitEvent);
             EndBattle();
             Router.Reset(new HomeScreen());
         }
@@ -494,9 +751,51 @@ namespace IronClash.Client.Flow
             if (online != null && room != null) { Router.Push(new FriendlyScreen(online, RoomMode.Return, room)); return; }
             if (online != null) { Router.Push(new JoinScreen(online)); return; }
             if (LastSetup?.Challenge != null) Versus(ChallengeSetup(), MatchMode.Practice); // today's, even past midnight
+            else if (LastSetup?.Trial != null && Trials.Get(LastSetup.Trial) != null)
+            {
+                Router.Push(new ModeSelectScreen());
+                Router.Push(new TrialsScreen());
+                StartTrial(Trials.Get(LastSetup.Trial));
+            }
             else if (LastMode == MatchMode.Practice) Versus(LastSetup, LastMode);
             else if (LastMode == MatchMode.Rumble) { if (ReadyForCompetitive()) Versus(RumbleSetup(), LastMode); }
+            else if (LastMode == MatchMode.Hill) { if (ReadyForCompetitive()) Versus(HillSetup(), LastMode); }
+            else if (LastMode == MatchMode.PushOut) { if (ReadyForCompetitive()) Versus(PushSetup(), LastMode); }
+            else if (LastMode == MatchMode.Meltdown) { if (ReadyForCompetitive()) Versus(MeltdownSetup(), LastMode); }
+            else if (LastMode == MatchMode.BossBrawl) { if (ReadyForCompetitive()) Versus(BossSetup(), LastMode); }
+            else if (LastMode == MatchMode.Circuit)
+            {
+                // The Circuit's ladder underneath, then the next event once this one has a star, or this one again
+                var e = CircuitNext;
+                Router.Push(new CircuitScreen(e?.League ?? 0, e?.Id));
+                if (e != null) FightCircuit(e);
+            }
+            else if (LastMode == MatchMode.Gauntlet)
+            {
+                // Straight on to the next round; to the ladder first when the run is over or a pit stop is worth thinking about
+                Router.Push(new GauntletScreen());
+                var g = LocalPlayer.Gauntlet;
+                if (Gauntlet.Running(g) && !(Gauntlet.CanPitStop(g) && g.Health < 0.5f)) NextGauntletRound();
+            }
             else if (ReadyForCompetitive()) Versus(QuickMatchSetup(), LastMode);
+        }
+
+        /// <summary>
+        /// After a Circuit fight, the one to play next: the event after it when that is open with stars still to win; else
+        /// this one again while it has stars to win; else the first open event with stars to win (null when there is none).
+        /// </summary>
+        public CircuitEvent CircuitNext
+        {
+            get
+            {
+                var e = LastSetup?.Circuit;
+                if (e == null) return null;
+                var c = LocalPlayer.Data.Circuit;
+                bool Unfinished(CircuitEvent x) => Circuit.Count(Circuit.StarsOf(c, x.Id)) < Circuit.StarsPerEvent;
+                var after = Circuit.After(e);
+                if (after != null && Circuit.Open(c, after) && Unfinished(after)) return after;
+                return Unfinished(e) ? e : Circuit.Next(c);
+            }
         }
 
         public void ToHome()
@@ -521,6 +820,7 @@ namespace IronClash.Client.Flow
         }
 
         float _announceIn = 1f;
+        bool _deviceChecked;
         readonly Queue<string> _news = new Queue<string>();
 
         /// <summary>New achievements show as a message in the menus and on the results screen, one after another.</summary>
@@ -528,6 +828,12 @@ namespace IronClash.Client.Flow
         {
             _announceIn -= Time.unscaledDeltaTime;
             if (_announceIn > 0f || Router.Current is SplashScreen || Tutorial) return;
+            if (!_deviceChecked && Router.Current is HomeScreen && !AutoPlay.Requested) // autoplay photographs it on its own (-lowend)
+            {
+                // Once, on a phone short of what the game needs: what it lacks and what to expect
+                _deviceChecked = true;
+                if (DeviceCheck.ShouldWarn(out var warning)) { Router.Notice(L.T("device.warning_title"), warning, 30); _announceIn = 3f; return; }
+            }
             if (LocalPlayer.Data.Repairs.Exists(j => j.IsComplete(LocalPlayer.Now)))
             {
                 // A repair finished while the player was somewhere else in the menus
@@ -556,8 +862,17 @@ namespace IronClash.Client.Flow
                 return;
             }
             string id = LocalPlayer.TakeNewAchievement();
-            _announceIn = id == null ? 1f : 3f;
-            if (id == null) return;
+            if (id == null)
+            {
+                // Flair earned by the last match or an achievement (Appendix A, 7c)
+                string flair = LocalPlayer.TakeNewFlair();
+                _announceIn = flair == null ? 1f : 3f;
+                if (flair == null) return;
+                Router.Toast(FlairUi.Unlocked(flair), "Icon_drive");
+                GameAudio.Play("ui_confirm", 0.8f);
+                return;
+            }
+            _announceIn = 3f;
             var pay = string.Join(", ", Milestones.AchievementCurrencies(id).ConvertAll(r => r.Amount.ToString("N0") + " " + Hub.CurrencyName(r.Currency)));
             if (Milestones.AchievementItem(id, out var kind, out var item))
                 pay += (pay.Length > 0 ? ", " : "") + (kind == ItemKind.AddOn ? GameData.AddOnById(item).Name : PartCatalogue.ById(item).Name) + " (" + Art.TierName(kind == ItemKind.AddOn ? GameData.AddOnById(item).Tier : PartCatalogue.ById(item).Tier) + ")";
@@ -568,6 +883,7 @@ namespace IronClash.Client.Flow
         void EndBattle()
         {
             _inBattle = false;
+            Replaying = false;
             Session.Paused = false;
             Session.End();
             ForgetRejoin();
@@ -598,6 +914,11 @@ namespace IronClash.Client.Flow
             if (!_inBattle || _resultsShown) Announce();
             if (_inBattle)
             {
+                if (Replaying)
+                {
+                    if (Session.ReplaySkipped || Battle.ResultsReady) ReplayDone();
+                    return;
+                }
                 if (Session.Online != null && !Session.State.IsOver && Session.Online.Gone)
                 {
                     Leave();
@@ -610,19 +931,47 @@ namespace IronClash.Client.Flow
                     Router.Toast(L.T("net.lost"));
                     return;
                 }
+                // A skill trial ends on its clock, not a knockout
+                if (!_resultsShown && Session.Trial != null && Session.Trial.Done)
+                {
+                    if (Time.unscaledTime - Session.Trial.DoneAt > 1.2f) EndTrial();
+                    return;
+                }
                 if (!_resultsShown && Battle.ResultsReady)
                 {
+                    var s = Session.State;
+                    if (MatchSeries != null && Session.Online == null)
+                    {
+                        // Best of three: count the round; on to the next while the series goes on
+                        bool goesOn = !Series.WouldEnd(MatchSeries, s.Reason == WinReason.Draw ? -1 : s.Winner);
+                        Series.Record(MatchSeries, s);
+                        if (goesOn)
+                        {
+                            if (!LastSetup.TestDrive) LocalPlayer.Data.Battle.Add(s.Robots[0].Tally); // the last round's is counted with the match
+                            NextRound();
+                            return;
+                        }
+                    }
                     _resultsShown = true;
                     ForgetRejoin();
-                    var s = Session.State;
-                    bool won = s.Winner == 0, draw = s.Reason == WinReason.Draw;
+                    bool won = s.Winner == 0 && s.Reason != WinReason.Forfeit, draw = s.Reason == WinReason.Draw; // a Boss Brawl left while wrecked is a loss
+                    if (MatchSeries != null && Session.Online == null)
+                    {
+                        int sw = Series.Winner(MatchSeries);
+                        won = sw == 0;
+                        draw = sw < 0;
+                        Stats.Track("series_end", ("mode", ModeName), ("rounds", MatchSeries.Rounds.Count), ("won", MatchSeries.Wins[0]), ("lost", MatchSeries.Wins[1]),
+                            ("result", draw ? "draw" : won ? "win" : "loss"));
+                    }
                     LastXpBefore = LocalPlayer.Data.Xp;
                     LastLevelBefore = LocalPlayer.Data.Level;
                     LastConditionBefore = LocalPlayer.SelectedRobot.Condition;
                     bool testDrive = Session.Online == null && LastSetup != null && LastSetup.TestDrive;
                     LastPay = testDrive ? new LocalPlayer.MatchPay() // a test drive leaves no trace: no stats, XP, coins or missions
                         : LocalPlayer.RecordMatch(LastMode, won, draw, won ? s.FinalBlow : FinalBlowRating.None, s.Robots[0].HealthFraction, fight: Session.Online == null ? s : null,
-                        rival: Session.Online == null ? LastSetup?.RivalId : null, challenge: Session.Online == null && LastSetup?.Challenge != null);
+                        rival: Session.Online == null ? LastSetup?.RivalId : null, challenge: Session.Online == null && LastSetup?.Challenge != null,
+                        circuit: Session.Online == null ? LastSetup?.CircuitEvent : null, series: Session.Online == null ? MatchSeries : null,
+                        finisher: Session.Online == null ? Session.PlayerFinisher : null);
                     if (testDrive) Stats.Track("test_drive", ("robot", LastSetup.PlayerRobot), ("result", draw ? "draw" : won ? "win" : "loss"));
                     foreach (var m in LastPay.Missions)
                     {
@@ -631,6 +980,50 @@ namespace IronClash.Client.Flow
                     }
                     if (LastPay.AllMissions)
                         _news.Enqueue(L.T("missions.all_toast", DailyMissions.AllDoneReward.Amount.ToString("N0"), Hub.CurrencyName(DailyMissions.AllDoneReward.Currency)));
+                    foreach (var m in LastPay.Weekly)
+                    {
+                        var r = WeeklyMissions.RewardFor(m.Tier);
+                        _news.Enqueue(L.T("weekly.done_toast", Hub.WeeklyText(m), r.Amount.ToString("N0"), Hub.CurrencyName(r.Currency, r.Amount)));
+                    }
+                    if (LastPay.AllWeekly)
+                        _news.Enqueue(L.T("weekly.all_toast", WeeklyMissions.AllDoneReward.Amount.ToString("N0"), Hub.CurrencyName(WeeklyMissions.AllDoneReward.Currency, WeeklyMissions.AllDoneReward.Amount)));
+                    if (LastPay.FinisherUnlocked.HasValue)
+                    {
+                        var w = LastPay.FinisherUnlocked.Value;
+                        _news.Enqueue(L.T("finisher.unlocked_toast", L.T("finisher2." + w.ToString().ToLowerInvariant()), GameData.Weapon(w).Name));
+                    }
+                    foreach (int rank in LastPay.MasteryRanks)
+                    {
+                        _news.Enqueue(L.T("mastery.rank_toast", GameData.Robot(LastPay.MasteryRobot).Name, rank, MasteryUi.Title(rank), MasteryUi.Pay(rank)));
+                        // A new badge, and at Veteran and Master a finish only this robot may wear
+                        foreach (var f in Cosmetics.Finishes)
+                            if (Cosmetics.FinishRank(f) == rank)
+                                _news.Enqueue(L.T("mastery.finish_toast", GameData.Robot(LastPay.MasteryRobot).Name, L.T("paint.finish." + f)));
+                    }
+                    // The weekend event's goals reached (the last one's flag is announced as flair)
+                    foreach (var g in LastPay.WeekendGoals)
+                        _news.Enqueue(g.Flag != null ? L.T("weekend.done_toast", L.T("weekend.name." + LastPay.WeekendEvent))
+                            : L.T("weekend.goal_toast", L.T("weekend.name." + LastPay.WeekendEvent), g.Index + 1, g.Reward.Amount.ToString("N0"), Hub.CurrencyName(g.Reward.Currency, g.Reward.Amount)));
+                    // A rival wrote (the inbox)
+                    if (LastPay.LetterFrom != null && Rivals.Get(LastPay.LetterFrom) != null)
+                        _news.Enqueue(L.T("inbox.new_toast", Rivals.Get(LastPay.LetterFrom).Name));
+                    // A Collection milestone newly reached: its prize waits in Profile > Collection
+                    foreach (var key in LocalPlayer.TakeNewCollectionMilestones())
+                    {
+                        var set = Collection.SetOf(key);
+                        _news.Enqueue(set == null ? L.T("collection.book_ready_toast")
+                            : L.T(key.EndsWith(".full") ? "collection.whole_ready_toast" : "collection.half_ready_toast", L.T("collection.set." + set.Value.ToString().ToLowerInvariant())));
+                    }
+                    if (LastPay.CircuitRun != null)
+                    {
+                        foreach (var r in LastPay.CircuitRun.Prizes)
+                            _news.Enqueue(L.T("circuit.prize_toast", r.Amount.ToString("N0"), Hub.CurrencyName(r.Currency, r.Amount)));
+                        if (LastPay.CircuitRun.Opened >= 0)
+                            _news.Enqueue(L.T("circuit.opened_toast", L.T("circuit.league." + LastPay.CircuitRun.Opened)));
+                    }
+                    if (LastPay.GauntletRun != null)
+                        foreach (var r in LastPay.GauntletRun.Milestones)
+                            _news.Enqueue(L.T("gauntlet.milestone_toast", r.Amount.ToString("N0"), Hub.CurrencyName(r.Currency)));
                     _announceIn = Mathf.Min(_announceIn, 1f);
                     if (Tutorial) { FinishTutorial(); return; }
                     TrackEnd(won, draw);
@@ -658,16 +1051,34 @@ namespace IronClash.Client.Flow
             }
         }
 
+        bool _dragRefused;
+        static readonly List<UnityEngine.EventSystems.RaycastResult> _uiHits = new List<UnityEngine.EventSystems.RaycastResult>();
+
+        /// <summary>Whether a press at <paramref name="pos"/> lands on a button, slider or scrolling list.</summary>
+        static bool OverControl(Vector2 pos)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return false;
+            _uiHits.Clear();
+            es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = pos }, _uiHits);
+            foreach (var h in _uiHits)
+                if (h.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null || h.gameObject.GetComponentInParent<UnityEngine.UI.ScrollRect>() != null)
+                    return true;
+            return false;
+        }
+
         /// <summary>A horizontal drag on the right part of the screen (where the robot stands).</summary>
         bool PointerDrag(out float dx)
         {
             dx = 0f;
             var p = UnityEngine.InputSystem.Pointer.current;
-            if (p == null || !p.press.isPressed) { _dragging = false; return false; }
+            if (p == null || !p.press.isPressed) { _dragging = _dragRefused = false; return false; }
             var pos = p.position.ReadValue();
             if (!_dragging)
             {
-                _dragging = pos.x > UnityEngine.Screen.width * 0.45f;
+                if (_dragRefused) return false; // this press began on a button or a list: it is theirs
+                _dragging = pos.x > UnityEngine.Screen.width * 0.45f && !OverControl(pos);
+                _dragRefused = !_dragging;
                 _lastPointer = pos;
                 return false;
             }

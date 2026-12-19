@@ -23,13 +23,18 @@ namespace IronClash.Client.UI.Screens
         /// <summary>Back from the shop: a robot may have been bought.</summary>
         public override void OnShown() => Build();
 
-        public override void OnClose() => GameFlow.Instance.Showcase.Tilted = false;
+        public override void OnClose()
+        {
+            GameFlow.Instance.Showcase.Tilted = false;
+            GameFlow.Instance.Showcase.TrailPreview = false;
+        }
 
         public override void Build()
         {
             foreach (Transform c in Root) Object.Destroy(c.gameObject);
             _picker = null;
             GameFlow.Instance.Showcase.Tilted = false;
+            GameFlow.Instance.Showcase.TrailPreview = false;
             var robot = LocalPlayer.SelectedRobot;
             var def = robot.Def;
             var stats = Upgrades.EffectiveStats(def, robot.Level);
@@ -163,8 +168,8 @@ namespace IronClash.Client.UI.Screens
             k.color = d.Kind == AddOnKind.Shield ? new Color(0.62f, 0.78f, 1f) : UiKit.Hazard;
         }
 
-        static readonly string[] PaintTabs = { "paint.tab.colours", "paint.tab.pattern", "paint.tab.stickers", "paint.tab.number", "paint.tab.pose" };
-        const int PoseTab = 4;
+        static readonly string[] PaintTabs = { "paint.tab.colours", "paint.tab.pattern", "paint.tab.stickers", "paint.tab.number", "paint.tab.pose", "paint.tab.flair", "paint.tab.flag" };
+        const int PoseTab = 4, FlairTab = 5, FlagTab = 6;
         int _paintTab, _stickerSlot;
 
         /// <summary>Opens the paint panel on a tab (for autoplay's screen tour).</summary>
@@ -179,14 +184,21 @@ namespace IronClash.Client.UI.Screens
             var paint = robot.Paint;
             var p = UiKit.Panel("Paint", Root, TopLeft, new Vector2(30f, -125f), new Vector2(820f, 760f)).rectTransform;
             _picker = p.gameObject;
-            GameFlow.Instance.Showcase.Tilted = _paintTab != PoseTab; // a pose is seen with the robot on its wheels
+            // A pose, an underglow and a trail are seen with the robot on its wheels
+            GameFlow.Instance.Showcase.Tilted = _paintTab != PoseTab && _paintTab != FlairTab && _paintTab != FlagTab;
+            GameFlow.Instance.Showcase.TrailPreview = _paintTab == FlairTab || _paintTab == FlagTab;
             var t = UiKit.Label("Title", p, "garage.paint", 44, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -24f), new Vector2(600f, 60f));
             t.fontStyle = FontStyle.Bold;
             UiKit.IconButton("Close", p, "Icon_close", Build, TopRight, new Vector2(-24f, -20f), new Vector2(84f, 84f));
             for (int i = 0; i < PaintTabs.Length; i++)
             {
                 int tab = i;
-                Pick(p, "Tab" + i, new Vector2(40f + i * 150f, -112f), new Vector2(144f, 72f), i == _paintTab, () => { _paintTab = tab; OpenPaint(); }, PaintTabs[i], 22);
+                var tabCell = Pick(p, "Tab" + i, new Vector2(40f + i * 106f, -112f), new Vector2(102f, 72f), i == _paintTab, () => { _paintTab = tab; OpenPaint(); }, PaintTabs[i], 21);
+                var tabName = tabCell.transform.Find("Name").GetComponent<Text>();
+                tabName.resizeTextForBestFit = true;
+                tabName.resizeTextMinSize = 15;
+                tabName.resizeTextMaxSize = 21;
+                tabName.rectTransform.sizeDelta = new Vector2(92f, 64f);
             }
             switch (_paintTab)
             {
@@ -194,6 +206,8 @@ namespace IronClash.Client.UI.Screens
                 case 1: PatternTab(p, paint); break;
                 case 2: StickerTab(p, paint); break;
                 case 3: NumberTab(p, paint); break;
+                case FlairTab: FlairTabContent(p, paint); break;
+                case FlagTab: FlagTabContent(p, paint); break;
                 default: PoseTabContent(p, paint); break;
             }
         }
@@ -236,10 +250,31 @@ namespace IronClash.Client.UI.Screens
             Heading(p, "paint.trim", -205f);
             Swatches(p, paint.SecondaryColor, -250f, c => Painted(() => paint.SecondaryColor = c));
             Heading(p, "paint.finish", -450f);
+            // Three for every robot, then the mastery finishes, worn once this robot is mastered that far (Appendix A, 7b)
+            var robot = LocalPlayer.SelectedRobot;
+            int rank = LocalPlayer.MasteryOf(robot.DefId)?.Rank ?? 0;
             for (int i = 0; i < Cosmetics.Finishes.Length; i++)
             {
                 string f = Cosmetics.Finishes[i];
-                Pick(p, "Finish" + i, new Vector2(40f + i * 248f, -495f), new Vector2(240f, 90f), paint.FinishId == f, () => Painted(() => paint.FinishId = f), "paint.finish." + f, 26);
+                int need = Cosmetics.FinishRank(f);
+                bool open = need <= rank, on = paint.FinishId == f;
+                var size = new Vector2(140f, 90f);
+                var cell = Pick(p, "Finish" + i, new Vector2(40f + i * 147f, -495f), size, on && open,
+                    () => { if (open) Painted(() => paint.FinishId = f); else Router.Toast(L.T("paint.finish_locked", need, robot.Def.Name, L.T("paint.finish." + f))); });
+                var n = UiKit.Label("Name", cell.rectTransform, "paint.finish." + f, 24, TextAnchor.MiddleCenter, Centre, new Vector2(0f, open ? 0f : 12f), new Vector2(size.x - 10f, 36f));
+                n.color = on && open ? UiKit.Hazard : open ? UiKit.TextColour : UiKit.Muted;
+                if (need > 0)
+                {
+                    // the badge it comes with, in the corner
+                    MasteryUi.Badge(cell.rectTransform, need, new Vector2(1f, 1f), new Vector2(-4f, -4f), 30f);
+                    if (!open)
+                    {
+                        var needText = UiKit.Label("Need", cell.rectTransform, null, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(size.x - 10f, 24f));
+                        needText.text = L.T("paint.finish_need", rank, need);
+                        needText.color = UiKit.Hazard;
+                        UiKit.Img("Lock", cell.rectTransform, "Icon_lock", new Vector2(0f, 1f), new Vector2(6f, -6f), new Vector2(24f, 24f));
+                    }
+                }
             }
             var note = UiKit.Label("Note", p, "paint.note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -615f), new Vector2(740f, 110f));
             note.color = UiKit.Muted;
@@ -280,29 +315,132 @@ namespace IronClash.Client.UI.Screens
             note.color = UiKit.Muted;
         }
 
-        /// <summary>Victory poses: what the robot does when it wins. Picking one plays it on the robot here.</summary>
+        /// <summary>
+        /// Victory: the pose the robot strikes when it wins, and its horn (README 7m), heard then and at each knockout it scores
+        /// in a brawl. Picking a pose plays it here with the horn; picking a horn sounds it. Horns are earned like the rest of
+        /// the flair: a locked one says what earns it, and still plays when tapped so it can be heard before it is won.
+        /// </summary>
         void PoseTabContent(RectTransform p, Customisation paint)
         {
-            Heading(p, "paint.pose_heading", -205f);
+            Heading(p, "paint.pose_heading", -196f);
             var poses = Cosmetics.Poses;
             for (int i = 0; i < poses.Length; i++)
             {
                 string id = poses[i];
                 bool on = paint.PoseId == id;
-                var size = new Vector2(360f, 150f);
-                var cell = Pick(p, "Pose" + i, new Vector2(40f + (i % 2) * 380f, -255f - (i / 2) * 170f), size, on, () =>
+                var size = new Vector2(179f, 132f);
+                var cell = Pick(p, "Pose" + i, new Vector2(40f + i * 187f, -240f), size, on, () =>
                 {
                     Painted(() => paint.PoseId = id);
-                    GameFlow.Instance.Showcase.PlayPose(id);
+                    GameFlow.Instance.Showcase.PlayPose(id, paint.HornId);
                 });
-                var n = UiKit.Label("Name", cell.rectTransform, "paint.pose." + id, 30, TextAnchor.UpperLeft, TopLeft, new Vector2(22f, -16f), new Vector2(320f, 44f));
+                var n = UiKit.Label("Name", cell.rectTransform, "paint.pose." + id, 26, TextAnchor.UpperLeft, TopLeft, new Vector2(14f, -10f), new Vector2(155f, 38f));
                 n.fontStyle = FontStyle.Bold;
                 n.color = on ? UiKit.Hazard : UiKit.TextColour;
-                var d = UiKit.Label("What", cell.rectTransform, "paint.pose." + id + ".what", 20, TextAnchor.UpperLeft, TopLeft, new Vector2(22f, -62f), new Vector2(320f, 76f));
+                var d = UiKit.Label("What", cell.rectTransform, "paint.pose." + id + ".what", 18, TextAnchor.UpperLeft, TopLeft, new Vector2(14f, -50f), new Vector2(155f, 76f));
                 d.color = UiKit.Muted;
             }
-            var note = UiKit.Label("Note", p, "paint.pose_note", 22, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -615f), new Vector2(740f, 110f));
+
+            var progress = LocalPlayer.FlairProgress;
+            Heading(p, "paint.horn_heading", -392f);
+            for (int i = 0; i < Flair.Horns.Length; i++)
+            {
+                var item = Flair.Horns[i];
+                bool open = Flair.Unlocked(item, progress), on = paint.HornId == item.Id;
+                var size = new Vector2(179f, 112f);
+                var cell = Pick(p, "Horn" + i, new Vector2(40f + (i % 4) * 187f, -436f - (i / 4) * 120f), size, on, () =>
+                {
+                    if (open) Painted(() => paint.HornId = item.Id);
+                    else Router.Toast(FlairUi.How("horn." + item.Id));
+                    GameAudio.Horn(item.Id, 0.8f);
+                });
+                if (item.Id != Flair.None)
+                {
+                    var c = on ? UiKit.Hazard : UiKit.TextColour;
+                    FlairUi.HornPicture(cell.rectTransform, item.Id, new Vector2(0f, open ? 18f : 26f), new Vector2(132f, open ? 46f : 34f),
+                        open ? c : new Color(c.r, c.g, c.b, 0.3f));
+                }
+                FlairCellText(cell.rectTransform, size, FlairUi.Name("horn." + item.Id, bare: true), item, open, on, progress);
+            }
+            var note = UiKit.Label("Note", p, "paint.pose_note", 20, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -680f), new Vector2(740f, 60f));
             note.color = UiKit.Muted;
+        }
+
+        /// <summary>
+        /// Flair (Appendix A, 7c): the underglow and the trail, seen by everyone in the fight. Each is earned by playing;
+        /// a locked one says what earns it and how far along the player is, and tapping it says so in full.
+        /// </summary>
+        void FlairTabContent(RectTransform p, Customisation paint)
+        {
+            var progress = LocalPlayer.FlairProgress;
+            Heading(p, "paint.flair.glow", -190f);
+            var note = UiKit.Label("Note", p, "paint.flair.note", 19, TextAnchor.MiddleRight, TopLeft, new Vector2(330f, -190f), new Vector2(450f, 40f));
+            note.color = UiKit.Muted;
+            for (int i = 0; i < Flair.Glows.Length; i++)
+            {
+                var item = Flair.Glows[i];
+                bool open = Flair.Unlocked(item, progress), on = paint.GlowId == item.Id;
+                var size = new Vector2(140f, 112f);
+                var cell = Pick(p, "Glow" + i, new Vector2(40f + (i % 5) * 148f, -236f - (i / 5) * 120f), size, on,
+                    () => { if (open) Painted(() => paint.GlowId = item.Id); else Router.Toast(FlairUi.How("glow." + item.Id)); });
+                if (item.Rgba != 0)
+                {
+                    var pic = Picture(cell.rectTransform, RobotView.UnderglowTexture, new Rect(0f, 0f, 1f, 1f), new Vector2(92f, 56f));
+                    pic.rectTransform.anchoredPosition = new Vector2(0f, 20f);
+                    var c = Greybox.Hex(item.Rgba);
+                    pic.color = open ? c : new Color(c.r, c.g, c.b, 0.3f);
+                }
+                FlairCellText(cell.rectTransform, size, FlairUi.Name("glow." + item.Id, bare: true), item, open, on, progress);
+            }
+            Heading(p, "paint.flair.trail", -480f);
+            for (int i = 0; i < Flair.Trails.Length; i++)
+            {
+                var item = Flair.Trails[i];
+                bool open = Flair.Unlocked(item, progress), on = paint.TrailId == item.Id;
+                var size = new Vector2(180f, 104f);
+                var cell = Pick(p, "Trail" + i, new Vector2(40f + (i % 4) * 186f, -526f - (i / 4) * 112f), size, on,
+                    () => { if (open) Painted(() => paint.TrailId = item.Id); else Router.Toast(FlairUi.How("trail." + item.Id)); });
+                FlairCellText(cell.rectTransform, size, FlairUi.Name("trail." + item.Id, bare: true), item, open, on, progress);
+            }
+        }
+
+        /// <summary>The flag on its mast (Appendix A, 7c): seen by everyone in the fight, each earned by playing.</summary>
+        void FlagTabContent(RectTransform p, Customisation paint)
+        {
+            var progress = LocalPlayer.FlairProgress;
+            Heading(p, "paint.flag.heading", -190f);
+            var note = UiKit.Label("Note", p, "paint.flair.note", 19, TextAnchor.MiddleRight, TopLeft, new Vector2(330f, -190f), new Vector2(450f, 40f));
+            note.color = UiKit.Muted;
+            for (int i = 0; i < Flair.Flags.Length; i++)
+            {
+                var item = Flair.Flags[i];
+                bool open = Flair.Unlocked(item, progress), on = paint.FlagId == item.Id;
+                var size = new Vector2(179f, 156f);
+                var cell = Pick(p, "Flag" + i, new Vector2(40f + (i % 4) * 187f, -236f - (i / 4) * 164f), size, on,
+                    () => { if (open) Painted(() => paint.FlagId = item.Id); else Router.Toast(FlairUi.How("flag." + item.Id)); });
+                var tex = RobotView.FlagTexture(item.Id);
+                if (tex != null)
+                {
+                    var pic = Picture(cell.rectTransform, tex, new Rect(0f, 0f, 1f, 1f), new Vector2(136f, 85f));
+                    pic.rectTransform.anchoredPosition = new Vector2(0f, open ? 22f : 30f);
+                    pic.color = open ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                }
+                FlairCellText(cell.rectTransform, size, FlairUi.Name("flag." + item.Id, bare: true), item, open, on, progress);
+            }
+        }
+
+        /// <summary>A flair cell's name, and for a locked one a lock and what earns it with how far along the player is.</summary>
+        static void FlairCellText(RectTransform cell, Vector2 size, string name, Flair.Item item, bool open, bool on, Flair.Progress progress)
+        {
+            var n = UiKit.Label("Name", cell, null, 21, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, open ? 8f : 30f), new Vector2(size.x - 12f, 30f));
+            n.text = name;
+            n.color = on ? UiKit.Hazard : open ? UiKit.TextColour : UiKit.Muted;
+            if (on) n.fontStyle = FontStyle.Bold;
+            if (open) return;
+            var need = UiKit.Label("Need", cell, null, 16, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(size.x - 12f, 24f));
+            need.text = FlairUi.Need(item, progress);
+            need.color = UiKit.Hazard;
+            UiKit.Img("Lock", cell, "Icon_lock", new Vector2(1f, 1f), new Vector2(-6f, -6f), new Vector2(26f, 26f));
         }
 
         void NumberTab(RectTransform p, Customisation paint)

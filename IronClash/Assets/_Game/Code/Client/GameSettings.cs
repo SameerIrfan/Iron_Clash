@@ -38,6 +38,13 @@ namespace IronClash.Client
         public static bool Haptics { get => GetB("haptics", true); set => SetB("haptics", value); }
         /// <summary>Accessibility: screen shake at a quarter strength.</summary>
         public static bool ReduceShake { get => GetB("reduceShake", false); set => SetB("reduceShake", value); }
+        /// <summary>Accessibility: menus do not slide, spring or press down; screens and pop-ups only fade in (UiMotion).</summary>
+        public static bool ReduceMotion { get => GetB("reduceMotion", false); set => SetB("reduceMotion", value); }
+        /// <summary>Accessibility: the robots' corner colours from a set told apart with any kind of colour blindness
+        /// (PracticeSession.CornerOf), from the next fight.</summary>
+        public static bool ColourBlind { get => ForceColourBlind || GetB("colourBlind", false); set => SetB("colourBlind", value); }
+        /// <summary>Autoplay's -colourblind: this run only, the saved setting untouched.</summary>
+        public static bool ForceColourBlind;
         /// <summary>Touch control size, 0.8 to 1.3.</summary>
         public static float ControlScale { get => GetF("controlScale", 1f); set => SetF("controlScale", Mathf.Clamp(value, 0.8f, 1.3f)); }
         /// <summary>Joystick on the right, buttons on the left.</summary>
@@ -146,9 +153,13 @@ namespace IronClash.Client
         {
             var q = GraphicsQuality;
             QualitySettings.SetQualityLevel((int)q, true);
+            // A phone short of memory: the 3D textures load at half size (a quarter of the memory; the menus' art has no
+            // smaller copies and stays sharp) and the 3D picture is drawn at fewer lines
+            bool lean = DeviceCheck.LowMemory && q == Quality.Low;
+            QualitySettings.globalTextureMipmapLimit = lean ? 1 : 0;
             int lines = Mathf.Min(Screen.width, Screen.height);
             if (!Application.isEditor && lines > 0 && QualitySettings.renderPipeline is UniversalRenderPipelineAsset urp)
-                urp.renderScale = Mathf.Clamp(MaxLines[(int)q] / (float)lines, 0.5f, 1f); // not in the editor: it would be saved
+                urp.renderScale = Mathf.Clamp((lean ? 600 : MaxLines[(int)q]) / (float)lines, 0.5f, 1f); // not in the editor: it would be saved
             ApplyFrameRate();
         }
     }

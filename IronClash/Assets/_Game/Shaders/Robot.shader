@@ -10,6 +10,9 @@
 // _PAINTJOB (a robot's body paint with a pattern, number or stickers; PaintLayout.cs): the pattern is laid on from above
 // and from the sides in the robot's own space, stickers from above, both under the wear.
 // _ZONES (ZoneBaker.cs): many zones baked into one mesh, each vertex carrying its zone's colour, shine, glow and wear.
+// Swatches (the owner's robot models, ArtSource/blender/import_owner_robots.py): a zone with _Swatch > 0 takes its surface
+// from slice _Swatch - 1 of the shared texture array _IC_Swatches through the mesh's UVs, times its colour (the paint slice
+// is grey, so the paint colour still decides), with the shared normal map _IC_SwatchNormal. Wear and damage go on top.
 Shader "IronClash/Robot"
 {
     Properties
@@ -18,6 +21,7 @@ Shader "IronClash/Robot"
         _Metallic ("Metallic", Range(0, 1)) = 0
         _Smoothness ("Smoothness", Range(0, 1)) = 0.5
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
+        _Chrome ("Chrome sheen (the mastery finish)", Range(0, 1)) = 0
         _Wear ("Wear", Range(0, 1)) = 0.3
         _Damage ("Damage", Range(0, 1)) = 0
         _Flash ("Hit flash", Range(0, 1)) = 0
@@ -36,6 +40,8 @@ Shader "IronClash/Robot"
         _ToBodyX ("Mesh to robot, x", Vector) = (1, 0, 0, 0)
         _ToBodyY ("Mesh to robot, y", Vector) = (0, 1, 0, 0)
         _ToBodyZ ("Mesh to robot, z", Vector) = (0, 0, 1, 0)
+        _Swatch ("Swatch slice + 1 (0 = plain colour)", Float) = 0
+        _SwatchBump ("Swatch normal strength", Range(0, 1)) = 0.46
     }
 
     SubShader
@@ -50,6 +56,7 @@ Shader "IronClash/Robot"
             half _Metallic;
             half _Smoothness;
             half4 _EmissionColor;
+            half _Chrome;
             half _Wear;
             half _Damage;
             half _Flash;
@@ -59,6 +66,8 @@ Shader "IronClash/Robot"
             half4 _PatternColor;
             float4 _Sticker0, _Sticker1, _Sticker2, _Sticker3, _Sticker4, _Sticker5;
             float4 _ToBodyX, _ToBodyY, _ToBodyZ;
+            float _Swatch;
+            half _SwatchBump;
         CBUFFER_END
         ENDHLSL
 
@@ -68,7 +77,7 @@ Shader "IronClash/Robot"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
 
@@ -90,15 +99,21 @@ Shader "IronClash/Robot"
             SAMPLER(sampler_PatternMap);
             TEXTURE2D(_StickerMap);
             SAMPLER(sampler_StickerMap);
+            TEXTURE2D_ARRAY(_IC_Swatches);
+            SAMPLER(sampler_IC_Swatches);
+            TEXTURE2D(_IC_SwatchNormal);
+            SAMPLER(sampler_IC_SwatchNormal);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
                 #ifdef _ZONES
                 float4 zoneColour : TEXCOORD1; // linear rgb, smoothness
                 float4 zoneGlow : TEXCOORD2;   // emission rgb, wear strength
-                float2 zoneWear : TEXCOORD3;   // metallic, everyday wear
+                float4 zoneWear : TEXCOORD3;   // metallic, everyday wear, swatch slice + 1
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -120,6 +135,8 @@ Shader "IronClash/Robot"
                 half4 zoneGlow : TEXCOORD6;
                 half2 zoneWear : TEXCOORD7;
                 #endif
+                float3 uvSwatch : TEXCOORD8;  // uv, swatch slice + 1
+                float4 tangentWS : TEXCOORD9; // xyz, sign
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -129,7 +146,7 @@ Shader "IronClash/Robot"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
-                VertexNormalInputs n = GetVertexNormalInputs(v.normalOS);
+                VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.normalWS = n.normalWS;
@@ -145,8 +162,12 @@ Shader "IronClash/Robot"
                 #ifdef _ZONES
                 o.zoneColour = v.zoneColour;
                 o.zoneGlow = v.zoneGlow;
-                o.zoneWear = v.zoneWear;
+                o.zoneWear = v.zoneWear.xy;
+                o.uvSwatch = float3(v.uv, v.zoneWear.z);
+                #else
+                o.uvSwatch = float3(v.uv, _Swatch);
                 #endif
+                o.tangentWS = float4(n.tangentWS, v.tangentOS.w * GetOddNegativeScale());
                 o.fogAndVertexLight.x = ComputeFogFactor(p.positionCS.z);
                 #ifdef _ADDITIONAL_LIGHTS_VERTEX
                 o.fogAndVertexLight.yzw = VertexLighting(p.positionWS, n.normalWS);
@@ -217,6 +238,15 @@ Shader "IronClash/Robot"
                 #endif
                 half wear = saturate(worn + _Damage * 0.75);
 
+                // The owner's surface: the swatch's colour and grain under everything else
+                float slice = i.uvSwatch.z;
+                half3 normalTS = half3(0, 0, 1);
+                if (slice > 0.5)
+                {
+                    paint *= SAMPLE_TEXTURE2D_ARRAY(_IC_Swatches, sampler_IC_Swatches, i.uvSwatch.xy, slice - 1.0).rgb;
+                    normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_IC_SwatchNormal, sampler_IC_SwatchNormal, i.uvSwatch.xy), _SwatchBump);
+                }
+
                 half3 albedo = paint;
                 #ifdef _PAINTJOB
                 half4 job = PaintJob(albedo, i.bodyPos, normalize(i.bodyNormal));
@@ -258,6 +288,11 @@ Shader "IronClash/Robot"
                 InputData input = (InputData)0;
                 input.positionWS = i.positionWS;
                 input.normalWS = NormalizeNormalPerPixel(i.normalWS);
+                if (slice > 0.5 && dot(i.tangentWS.xyz, i.tangentWS.xyz) > 1e-6)
+                {
+                    float3 bitangent = i.tangentWS.w * cross(i.normalWS, i.tangentWS.xyz);
+                    input.normalWS = NormalizeNormalPerPixel(TransformTangentToWorld(normalTS, half3x3(i.tangentWS.xyz, bitangent, i.normalWS)));
+                }
                 input.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
                 input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
@@ -269,6 +304,19 @@ Shader "IronClash/Robot"
                 input.bakedGI = SampleSH(input.normalWS);
                 input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 input.shadowMask = half4(1, 1, 1, 1);
+
+                // Chrome (a mastery finish): a mirror needs something to mirror, and the arenas' own reflection (ArenaView.CaptureReflections) is a dim hall, so a
+                // studio is faked from the reflected view: a dark floor, a bright band at the horizon and a softer sky. It moves
+                // over the body as the robot turns. The paint's colour tints it, so the corner colour still reads.
+                half chrome = _Chrome * (1.0 - chip) * (1.0 - scorch);
+                #ifdef _PAINTJOB
+                chrome *= 1.0 - job.a; // stripes, numbers and stickers stay painted on
+                #endif
+                half3 refl = reflect(-input.viewDirectionWS, input.normalWS);
+                half horizon = smoothstep(-0.1, 0.15, refl.y) * (1.0 - smoothstep(0.45, 0.7, refl.y));
+                half studio = 0.06 + horizon * 0.95 + smoothstep(0.7, 1.0, refl.y) * 0.45;
+                glow += chrome * studio * lerp(half3(0.3, 0.3, 0.3), albedo * 1.7 + 0.04, 0.75); // a black stripe stays dark
+                albedo = lerp(albedo, albedo * 0.3, chrome);
 
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = albedo;

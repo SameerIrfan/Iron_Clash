@@ -6,7 +6,11 @@ namespace IronClash.Core.Data
 
     public enum Archetype { Brawler, Juggernaut, Striker, Ripper, Vanguard, Trickster }
 
-    public enum DriveType { Wheels, Treads, Hover }
+    /// <summary>
+    /// How a robot drives. HeavyWheels: four big driven tyres on a heavy robot (Riveter, Anvil, Bulwark from 17 Dec 2026, to match the owner's
+    /// models of 16 Dec 2026), as grippy as treads were, with their own drive and armour parts. New values go at the end.
+    /// </summary>
+    public enum DriveType { Wheels, Treads, Hover, HeavyWheels }
 
     public enum WeaponType
     {
@@ -96,6 +100,24 @@ namespace IronClash.Core.Data
 
         /// <summary>Add-on slots: each takes one add-on weapon or one shield.</summary>
         public const int AddOnSlots = 2;
+
+        /// <summary>How much bigger than the robot as built this one is (Boss Brawl's Titan); 1 for every robot in the game.</summary>
+        public float Scale = 1f;
+        /// <summary>The robot as built, for a scaled copy (<see cref="Scaled"/>); null otherwise. Models and art use it.</summary>
+        public RobotDef Base;
+
+        /// <summary>The same robot <paramref name="k"/> times the size: footprint, reach and size scale, mass with the area.</summary>
+        public RobotDef Scaled(float k)
+        {
+            var d = (RobotDef)MemberwiseClone();
+            d.Base = Base ?? this;
+            d.Scale = Scale * k;
+            d.Radius = Radius * k;
+            d.Body = new HullBox(Body.HalfWidth * k, Body.Back * k, Body.Front * k);
+            d.Nose = new HullBox(Nose.HalfWidth * k, Nose.Back * k, Nose.Front * k);
+            d.Mass = Mass * k * k;
+            return d;
+        }
 
         public bool CanMount(WeaponDef weapon) => weapon != null && weapon.Class <= Stats.WeaponCapacity;
         public bool CanMount(AddOnDef addOn) => addOn != null && addOn.Class <= Stats.WeaponCapacity;

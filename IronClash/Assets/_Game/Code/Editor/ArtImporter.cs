@@ -13,6 +13,8 @@ namespace IronClash.EditorTools
     {
         const string ArtRoot = "Assets/_Game/Art/";
         const string RobotArt = "Assets/_Game/Art/Robots/";
+        /// <summary>The owner's finished venues (import_owner_arenas.py): their own maps and Lit materials (VenueMaterials).</summary>
+        const string Venues = "Assets/_Game/Resources/Venues/";
         const string RobotPrefabs = "Assets/_Game/Resources/Robots";
 
         /// <summary>
@@ -22,6 +24,8 @@ namespace IronClash.EditorTools
         void OnPreprocessTexture()
         {
             if (assetPath.StartsWith("Assets/_Game/Resources/Textures/T_Wear")) { OnPreprocessTexture_Wear((TextureImporter)assetImporter); return; }
+            if (assetPath.StartsWith("Assets/_Game/Resources/Textures/T_Swatch")) { OnPreprocessTexture_Swatches((TextureImporter)assetImporter); return; }
+            if (assetPath.StartsWith(Venues + "Textures/")) { OnPreprocessTexture_Venue((TextureImporter)assetImporter); return; }
             if (assetPath.StartsWith("Assets/_Game/Art/AppIcon/"))
             {
                 // The build scales these to every icon size
@@ -136,9 +140,72 @@ namespace IronClash.EditorTools
             material.SetFloat("_WearScale", 2.2f);
             string n = material.name;
             material.SetFloat("_WearStrength", emissive || n.StartsWith("M_Glow") ? 0f : n.StartsWith("M_Rubber") ? 0.35f : 1f);
+            if (assetPath.StartsWith(RobotArt)) ApplySwatch(material);
+        }
+
+        /// <summary>
+        /// The robots' surfaces (ArtSource/tools/make_swatches.py): the colour sheet is a texture array of 4 x 2 slices, one
+        /// a zone, and the normal map is shared. Both tile across the owner's UVs.
+        /// </summary>
+        void OnPreprocessTexture_Swatches(TextureImporter t)
+        {
+            bool normal = assetPath.Contains("Normal");
+            t.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (!normal)
+            {
+                t.textureShape = TextureImporterShape.Texture2DArray;
+                var settings = new TextureImporterSettings();
+                t.ReadTextureSettings(settings);
+                settings.flipbookColumns = 4;
+                settings.flipbookRows = 2;
+                t.SetTextureSettings(settings);
+            }
+            t.wrapMode = TextureWrapMode.Repeat;
+            t.mipmapEnabled = true;
+            t.anisoLevel = 4;
+            t.maxTextureSize = normal ? 1024 : 4096;
+            t.textureCompression = TextureImporterCompression.Compressed;
+        }
+
+        /// <summary>
+        /// The owner's robot zones (import_owner_robots.py): the slice of T_Swatches each one shows, and its metal and shine
+        /// from the owner's file. Glow strips (M_Glow_*) keep the colour and light they come with.
+        /// </summary>
+        static readonly (string zone, int slice, float metallic, float smoothness)[] Swatches =
+        {
+            ("M_Black", 0, 0.40f, 0.48f), ("M_Edge", 1, 0.88f, 0.69f), ("M_Primary", 2, 0.32f, 0.48f), ("M_Iron", 3, 0.75f, 0.48f),
+            ("M_Rim", 4, 0.85f, 0.64f), ("M_Stripe", 5, 0.32f, 0.48f), ("M_Rubber", 6, 0f, 0.21f),
+        };
+
+        static bool ApplySwatch(Material material)
+        {
+            foreach (var (zone, slice, metallic, smoothness) in Swatches)
+            {
+                if (material.name != zone) continue;
+                material.SetFloat("_Swatch", slice + 1);
+                material.SetColor("_BaseColor", Color.white);
+                material.SetFloat("_Metallic", metallic);
+                material.SetFloat("_Smoothness", smoothness);
+                material.SetFloat("_Wear", 0.12f); // the owner's textures carry their own wear
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Wear masks are data, not colour: linear, tiling, mipmapped.</summary>
+        /// <summary>The venue's maps: normal maps as such, the floor's metal-gloss map as data, the rest colour; 2048 at most.</summary>
+        void OnPreprocessTexture_Venue(TextureImporter t)
+        {
+            string name = Path.GetFileNameWithoutExtension(assetPath);
+            t.textureType = name == "Normal" || name == "Micro" ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            t.sRGBTexture = !name.Contains("MetalGloss");
+            t.mipmapEnabled = true;
+            t.wrapMode = name.StartsWith("Crowd") ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            t.anisoLevel = 8; // the floor is seen at a slant
+            t.maxTextureSize = 2048;
+            t.textureCompression = TextureImporterCompression.Compressed;
+        }
+
         void OnPreprocessTexture_Wear(TextureImporter t)
         {
             t.textureType = TextureImporterType.Default;
@@ -167,6 +234,24 @@ namespace IronClash.EditorTools
 
         void OnPreprocessModel()
         {
+            if (assetPath.StartsWith(Venues))
+            {
+                // Whole venues: the materials are only name tags here (ArenaView swaps in Venues/Materials); nothing merges them
+                var v = (ModelImporter)assetImporter;
+                v.globalScale = 1f;
+                v.useFileScale = true;
+                v.importCameras = v.importLights = v.importBlendShapes = v.importVisibility = false;
+                v.animationType = ModelImporterAnimationType.None;
+                v.importAnimation = false;
+                v.generateMeshLods = false;
+                v.isReadable = false;
+                v.addCollider = false;
+                v.meshCompression = ModelImporterMeshCompression.Off; // a 21 m floor shows any rounding as seams
+                v.importNormals = ModelImporterNormals.Import;
+                v.importTangents = ModelImporterTangents.CalculateMikk;
+                v.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                return;
+            }
             if (!assetPath.StartsWith(ArtRoot)) return;
             var m = (ModelImporter)assetImporter;
             m.globalScale = 1f;
@@ -182,18 +267,21 @@ namespace IronClash.EditorTools
             m.addCollider = false;
             m.meshCompression = ModelImporterMeshCompression.Medium;
             m.importNormals = ModelImporterNormals.Import;
+            if (assetPath.StartsWith(RobotArt)) m.importTangents = ModelImporterTangents.CalculateMikk; // the swatches' normal map
             m.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         }
 
         /// <summary>Robots also carry the pieces they break into (Final Blow).</summary>
         void OnPostprocessModel(GameObject model)
         {
+            if (assetPath.StartsWith(Venues)) return; // the owner's venues bring no far copies
             DetailBuilder.Build(model);
             if (assetPath.StartsWith(RobotArt)) WreckBuilder.Build(model, context);
         }
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
+            if (System.Array.Exists(imported, p => p.StartsWith(Venues) && !p.StartsWith(VenueMaterials.Folder))) VenueMaterials.Build();
             foreach (var path in imported)
             {
                 if (!path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) continue;

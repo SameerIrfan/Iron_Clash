@@ -631,7 +631,7 @@ def write_music(name, x):
 def credits():
     path = os.path.join(HERE, "..", "legal", "AudioCredits.md")
     lines = ["# Audio credits", "",
-             "Every sound effect in the game is mixed by `ArtSource/audio/build_audio.py` from these recordings. None is",
+             "Every sound effect in the game is mixed by `ArtSource/audio/build_audio.py` (the robot horns by `make_horns.py`) from these recordings. None is",
              "shipped as downloaded. The three music pieces are new edits of the Pixabay tracks marked \"music\" below (the",
              "Pixabay Content License allows modifying them and using them in a game; it forbids selling them on their own).", "",
              "- **Mixkit**: Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree). Commercial use including",
@@ -639,6 +639,9 @@ def credits():
              "- **Pixabay**: Pixabay Content License (https://pixabay.com/service/license-summary/). Commercial use, no",
              "  attribution required. Credited by author anyway. \"freesound_community\" uploads are Freesound recordings.", "",
              "| Recording | Source page | Used in |", "| --- | --- | --- |"]
+    import make_horns  # the robot horns are mixed there (plain Python); credit what they use too
+    for src in make_horns.SOURCES:
+        USED.setdefault(os.path.normpath(os.path.join(RAW, src)), set()).add("horns")
     for p in sorted(USED):
         name = os.path.basename(p)[:-4]
         if name.startswith("mixkit-"):

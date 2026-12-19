@@ -67,6 +67,13 @@ namespace IronClash.Core.Matchmaking
             // Each fighting style celebrates its own way: rushers rear up, flankers spin, counter-punchers salute with the
             // weapon, all-rounders hop
             paint.PoseId = style switch { BotStyle.Rusher => "rearup", BotStyle.Flanker => "spin", BotStyle.Turtle => "salute", _ => "hop" };
+            // Seasoned drivers: each has mastered their robots to a rank of their own, Pilot to Master
+            int h = 0;
+            foreach (char ch in id) h = h * 31 + ch;
+            paint.MasteryRank = 4 + (h & 0x7fffffff) % 7;
+            if (paint.MasteryRank >= Mastery.MaxRank) paint.FinishId = "chrome";
+            // and each has earned a horn of their own (README 7m), heard at their knockouts and wins
+            paint.HornId = Flair.Horns[2 + ((h & 0x7fffffff) >> 3) % (Flair.Horns.Length - 2)].Id;
             return new RivalDef { Id = id, Name = name, Style = style, Robots = new[] { a, b }, Paint = paint };
         }
 

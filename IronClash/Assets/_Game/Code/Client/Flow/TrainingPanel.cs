@@ -17,6 +17,16 @@ namespace IronClash.Client.Flow
         PracticeSession _session;
         Canvas _canvas;
         Text _last, _dps, _total;
+        // The sparring dummy (Appendix A, 6n): its score, the run of strikes dodged or blocked, and what the floor's red means
+        Text _title, _drill, _streak, _sparKey, _key, _combos;
+        RectTransform _panel;
+        // A skill trial (README 7j): its clock, its score, the three medals' targets and what to do
+        Text _trialTime, _trialScore, _trialHow;
+        readonly Image[] _medals = new Image[3];
+        readonly Text[] _medalAt = new Text[3];
+        RectTransform _trialBits;
+        Text[] _plain;
+        int _run;
         MatchState _bound;
         int _repairs;
         float _seen, _since;
@@ -34,23 +44,57 @@ namespace IronClash.Client.Flow
             var left = new Vector2(0f, 1f);
             var p = UiKit.Panel("Panel", safe, left, new Vector2(30f, -190f), new Vector2(430f, 384f)).rectTransform;
             p.GetComponent<Image>().raycastTarget = false;
-            var title = UiKit.Label("Title", p, "training.title", 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -22f), new Vector2(360f, 40f));
+            t._panel = p;
+            var title = t._title = UiKit.Label("Title", p, "training.title", 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -22f), new Vector2(360f, 40f));
             title.color = UiKit.Hazard;
             title.fontStyle = FontStyle.Bold;
             t._last = UiKit.Label("Last", p, null, 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -68f), new Vector2(370f, 40f));
             t._last.resizeTextForBestFit = true;
             t._last.resizeTextMinSize = 16;
             t._last.resizeTextMaxSize = 26;
+            t._last.verticalOverflow = VerticalWrapMode.Truncate; // a long hit with its combo shrinks to fit, two lines at most
             t._dps = UiKit.Label("Dps", p, null, 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -114f), new Vector2(370f, 40f));
             t._total = UiKit.Label("Total", p, null, 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -160f), new Vector2(370f, 40f));
             // What the rings on the floor mean (PracticeHelpers)
-            var key = UiKit.Label("Key", p, "training.zones", 20, TextAnchor.UpperLeft, left, new Vector2(34f, -206f), new Vector2(370f, 76f));
+            var key = t._key = UiKit.Label("Key", p, "training.zones", 20, TextAnchor.UpperLeft, left, new Vector2(34f, -206f), new Vector2(370f, 76f));
             key.color = UiKit.Muted;
+            t._drill = UiKit.Label("Drill", p, null, 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -206f), new Vector2(370f, 40f));
+            t._drill.color = UiKit.Hazard;
+            t._streak = UiKit.Label("Streak", p, null, 22, TextAnchor.MiddleLeft, left, new Vector2(34f, -250f), new Vector2(370f, 36f));
+            foreach (var l in new[] { t._drill, t._streak })
+            {
+                l.resizeTextForBestFit = true;
+                l.resizeTextMinSize = 16;
+                l.resizeTextMaxSize = l.fontSize;
+            }
+            t._sparKey = UiKit.Label("SparKey", p, "training.spar_key", 20, TextAnchor.UpperLeft, left, new Vector2(34f, -294f), new Vector2(370f, 100f));
+            t._sparKey.color = UiKit.Muted;
             // How combos are made (Simulation.ComboLinks)
-            var combos = UiKit.Label("Combos", p, null, 20, TextAnchor.UpperLeft, left, new Vector2(34f, -288f), new Vector2(370f, 80f));
+            var combos = t._combos = UiKit.Label("Combos", p, null, 20, TextAnchor.UpperLeft, left, new Vector2(34f, -288f), new Vector2(370f, 80f));
             combos.text = L.T("training.combos", Mathf.RoundToInt(SimConstants.ComboMaxBonus * 100f));
             combos.color = UiKit.Muted;
+            // The trial readout, shown instead of the rest in a trial
+            var bits = t._trialBits = UiKit.Panel("Trial", p, left, Vector2.zero, new Vector2(430f, 344f)).rectTransform;
+            bits.GetComponent<Image>().enabled = false;
+            t._trialTime = UiKit.Label("Time", bits, null, 26, TextAnchor.MiddleLeft, left, new Vector2(34f, -68f), new Vector2(370f, 40f));
+            t._trialScore = UiKit.Label("Score", bits, null, 30, TextAnchor.MiddleLeft, left, new Vector2(34f, -114f), new Vector2(370f, 44f));
+            t._trialScore.fontStyle = FontStyle.Bold;
+            for (int i = 0; i < 3; i++)
+            {
+                t._medals[i] = UiKit.Img("Medal" + i, bits, "Icon_medal_" + new[] { "bronze", "silver", "gold" }[i], left, new Vector2(30f + i * 124f, -160f), new Vector2(48f, 48f));
+                t._medalAt[i] = UiKit.Label("At" + i, bits, null, 24, TextAnchor.MiddleLeft, left, new Vector2(82f + i * 124f, -162f), new Vector2(72f, 44f));
+                t._medalAt[i].resizeTextForBestFit = true;
+                t._medalAt[i].resizeTextMinSize = 14;
+                t._medalAt[i].resizeTextMaxSize = 24;
+            }
+            t._trialHow = UiKit.Label("How", bits, null, 20, TextAnchor.UpperLeft, left, new Vector2(34f, -216f), new Vector2(370f, 108f));
+            t._trialHow.color = UiKit.Muted;
+            t._trialHow.resizeTextForBestFit = true;
+            t._trialHow.resizeTextMinSize = 14;
+            t._trialHow.resizeTextMaxSize = 20;
+            t._plain = new[] { t._last, t._dps, t._total };
             session.OnEvent += t.OnSimEvent;
+            session.OnSpar += t.OnSpar;
             t._canvas.enabled = false;
             return t;
         }
@@ -73,10 +117,21 @@ namespace IronClash.Client.Flow
                 : L.T("training.last", Mathf.RoundToInt(e.Amount), zone);
         }
 
+        void OnSpar(SparOutcome o)
+        {
+            if (o == SparOutcome.Hit) { _run = 0; return; }
+            if (o == SparOutcome.Punished) return;
+            _run++;
+            // A new best run is kept straight away
+            if (_run > LocalPlayer.Data.SparBest) { LocalPlayer.Data.SparBest = _run; LocalPlayer.Save(); }
+        }
+
         void Update()
         {
             var s = _session.State;
             bool show = s != null && s.Training && !s.IsOver;
+            // A trial's result covers the stopped fight: the readout goes with "Time!"
+            if (_session.Trial != null && _session.Trial.Done && Time.unscaledTime - _session.Trial.DoneAt > 1.2f) show = false;
             _canvas.enabled = show && !_session.Paused;
             if (!show) { _bound = null; return; }
             var dummy = s.Robots[1];
@@ -88,6 +143,52 @@ namespace IronClash.Client.Flow
                 _seen = _since = dealt;
                 _recent.Clear();
                 _last.text = L.T("training.last_none");
+                _run = 0;
+                bool spar = s.Sparring;
+                _title.text = L.T(spar ? "training.title_spar" : "training.title");
+                _key.gameObject.SetActive(!spar);
+                _combos.gameObject.SetActive(!spar);
+                _drill.gameObject.SetActive(spar);
+                _streak.gameObject.SetActive(spar);
+                _sparKey.gameObject.SetActive(spar);
+                _panel.sizeDelta = new Vector2(430f, spar ? 414f : 384f);
+                var trial = _session.Trial;
+                _trialBits.gameObject.SetActive(trial != null);
+                if (trial != null)
+                {
+                    foreach (var l in new[] { _key, _combos, _drill, _streak, _sparKey }) l.gameObject.SetActive(false);
+                    foreach (var l in _plain) l.gameObject.SetActive(false);
+                    _title.text = L.T("trials.panel_title", L.T("trials.name." + trial.Def.Id));
+                    _trialHow.text = L.T("trials.how." + trial.Def.Id);
+                    for (int i = 0; i < 3; i++) _medalAt[i].text = trial.Targets[i].ToString("N0");
+                    _panel.sizeDelta = new Vector2(430f, 344f);
+                }
+                else foreach (var l in _plain) l.gameObject.SetActive(true);
+            }
+            if (_session.Trial != null)
+            {
+                var trial = _session.Trial;
+                int left = Mathf.CeilToInt(trial.TimeLeft);
+                _trialTime.text = trial.Done || left <= 0 ? L.T("trials.time_up") : L.T("trials.time_left", $"{left / 60}:{left % 60:00}");
+                _trialTime.color = trial.Done || left <= 5 ? UiKit.Hazard : UiKit.TextColour;
+                var course = _session.Course;
+                _trialScore.text = course != null ? (course.Hits == 0 ? L.T("trials.score_course_clean", trial.Score.ToString("N0"))
+                        : L.T("trials.score_course_live", trial.Score.ToString("N0"), course.Hits, (int)course.Penalty))
+                    : L.T("trials.score." + trial.Def.Id, trial.Score.ToString("N0"));
+                int won = (int)trial.Medal;
+                for (int i = 0; i < 3; i++)
+                {
+                    // A medal reached lights up; the rest wait in shadow
+                    _medals[i].color = i < won ? Color.white : new Color(0.32f, 0.34f, 0.38f, 0.85f);
+                    _medalAt[i].color = i < won ? UiKit.Hazard : UiKit.Muted;
+                }
+                return;
+            }
+            var d = _session.Spar;
+            if (d != null)
+            {
+                _drill.text = L.T("training.drill", d.Dodged, d.Blocked, d.Hits);
+                _streak.text = L.T("training.streak", _run, d.Punished, LocalPlayer.Data.SparBest);
             }
             if (dummy.Repairs != _repairs) { _repairs = dummy.Repairs; _since = dealt; }
             if (dealt > _seen) { _recent.Enqueue((s.FightTime, dealt - _seen)); _seen = dealt; }

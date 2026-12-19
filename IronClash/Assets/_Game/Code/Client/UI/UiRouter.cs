@@ -53,6 +53,7 @@ namespace IronClash.Client.UI
         Image _toastPlate, _toastIcon;
         Text _toast, _coins, _cash, _name, _level;
         float _toastAge = 99f;
+        Image _toastBack;
         GameObject _confirm;
 
         public UiScreen Current => _stack.Count > 0 ? _stack[_stack.Count - 1] : null;
@@ -60,6 +61,10 @@ namespace IronClash.Client.UI
         /// <summary>During a battle no menu art is drawn behind the arena (pause and results sit over the fight).</summary>
         public bool SuppressBackground { get => _suppressBackground; set { _suppressBackground = value; Apply(); } }
         public bool Visible => _canvas.enabled;
+        /// <summary>An open yes/no dialog or notice (over every screen), or null; the top bar; the layer over everything.</summary>
+        internal GameObject Dialog => _confirm;
+        internal RectTransform TopBar => _topBar;
+        internal RectTransform Overlay => _overlay;
         public int Depth => _stack.Count;
         /// <summary>Raised when Back is pressed on the bottom screen (Home asks to quit).</summary>
         public event Action BackAtRoot;
@@ -102,7 +107,7 @@ namespace IronClash.Client.UI
             _canvas = safe.parent.GetComponent<Canvas>();
             _dim = UiKit.Img("Dim", (RectTransform)safe.parent, null, Centre, Vector2.zero, Vector2.zero, raycast: true);
             UiKit.Stretch(_dim.rectTransform);
-            _dim.color = new Color(0f, 0f, 0f, 0.6f);
+            _dim.color = new Color(0f, 0f, 0f, DimAlpha);
             _dim.transform.SetAsFirstSibling();
             _dim.enabled = false;
             _content = UiKit.Rect("Content", safe, Centre, Vector2.zero, Vector2.zero);
@@ -112,19 +117,34 @@ namespace IronClash.Client.UI
             UiKit.Stretch(_overlay);
             _toast = UiKit.Label("Toast", _overlay, null, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, ToastY), new Vector2(1400f, 68f));
             _toast.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
-            // A dark plate behind it, as wide as the text, so it reads over buttons
-            _toastPlate = UiKit.Rect("ToastPlate", _overlay, new Vector2(0.5f, 1f), new Vector2(0f, ToastY), new Vector2(400f, 68f)).gameObject.AddComponent<Image>();
-            _toastPlate.color = new Color(0.03f, 0.04f, 0.06f, 0.92f);
+            _toast.resizeTextForBestFit = true; // a long message shrinks to stay on one line and on the screen
+            _toast.resizeTextMinSize = 18;
+            _toast.resizeTextMaxSize = _toast.fontSize;
+            _toast.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _toast.verticalOverflow = VerticalWrapMode.Truncate;
+            // The kit's metal tab plate behind it, as wide as the text and solid, so it covers the top bar's counters cleanly
+            _toastPlate = UiKit.Img("ToastPlate", _overlay, "Slice_tab-selected", new Vector2(0.5f, 1f), new Vector2(0f, ToastY + (ToastPlateH - 68f) * 0.5f), new Vector2(400f, ToastPlateH));
             _toastPlate.raycastTarget = false;
             _toastPlate.transform.SetSiblingIndex(_toast.transform.GetSiblingIndex());
+            // A solid back inside the plate's frame: the top bar's counters must not show through the message
+            _toastBack = UiKit.Img("ToastBack", _toastPlate.rectTransform, null, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            _toastBack.rectTransform.anchorMin = Vector2.zero;
+            _toastBack.rectTransform.anchorMax = Vector2.one;
+            _toastBack.rectTransform.offsetMin = new Vector2(10f, 10f);
+            _toastBack.rectTransform.offsetMax = new Vector2(-10f, -10f);
+            _toastBack.color = new Color(0.07f, 0.08f, 0.1f, 1f);
+            _toastBack.raycastTarget = false;
+            _toastBack.transform.SetAsFirstSibling();
             _toastIcon = UiKit.Img("ToastIcon", _overlay, null, new Vector2(0.5f, 1f), new Vector2(0f, ToastY), new Vector2(ToastIcon, ToastIcon));
             _toastIcon.preserveAspect = true;
             _toastIcon.raycastTarget = false;
-            _toast.enabled = _toastPlate.enabled = _toastIcon.enabled = false;
+            _toast.enabled = _toastPlate.enabled = _toastIcon.enabled = _toastBack.enabled = false;
             LocalPlayer.Changed += RefreshTopBar;
+            GamepadNav.Attach(this); // a controller in the menus (7i)
         }
 
         static Vector2 Centre => new Vector2(0.5f, 0.5f);
+        const float DimAlpha = 0.6f;
 
         void BuildTopBar(RectTransform safe)
         {
@@ -173,6 +193,19 @@ namespace IronClash.Client.UI
         {
             if (Current != null && !screen.Modal) Current.Root.gameObject.SetActive(false);
             Open(screen);
+            Arrive(screen, new Vector2(UiMotion.Slide, 0f));
+        }
+
+        /// <summary>A screen coming in (UiMotion): a pop-up springs open over its dim, a screen slides in from <paramref name="from"/>.</summary>
+        void Arrive(UiScreen screen, Vector2 from)
+        {
+            if (screen == null || screen.Root == null) return;
+            if (screen.Modal)
+            {
+                _dim.color = new Color(0f, 0f, 0f, DimAlpha); // from its full strength, even if another pop-up was opening
+                UiMotion.Pop(screen.Root, _dim);
+            }
+            else UiMotion.Enter(screen.Root, from);
         }
 
         /// <summary>Clears the stack and opens <paramref name="screen"/> as the new bottom screen.</summary>
@@ -180,6 +213,7 @@ namespace IronClash.Client.UI
         {
             while (_stack.Count > 0) CloseTop();
             Open(screen);
+            Arrive(screen, new Vector2(0f, -UiMotion.Slide * 0.6f));
         }
 
         public void Back()
@@ -188,11 +222,14 @@ namespace IronClash.Client.UI
             if (Current == null) return;
             if (!Current.OnBack()) return;
             if (_stack.Count <= 1) { BackAtRoot?.Invoke(); return; }
+            bool fromModal = Current.Modal;
             CloseTop();
             if (Current != null)
             {
                 Current.Root.gameObject.SetActive(true);
                 Current.OnShown();
+                // Back to a screen: it slides in from the left (closing a pop-up leaves the screen under it as it was)
+                if (!fromModal) Arrive(Current, new Vector2(-UiMotion.Slide, 0f));
             }
             Apply();
         }
@@ -270,7 +307,7 @@ namespace IronClash.Client.UI
 
         // ---------- Global overlays ----------
 
-        const float ToastIcon = 60f;
+        const float ToastIcon = 60f, ToastPlateH = 86f, ToastMaxWords = 1500f;
         const float ToastY = -21f; // the top edge: centred on the 110-high top bar
 
         /// <summary>
@@ -280,15 +317,39 @@ namespace IronClash.Client.UI
         public void Toast(string text, string icon = null)
         {
             _toast.text = text;
-            _toast.enabled = _toastPlate.enabled = true;
+            _toast.enabled = _toastPlate.enabled = _toastBack.enabled = true;
             var sprite = icon == null ? null : UiKit.LoadSprite(icon);
-            float words = Mathf.Min(_toast.preferredWidth, 1400f), extra = sprite != null ? ToastIcon + 12f : 0f;
-            _toastPlate.rectTransform.sizeDelta = new Vector2(words + extra + 60f, 68f);
-            _toast.rectTransform.anchoredPosition = new Vector2(extra * 0.5f, ToastY);
+            float extra = sprite != null ? ToastIcon + 12f : 0f;
+            // The room between the player's name and the coin counter: a message never half covers a counter's number
+            // (a long one sets smaller, on up to two lines, instead)
+            float half = _overlay.rect.width * 0.5f, left = -half + 40f, right = half - 40f;
+            if (_topBar != null && _topBar.gameObject.activeInHierarchy)
+            {
+                left = LeftEdge(_name.rectTransform) + Mathf.Max(_name.preferredWidth, _level.preferredWidth) + 30f;
+                right = LeftEdge((RectTransform)_coins.transform.parent) - 30f; // the coin's icon sits over the plate's left end
+            }
+            float room = Mathf.Max(400f, right - left);
+            _toast.resizeTextForBestFit = false;
+            float words = Mathf.Min(_toast.preferredWidth, ToastMaxWords - extra, room - extra - 70f);
+            _toast.resizeTextForBestFit = true;
+            float plate = words + extra + 70f;
+            float cx = Mathf.Clamp(0f, left + plate * 0.5f, Mathf.Max(left + plate * 0.5f, right - plate * 0.5f));
+            _toast.rectTransform.sizeDelta = new Vector2(words + 4f, 68f);
+            _toastPlate.rectTransform.sizeDelta = new Vector2(plate, ToastPlateH);
+            _toastPlate.rectTransform.anchoredPosition = new Vector2(cx, _toastPlate.rectTransform.anchoredPosition.y);
+            _toast.rectTransform.anchoredPosition = new Vector2(cx + extra * 0.5f, ToastY);
             _toastIcon.enabled = sprite != null;
             _toastIcon.sprite = sprite;
-            _toastIcon.rectTransform.anchoredPosition = new Vector2(-(words + extra) * 0.5f + ToastIcon * 0.5f, ToastY - (68f - ToastIcon) * 0.5f);
+            _toastIcon.rectTransform.anchoredPosition = new Vector2(cx - (words + extra) * 0.5f + ToastIcon * 0.5f, ToastY - (68f - ToastIcon) * 0.5f);
             _toastAge = 0f;
+        }
+
+        /// <summary>A rect's left edge in the overlay's coordinates.</summary>
+        float LeftEdge(RectTransform rt)
+        {
+            var corners = new Vector3[4];
+            rt.GetWorldCorners(corners);
+            return _overlay.InverseTransformPoint(corners[0]).x;
         }
 
         /// <summary>A yes/no dialog over everything. Nothing destructive happens without it.</summary>
@@ -304,6 +365,23 @@ namespace IronClash.Client.UI
             msg.text = message;
             UiKit.MakeButton("Cancel", panel, "common.cancel", () => { Destroy(_confirm); _confirm = null; }, new Vector2(0f, 0f), new Vector2(60f, 50f), new Vector2(360f, 100f));
             UiKit.MakeButton("Yes", panel, confirmKey, () => { Destroy(_confirm); _confirm = null; onConfirm?.Invoke(); }, new Vector2(1f, 0f), new Vector2(-60f, 50f), new Vector2(360f, 100f), primary: true);
+            UiMotion.Pop(panel, dim);
+        }
+
+        /// <summary>A message with one button to close it (the phone check, the developer tools' reports).</summary>
+        public void Notice(string title, string message, int fontSize = 30, Vector2? size = null)
+        {
+            var sz = size ?? new Vector2(1200f, 720f);
+            var panel = Modal(sz);
+            var t = UiKit.Label("Title", panel, null, 42, TextAnchor.MiddleLeft, new Vector2(0.5f, 1f), new Vector2(0f, -55f), new Vector2(sz.x - 120f, 64f));
+            t.text = title;
+            t.fontStyle = FontStyle.Bold;
+            var m = UiKit.Label("Message", panel, null, fontSize, TextAnchor.UpperLeft, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(sz.x - 120f, sz.y - 280f));
+            m.text = message;
+            m.resizeTextForBestFit = true;
+            m.resizeTextMinSize = 16;
+            m.resizeTextMaxSize = fontSize;
+            UiKit.MakeButton("Ok", panel, "common.ok", CloseModal, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(360f, 100f), primary: true);
         }
 
         /// <summary>A pop-up panel over the screen, filled by the caller. Back, a tap beside it or <see cref="CloseModal"/> closes it.</summary>
@@ -313,10 +391,11 @@ namespace IronClash.Client.UI
             var dim = UiKit.Img("Modal", _overlay, null, Centre, Vector2.zero, Vector2.zero, raycast: true);
             UiKit.Stretch(dim.rectTransform);
             dim.color = new Color(0f, 0f, 0f, 0.7f);
-            UiKit.Clickable(dim, CloseModal).transition = Selectable.Transition.None;
+            UiKit.Clickable(dim, CloseModal, press: false).transition = Selectable.Transition.None;
             _confirm = dim.gameObject;
             var panel = UiKit.Panel("Panel", dim.rectTransform, Centre, Vector2.zero, size);
             panel.raycastTarget = true; // a tap on the panel itself does not close it
+            UiMotion.Pop(panel.rectTransform, dim);
             return panel.rectTransform;
         }
 
@@ -328,22 +407,26 @@ namespace IronClash.Client.UI
 
         void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) // Android back arrives as Escape
-            {
-                if (_canvas.enabled) Back();
-                else BackInBattle?.Invoke();
-            }
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) PressBack(); // Android back arrives as Escape
             if (_toast.enabled)
             {
-                _toastAge += Time.deltaTime;
+                _toastAge += Time.unscaledDeltaTime;
                 var c = _toast.color;
-                c.a = Mathf.Clamp01((2.6f - _toastAge) / 0.4f);
+                c.a = Mathf.Min(Mathf.Clamp01((2.6f - _toastAge) / 0.4f), Mathf.Clamp01(_toastAge / 0.15f)); // in quickly, out slowly
                 _toast.color = c;
-                _toastPlate.color = new Color(0.03f, 0.04f, 0.06f, 0.92f * c.a);
+                _toastPlate.color = new Color(1f, 1f, 1f, c.a);
                 _toastIcon.color = new Color(1f, 1f, 1f, c.a);
-                if (_toastAge > 2.6f) _toast.enabled = _toastPlate.enabled = _toastIcon.enabled = false;
+                _toastBack.color = new Color(0.07f, 0.08f, 0.1f, c.a);
+                if (_toastAge > 2.6f) _toast.enabled = _toastPlate.enabled = _toastIcon.enabled = _toastBack.enabled = false;
             }
             if (_canvas.enabled) Current?.Tick();
+        }
+
+        /// <summary>The back key (Escape, Android's back, a controller's B; Start in a fight): Back in the menus, pause in a fight.</summary>
+        public void PressBack()
+        {
+            if (_canvas.enabled) Back();
+            else BackInBattle?.Invoke();
         }
 
         void OnDestroy() => LocalPlayer.Changed -= RefreshTopBar;

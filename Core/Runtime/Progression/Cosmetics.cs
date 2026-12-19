@@ -18,7 +18,24 @@ namespace IronClash.Core.Progression
             ("bronze", 0x8C5A2BFF), ("sand", 0xC8B48AFF), ("olive", 0x5A6430FF), ("forest", 0x1F4D2CFF),
             ("teal", 0x1A8C85FF), ("pink", 0xD94F9BFF), ("maroon", 0x4A0F16FF), ("yellow", 0xF2D21BFF),
         };
-        public static readonly string[] Finishes = { "satin", "matte", "metallic" };
+        /// <summary>Body finishes. The last two are mastery finishes, worn only by a robot mastered that far
+        /// (<see cref="FinishRank"/>): candy at Veteran (rank 5), chrome at Master (rank 10).</summary>
+        public static readonly string[] Finishes = { "satin", "matte", "metallic", "candy", "chrome" };
+        /// <summary>The finishes every robot can wear.</summary>
+        public const int OpenFinishes = 3;
+
+        /// <summary>The mastery rank a finish needs on the robot wearing it (0: none).</summary>
+        public static int FinishRank(string finish) => finish == "candy" ? 5 : finish == "chrome" ? Mastery.MaxRank : 0;
+
+        /// <summary>The paint as it goes into a fight: a copy with the robot's mastery rank on it (for the badge), and a mastery
+        /// finish the robot has not earned shown as satin (README Appendix A, 7b).</summary>
+        public static Customisation ForFight(Customisation paint, int rank)
+        {
+            var c = Clean(paint);
+            c.MasteryRank = Math.Max(0, Math.Min(Mastery.MaxRank, rank));
+            if (FinishRank(c.FinishId) > c.MasteryRank) c.FinishId = Finishes[0];
+            return c;
+        }
         public static readonly string[] Patterns = { "none", "racing", "chevrons", "hazard", "flames", "camo", "tiger", "checker", "lightning", "splatter", "hexes" };
         /// <summary>In the order of the sticker sheet (ArtSource/tools/make_paint_art.py).</summary>
         public static readonly string[] Stickers =
@@ -61,6 +78,11 @@ namespace IronClash.Core.Progression
                 PatternId = Array.IndexOf(Patterns, c.PatternId) >= 0 ? c.PatternId : Patterns[0],
                 NumberPlate = Number(c.NumberPlate),
                 PoseId = Array.IndexOf(Poses, c.PoseId) >= 0 ? c.PoseId : Poses[0],
+                GlowId = Flair.Glows[Flair.GlowIndex(c.GlowId)].Id,
+                TrailId = Flair.Trails[Flair.TrailIndex(c.TrailId)].Id,
+                FlagId = Flair.Flags[Flair.FlagIndex(c.FlagId)].Id,
+                HornId = Flair.Horns[Flair.HornIndex(c.HornId)].Id,
+                MasteryRank = Math.Max(0, Math.Min(Mastery.MaxRank, c.MasteryRank)),
             };
             for (int i = 0; i < StickerSlots; i++)
                 r.DecalIds[i] = c.DecalIds != null && i < c.DecalIds.Length && Array.IndexOf(Stickers, c.DecalIds[i]) >= 0 ? c.DecalIds[i] : "";
@@ -74,12 +96,21 @@ namespace IronClash.Core.Progression
             {
                 SecondaryColor = Colours[next(Colours.Length)].Rgba,
                 AccentColor = Colours[next(2)].Rgba, // dark, so the corner colour stays strong
-                FinishId = Finishes[next(Finishes.Length)],
+                FinishId = Finishes[next(OpenFinishes)],
                 PatternId = Patterns[next(Patterns.Length)],
                 NumberPlate = next(3) == 0 ? "" : (1 + next(99)).ToString(),
                 PoseId = Poses[next(Poses.Length)],
             };
             for (int i = 0; i < StickerSlots; i++) c.DecalIds[i] = next(2) == 0 ? "" : Stickers[next(Stickers.Length)];
+            // Some bots show off flair too, so players see what can be earned
+            if (next(3) == 0) c.GlowId = Flair.Glows[1 + next(Flair.Glows.Length - 1)].Id;
+            if (next(3) == 0) c.TrailId = Flair.Trails[1 + next(Flair.Trails.Length - 1)].Id;
+            if (next(3) == 0) c.FlagId = Flair.Flags[1 + next(Flair.Flags.Length - 1)].Id;
+            // and every bot has a horn, half of them one that has to be earned
+            c.HornId = next(2) == 0 ? Flair.DefaultHorn : Flair.Horns[2 + next(Flair.Horns.Length - 2)].Id;
+            // Half the bots have put some time into their robot (up to Veteran), and a Veteran may wear candy
+            c.MasteryRank = next(2) == 0 ? 0 : 1 + next(6);
+            if (c.MasteryRank >= FinishRank("candy") && next(3) == 0) c.FinishId = "candy";
             return c;
         }
 
@@ -88,12 +119,17 @@ namespace IronClash.Core.Progression
             var c = Clean(paint);
             w.U8(ColourIndex(c.SecondaryColor, 0));
             w.U8(ColourIndex(c.AccentColor, 1));
-            w.U8(Array.IndexOf(Finishes, c.FinishId));
+            w.U8(FinishRank(c.FinishId) > c.MasteryRank ? 0 : Array.IndexOf(Finishes, c.FinishId));
             w.U8(Array.IndexOf(Patterns, c.PatternId));
             for (int i = 0; i < StickerSlots; i++) w.U8(Array.IndexOf(Stickers, c.DecalIds[i]) + 1);
             w.U8(c.NumberPlate.Length);
             w.U16(c.NumberPlate == "" ? 0 : int.Parse(c.NumberPlate));
             w.U8(Array.IndexOf(Poses, c.PoseId));
+            w.U8(Flair.GlowIndex(c.GlowId));
+            w.U8(Flair.TrailIndex(c.TrailId));
+            w.U8(Flair.FlagIndex(c.FlagId));
+            w.U8(c.MasteryRank);
+            w.U8(Flair.HornIndex(c.HornId));
         }
 
         public static Customisation Read(ByteReader r)
@@ -116,6 +152,12 @@ namespace IronClash.Core.Progression
             if (number.Length > digits) r.Fail();
             else c.NumberPlate = number;
             c.PoseId = Poses[r.Upto(Poses.Length - 1)];
+            c.GlowId = Flair.Glows[r.Upto(Flair.Glows.Length - 1)].Id;
+            c.TrailId = Flair.Trails[r.Upto(Flair.Trails.Length - 1)].Id;
+            c.FlagId = Flair.Flags[r.Upto(Flair.Flags.Length - 1)].Id;
+            c.MasteryRank = r.Upto(Mastery.MaxRank);
+            c.HornId = Flair.Horns[r.Upto(Flair.Horns.Length - 1)].Id;
+            if (FinishRank(c.FinishId) > c.MasteryRank) r.Fail(); // a mastery finish on a robot not mastered that far
             return c;
         }
 
@@ -123,7 +165,7 @@ namespace IronClash.Core.Progression
         public static string Key(Customisation paint)
         {
             var c = Clean(paint);
-            return string.Join(",", new List<string> { c.SecondaryColor.ToString("x"), c.AccentColor.ToString("x"), c.FinishId, c.PatternId, string.Join("/", c.DecalIds), c.NumberPlate });
+            return string.Join(",", new List<string> { c.SecondaryColor.ToString("x"), c.AccentColor.ToString("x"), c.FinishId, c.PatternId, string.Join("/", c.DecalIds), c.NumberPlate, c.GlowId, c.TrailId, c.FlagId, c.HornId });
         }
     }
 }

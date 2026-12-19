@@ -158,6 +158,7 @@ namespace IronClash.Core.Combat
             if (!s.Training) s.PhaseTimer -= Dt;
             var rs = s.Robots;
             if (!Duel(s)) Rumble.Arrivals(s);
+            if (s.Rumble?.Boss != null) BossBrawl.Tick(s);
 
             foreach (var r in rs) if (r.InPlay) UpdateTimers(r);
             foreach (var r in rs) if (r.InPlay) Malfunctions.Tick(s, r);
@@ -185,7 +186,7 @@ namespace IronClash.Core.Combat
             {
                 // The dummy is bolted to the floor: it cannot be shoved into a hazard, so its damage is the player's own
                 r1.Pos = r1.Home;
-                r1.Heading = r1.HomeHeading;
+                if (!s.Sparring) r1.Heading = r1.HomeHeading; // the sparring dummy turns to face the player
                 r1.Vel = r1.Knock = Vec2.Zero;
                 Unstick(s.Arena, r0, r1, true);
                 TrainingRepair(r0);
@@ -196,10 +197,15 @@ namespace IronClash.Core.Combat
             bool d0 = r0.Health <= 0f, d1 = r1.Health <= 0f;
             if (d0 || d1)
             {
-                if (d0) Disable(s, r0);
-                if (d1) Disable(s, r1);
+                if (d0 && !r0.Fell) Disable(s, r0);
+                if (d1 && !r1.Fell) Disable(s, r1);
                 if (d0 && d1)
                     EndMatch(s, -1, WinReason.Draw);
+                else if (s.SkipFinalBlow || r0.Fell || r1.Fell) // into the pit: nothing left on the floor to finish
+                {
+                    s.Loser = d0 ? 0 : 1;
+                    EndMatch(s, d0 ? 1 : 0, WinReason.Destroyed);
+                }
                 else
                 {
                     s.Winner = d0 ? 1 : 0;
@@ -361,7 +367,7 @@ namespace IronClash.Core.Combat
 
         static float Grip(RobotSim r) => r.Def.Drive switch
         {
-            DriveType.Treads => 9f,
+            DriveType.Treads or DriveType.HeavyWheels => 9f, // big tyres bite like treads did
             DriveType.Hover => 3f,
             _ => 6f
         };
@@ -370,7 +376,7 @@ namespace IronClash.Core.Combat
         {
             var move = new Vec2(input.MoveX, input.MoveY).ClampLength(1f);
             bool stunned = r.StunTimer > 0f || Malfunctions.PowerCut(r);
-            if (stunned) move = Vec2.Zero;
+            if (stunned || BossBrawl.Rooted(s, r)) move = Vec2.Zero;
 
             float mag = move.Length;
             if (mag > 0.1f)
@@ -425,7 +431,7 @@ namespace IronClash.Core.Combat
 
         static void Weapons(MatchState s, RobotSim me, InputCmd input, Pose? seen)
         {
-            bool stunned = me.StunTimer > 0f || Malfunctions.PowerCut(me);
+            bool stunned = me.StunTimer > 0f || Malfunctions.PowerCut(me) || BossBrawl.Rooted(s, me);
             UseWeapon(s, me, me.Primary, !stunned && input.Has(InputButtons.Primary), seen);
             // Every add-on weapon fires on the Secondary button; each keeps its own reach, cooldown and energy cost.
             foreach (var w in me.AddOnWeapons)
@@ -587,7 +593,7 @@ namespace IronClash.Core.Combat
         {
             zone = exposed ? HitZone.Rear : ZoneOf(at, from);
             absorbed = 0f;
-            if (target.Disabled || raw <= 0f) return 0f;
+            if (target.Disabled || raw <= 0f || target.RuleDamage <= 0f) return 0f; // Push Out: nothing hurts, shields included
             raw *= target.Def.Zones.For(zone);
             var shield = target.ShieldFor(zone);
             if (shield != null)
@@ -617,6 +623,9 @@ namespace IronClash.Core.Combat
             return dealt;
         }
 
+        /// <summary>A blow from <paramref name="attacker"/> that armour does not soften (the Titan's slam). Returns the damage dealt.</summary>
+        internal static float Strike(RobotSim attacker, RobotSim target, float raw) => ApplyDamage(attacker, target, raw, 1f, false);
+
         /// <summary>Applies armour and records statistics. Returns the damage actually dealt. Undirected: burn and hazards.</summary>
         static float ApplyDamage(RobotSim attacker, RobotSim target, float raw, float pierce, bool environment)
         {
@@ -638,6 +647,7 @@ namespace IronClash.Core.Combat
         {
             var dir = (target.Pos - from.Pos).Normalized;
             target.Knock += dir * (impact * (1f - Gyro(target)) * target.RuleKnock * 100f / MathF.Max(1f, target.Stats.Stability * Malfunctions.StabilityScale(target)));
+            if (target.TouchCredit && impact > 0f && from.Team != target.Team) { target.LastHitBy = from.Slot; target.SinceHitBy = 0f; }
         }
 
         /// <summary>Spike Lance: the damage share for a strike, from <see cref="SimConstants.ChargeStandstill"/> standing
@@ -809,12 +819,15 @@ namespace IronClash.Core.Combat
 
             const float restitution = 0.25f;
             float j = (1f + restitution) * approach / invSum;
-            b.Knock += n * (j * invB * MathF.Sqrt(a.Stats.Strength / MathF.Max(1f, b.Stats.Stability)));
-            a.Knock -= n * (j * invA * MathF.Sqrt(b.Stats.Strength / MathF.Max(1f, a.Stats.Stability)));
+            b.Knock += n * (j * invB * MathF.Sqrt(a.Stats.Strength / MathF.Max(1f, b.Stats.Stability)) * b.RuleShove);
+            a.Knock -= n * (j * invA * MathF.Sqrt(b.Stats.Strength / MathF.Max(1f, a.Stats.Stability)) * a.RuleShove);
 
             // Ramming damage: each robot hurts the other in proportion to its own closing speed and strength.
             float sa = Vec2.Dot(va, n), sb = Vec2.Dot(vb, -n);
             bool foes = a.Team != b.Team; // team-mates bump but do not hurt each other
+            // Push Out: whoever drove into the other gets the credit if it then goes over the edge
+            if (foes && b.TouchCredit && sa > 0.5f) { b.LastHitBy = a.Slot; b.SinceHitBy = 0f; }
+            if (foes && a.TouchCredit && sb > 0.5f) { a.LastHitBy = b.Slot; a.SinceHitBy = 0f; }
             float toB = foes ? MathF.Max(0f, sa - 2.5f) * a.Stats.Strength * 0.1f : 0f;
             float toA = foes ? MathF.Max(0f, sb - 2.5f) * b.Stats.Strength * 0.1f : 0f;
             if (toB > 0f) Hit(s, a, b, toB, 0f, a.Pos, Pose.Of(b), out _, out _);
@@ -884,6 +897,8 @@ namespace IronClash.Core.Combat
             float into = 0f;
             if (at.X != r.Pos.X) into = MathF.Max(into, before.X * MathF.Sign(at.X - r.Pos.X));
             if (at.Y != r.Pos.Y) into = MathF.Max(into, before.Y * MathF.Sign(at.Y - r.Pos.Y));
+            var pushed = at - r.Pos; // a corner wall of the octagon pushes back along its own facing
+            if (s.Arena.Octagon && pushed.LengthSq > 1e-8f) into = MathF.Max(into, Vec2.Dot(before, pushed.Normalized));
             if (into < SimConstants.WallSlamSpeed) return;
             var attacker = Duel(s) ? s.Robots[1 - r.Slot] : r.WallSlamBy >= 0 ? s.Robots[r.WallSlamBy] : null;
             if (attacker == null) return;
@@ -911,14 +926,55 @@ namespace IronClash.Core.Combat
             if (r.Pos.X < nx - h) { r.Pos.X = nx - h; if (r.Knock.X < 0) r.Knock.X *= -0.4f; if (r.Vel.X < 0) r.Vel.X = 0; }
             if (r.Pos.Y > h - py) { r.Pos.Y = h - py; if (r.Knock.Y > 0) r.Knock.Y *= -0.4f; if (r.Vel.Y > 0) r.Vel.Y = 0; }
             if (r.Pos.Y < ny - h) { r.Pos.Y = ny - h; if (r.Knock.Y < 0) r.Knock.Y *= -0.4f; if (r.Vel.Y < 0) r.Vel.Y = 0; }
+            if (!arena.Octagon) return;
+            // The octagon's four corner walls, the same way: stop at the wall, bounce part of the knockback off it
+            for (int k = 0; k < 4; k++)
+            {
+                var n = new Vec2((k & 1) == 0 ? ArenaDef.Diagonal : -ArenaDef.Diagonal, (k & 2) == 0 ? ArenaDef.Diagonal : -ArenaDef.Diagonal);
+                float reach = 0f;
+                for (int i = 0; i < Hull.Count(r.Def); i++)
+                {
+                    var b = Hull.Box(r, i);
+                    reach = MathF.Max(reach, Vec2.Dot(b.C - r.Pos, n) + b.Extent(n));
+                }
+                float over = Vec2.Dot(r.Pos, n) - (h - reach);
+                if (over <= 0f) continue;
+                r.Pos = r.Pos - n * over;
+                float kn = Vec2.Dot(r.Knock, n);
+                if (kn > 0f) r.Knock = r.Knock - n * (kn * 1.4f);
+                float vn = Vec2.Dot(r.Vel, n);
+                if (vn > 0f) r.Vel = r.Vel - n * vn;
+            }
         }
 
         static void Hazards(MatchState s, RobotSim r)
         {
+            if (s.Rumble?.Melt != null)
+            {
+                // Meltdown: molten floor burns straight through armour, and sets the robot alight for a moment
+                float heat = Meltdown.Heat(s, r);
+                if (heat > 0f)
+                {
+                    float dealt = ApplyDamage(null, r, heat, 1f, true);
+                    r.Tally.Hazards += dealt;
+                    Malfunctions.AddWear(s, r, PartSlot.Drive, dealt);
+                    Ignite(r, 0.8f, 10f, true);
+                    if (r.HazardEventTimer <= 0f)
+                    {
+                        r.HazardEventTimer = 0.15f;
+                        s.Emit(new SimEvent { Type = SimEventType.HazardHit, Robot = r.Slot, Amount = dealt, Position = r.Pos, Hazard = HazardType.FlameVent });
+                    }
+                }
+            }
             foreach (var h in s.Arena.Hazards)
             {
                 var phase = h.PhaseAt(s.FightTime);
-                if (phase != HazardPhase.Active || !h.Contains(r.Pos, r.Radius, s.Arena.HalfSize)) continue;
+                if (h.Type == HazardType.Pit)
+                {
+                    if (phase == HazardPhase.Active && !r.Disabled && Vec2.Distance(r.Pos, h.Center) < h.Radius) IntoThePit(s, r);
+                    continue;
+                }
+                if (phase != HazardPhase.Active || !h.Contains(r.Pos, r.Radius, s.Arena)) continue;
 
                 float dealt = ApplyDamage(null, r, h.DamagePerSecond * Dt, 0f, true);
                 r.Tally.Hazards += dealt;
@@ -929,13 +985,41 @@ namespace IronClash.Core.Combat
                     r.Knock += away * (h.Push * Dt * 100f / MathF.Max(1f, r.Stats.Stability));
                 }
                 if (h.Type == HazardType.FlameVent) Ignite(r, 1.5f, 20f, true);
-                if (h.Type == HazardType.ElectricZone && r.StunTimer <= 0f) r.StunTimer = 0.3f;
+                if ((h.Type == HazardType.ElectricZone || h.Type == HazardType.Hammer) && r.StunImmunity <= 0f)
+                {
+                    // One jolt a discharge (or a slam): still for a moment while the throw carries it off, then immune for the rest
+                    float jolt = h.Type == HazardType.Hammer ? Arenas.HammerJolt : Arenas.ElectricJolt;
+                    r.StunTimer = MathF.Max(r.StunTimer, jolt);
+                    r.StunImmunity = jolt + h.ActiveSeconds;
+                }
                 if (r.HazardEventTimer <= 0f)
                 {
                     r.HazardEventTimer = 0.15f;
                     s.Emit(new SimEvent { Type = SimEventType.HazardHit, Robot = r.Slot, Amount = dealt, Position = r.Pos, Hazard = h.Type });
                 }
             }
+        }
+
+        /// <summary>
+        /// The Cage's pit: a robot whose middle goes over the open hole falls in and is out of the fight (the other robot wins
+        /// at once, with no Final Blow). In training it is lifted straight back to where it started instead; only duels have a pit.
+        /// </summary>
+        static void IntoThePit(MatchState s, RobotSim r)
+        {
+            if (s.Training)
+            {
+                r.Pos = r.Home;
+                r.Heading = r.HomeHeading;
+                r.Vel = r.Knock = Vec2.Zero;
+                return;
+            }
+            if (!Duel(s)) return;
+            r.Fell = true;
+            r.Health = 0f;
+            r.Disabled = true;
+            r.Vel = r.Knock = Vec2.Zero;
+            var other = s.Robots[1 - r.Slot];
+            s.Emit(new SimEvent { Type = SimEventType.Eliminated, Robot = r.Slot, Other = other.Slot, Amount = 2, Position = r.Pos, Zone = HitZone.Rear });
         }
 
         /// <summary>Time spent pressing the opponent (in a rumble the nearest one): close, and driving at them. Used for timeout scoring.</summary>

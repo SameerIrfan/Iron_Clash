@@ -13,7 +13,7 @@ namespace IronClash.Client.UI.Screens
     /// <summary>Art names shared by the screens.</summary>
     public static class Art
     {
-        public static string Key(RobotDef r) => r.Name.Replace(" ", "").ToLowerInvariant();
+        public static string Key(RobotDef r) => (r.Base ?? r).Name.Replace(" ", "").ToLowerInvariant(); // a Titan uses its robot's art
         /// <summary>The owner's 768 px selection picture of a robot in a corner colour ("red" or "blue").</summary>
         public static string Robot(RobotDef r, string colour) => $"Select_{Key(r)}_{colour}";
         /// <summary>The add-on weapon's inventory picture; shields have none yet (requested in README.md, Appendix E).</summary>
@@ -71,6 +71,46 @@ namespace IronClash.Client.UI.Screens
     /// <summary>Home (approved layout): the selected robot in 3D centre stage, big PLAY bottom-right, every hub screen one tap away.</summary>
     public sealed class HomeScreen : UiScreen
     {
+        /// <summary>
+        /// The welcome-back pop-up: how long the player was away, the crew's gift with each reward's icon, and the robots
+        /// the crew repaired meanwhile.
+        /// </summary>
+        void ShowWelcome(LocalPlayer.WelcomeGift gift)
+        {
+            var panel = Router.Modal(new Vector2(1040f, 600f));
+            var title = UiKit.Label("Title", panel, null, 48, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(940f, 70f));
+            title.text = string.IsNullOrEmpty(LocalPlayer.Data.Name) ? L.T("welcome.title_plain") : L.T("welcome.title", LocalPlayer.Data.Name);
+            title.fontStyle = FontStyle.Bold;
+            title.color = UiKit.Hazard;
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 30;
+            title.resizeTextMaxSize = title.fontSize;
+            UiKit.Label("Away", panel, null, 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(940f, 44f)).text = L.T("welcome.away", gift.DaysAway);
+            // The gift, side by side
+            int n = gift.Rewards.Count;
+            const float cell = 230f;
+            for (int i = 0; i < n; i++)
+            {
+                var r = gift.Rewards[i];
+                var card = UiKit.Img("Gift" + i, panel, "Slice_tab", new Vector2(0.5f, 1f), new Vector2((i - (n - 1) / 2f) * (cell + 16f), -200f), new Vector2(cell, 190f)).rectTransform;
+                UiKit.Img("Icon", card, Hub.CurrencyIcon(r.Currency), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(80f, 80f));
+                var amount = UiKit.Label("Amount", card, null, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 46f), new Vector2(cell - 20f, 40f));
+                amount.text = "+" + r.Amount.ToString("N0");
+                amount.fontStyle = FontStyle.Bold;
+                var what = UiKit.Label("What", card, null, 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(cell - 24f, 30f));
+                what.text = Hub.CurrencyName(r.Currency, r.Amount);
+                what.color = UiKit.Muted;
+                what.resizeTextForBestFit = true;
+                what.resizeTextMinSize = 14;
+                what.resizeTextMaxSize = what.fontSize;
+            }
+            var repaired = UiKit.Label("Repaired", panel, null, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -404f), new Vector2(940f, 44f));
+            repaired.text = gift.Repaired == 0 ? L.T("welcome.ready") : gift.Repaired == 1 ? L.T("welcome.repaired_one") : L.T("welcome.repaired", gift.Repaired);
+            repaired.color = UiKit.Muted;
+            UiKit.MakeButton("WelcomeOk", panel, "welcome.go", Router.CloseModal, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(420f, 100f), "Icon_play", primary: true);
+            GameAudio.Play("crowd_cheer", 0.4f);
+        }
+
         public override string Background => "Bg_title";
         public override Vector2? Showcase => new Vector2(0.5f, 0.42f);
 
@@ -80,6 +120,8 @@ namespace IronClash.Client.UI.Screens
         public override void Build()
         {
             Hub.Clear(Root);
+            // Back after days away: the crew's gift (paid and the robots repaired before the screen shows them)
+            var welcome = LocalPlayer.Data.TutorialDone ? LocalPlayer.Welcome() : null;
             UiKit.Img("Logo", Root, "Logo", new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(360f, 186f));
 
             // Hub screens: four down each side
@@ -92,7 +134,19 @@ namespace IronClash.Client.UI.Screens
             Nav(6, "nav.shop", "Icon_shop", () => Router.Push(new ShopScreen()));
             var daily = Nav(7, "nav.daily", "Icon_trophy", () => Router.Push(new DailyRewardsScreen()));
             Nav(8, "nav.friends", "Icon_friends", () => Router.Push(new FriendsScreen()));
-            Nav(9, "nav.profile", "Icon_leaderboards", () => Router.Push(new ProfileScreen()));
+            var profile = Nav(9, "nav.profile", "Icon_leaderboards", () => Router.Push(new ProfileScreen()));
+            if (LocalPlayer.CollectionWaiting > 0) Badge(profile, "!"); // a Collection prize to claim
+            // The inbox, under the left column: letters from the crew chief and the rivals
+            LocalPlayer.CheckMail();
+            var inbox = (RectTransform)UiKit.MakeButton("Nav10", Root, "nav.inbox", () => Router.Push(new InboxScreen()), new Vector2(0f, 1f), new Vector2(40f, -150f - 5 * 104f),
+                new Vector2(380f, 92f), "Icon_mail").transform;
+            int mail = LocalPlayer.InboxWaiting;
+            if (mail > 0) Badge(inbox, mail.ToString());
+            // The weekend event, under the right column (README 7k): "!" while one runs with goals still to reach
+            var live = IronClash.Core.Matchmaking.Weekend.Now(LocalPlayer.Now);
+            var weekend = (RectTransform)UiKit.MakeButton("Nav11", Root, "nav.weekend", () => Router.Push(new WeekendScreen()), new Vector2(1f, 1f), new Vector2(-40f, -150f - 5 * 104f),
+                new Vector2(380f, 92f), "Icon_flag").transform;
+            if (live != null && LocalPlayer.WeekendNow.Paid < live.Goals.Length) Badge(weekend, "!");
 
             // Badges: a reward waiting, a robot being repaired
             var login = LocalPlayer.Data.Login;
@@ -102,17 +156,22 @@ namespace IronClash.Client.UI.Screens
 
             // The robot under the spotlight
             var me = LocalPlayer.SelectedRobot;
-            var info = UiKit.Label("Robot", Root, null, 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 170f), new Vector2(900f, 56f));
+            var info = UiKit.Label("Robot", Root, null, 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(900f, 56f));
             info.text = me.Def.Name;
             info.fontStyle = FontStyle.Bold;
             if (LocalPlayer.InRepair(me))
             {
-                var rep = UiKit.Label("Repair", Root, "home.in_repair", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 222f), new Vector2(900f, 36f));
+                var rep = UiKit.Label("Repair", Root, "home.in_repair", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 248f), new Vector2(900f, 36f));
                 rep.color = UiKit.Hazard;
             }
-            var sub = UiKit.Label("RobotSub", Root, "home.robot_line", 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 122f), new Vector2(900f, 40f),
-                Art.TierName(me.Def.Tier), me.Level + 1, Mathf.RoundToInt(me.Condition * 100f)); // players count levels from 1
+            var sub = UiKit.Label("RobotSub", Root, "home.robot_line", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 118f), new Vector2(440f, 74f),
+                Art.TierName(me.Def.Tier), me.Level + 1, Mathf.RoundToInt(me.Condition * 100f), MasteryUi.Line(me.DefId)); // players count levels from 1
             sub.color = UiKit.Muted;
+            // Two short lines under the name, narrow enough to stay clear of the guide card at the bottom left
+            sub.resizeTextForBestFit = true;
+            sub.resizeTextMinSize = 18;
+            sub.resizeTextMaxSize = sub.fontSize;
+            sub.verticalOverflow = VerticalWrapMode.Truncate;
             UiKit.MakeButton("ChangeRobot", Root, "home.change_robot", () => Router.Push(new GarageScreen()), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(320f, 72f));
 
             UiKit.MakeButton("Play", Root, "nav.play", () => Router.Push(new ModeSelectScreen()), BottomRight, new Vector2(-40f, 40f), new Vector2(520f, 170f), "Icon_play", primary: true);
@@ -131,7 +190,23 @@ namespace IronClash.Client.UI.Screens
                 hint.color = UiKit.TextColour;
                 Art.IconBefore(hint, Art.Challenge(c.Rule), 40f);
             }
+            if (LocalPlayer.Data.TutorialDone)
+            {
+                // The Gauntlet: a run waiting for its next round, or this week's top prize still to win
+                var g = LocalPlayer.Gauntlet;
+                bool running = Gauntlet.Running(g) && LocalPlayer.GauntletRobot != null;
+                bool prize = !Gauntlet.MilestonePaid(g, Gauntlet.MilestoneCount - 1);
+                if (running || prize)
+                {
+                    var top = Gauntlet.MilestoneReward(Gauntlet.MilestoneCount - 1);
+                    var hint = UiKit.Label("Gauntlet", Root, null, 24, TextAnchor.MiddleCenter, BottomRight, new Vector2(-40f, 292f), new Vector2(520f, 36f));
+                    hint.text = running ? L.T("home.gauntlet_running", g.Round, Gauntlet.Rounds) : L.T("home.gauntlet_prize", top.Amount, Hub.CurrencyName(top.Currency));
+                    hint.color = running ? UiKit.Hazard : UiKit.TextColour;
+                    if (running) hint.fontStyle = FontStyle.Bold;
+                }
+            }
             GuideCard.Add(this, 700f);
+            if (welcome != null) ShowWelcome(welcome);
         }
 
         RectTransform Nav(int i, string key, string icon, System.Action go)
@@ -163,13 +238,20 @@ namespace IronClash.Client.UI.Screens
     public sealed class ModeSelectScreen : UiScreen
     {
         public override string Background => "Bg_title";
-        public override string TitleKey => "mode.title";
+        public override string TitleKey => _brawls ? "mode.brawls" : "mode.title";
+
+        /// <summary>The Brawls page: the four crowd modes, every robot for itself, a card each.</summary>
+        readonly bool _brawls;
+
+        public ModeSelectScreen(bool brawls = false) { _brawls = brawls; }
 
         public override void Build()
         {
-            var t = UiKit.Label("Title", Root, "mode.title", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(1200f, 70f));
+            var t = UiKit.Label("Title", Root, _brawls ? "mode.brawls" : "mode.title", 52, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(1200f, 70f));
             t.fontStyle = FontStyle.Bold;
-            // Five cards across: Quick Match, the daily challenge, Scrap Rumble, Practice, Ranked
+            if (_brawls) { BuildBrawls(); return; }
+            // Five cards across: Quick Match, the daily challenge, Brawls (the four crowd modes), Boss Brawl, the Gauntlet.
+            // Ranked (after launch) is a line under the title; Practice is a button in the bottom-left corner
             var quick = Card(-2f * Step, "mode.quick_match", "mode.quick_match.desc", "mode.quick_match.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) Router.Push(new SearchingScreen()); }, true,
                 Mathf.RoundToInt(MatchRewards.BotShare * 100f));
             if (Milestones.FirstWinOpen(LocalPlayer.Data.FirstWinDay, LocalPlayer.Now))
@@ -178,34 +260,151 @@ namespace IronClash.Client.UI.Screens
                 bonus.color = UiKit.Hazard;
                 bonus.fontStyle = FontStyle.Bold;
             }
-            ChallengeCard(-Step);
-            var rumble = Card(0f, "mode.rumble", "mode.rumble.desc", "mode.rumble.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.RumbleSetup(), MatchMode.Rumble); },
+            ChallengeCard(-1f * Step);
+            BrawlsCard(0f);
+            BossCard(1f * Step);
+            GauntletCard(2f * Step);
+            UiKit.MakeButton("Practice", Root, "mode.practice", () => Router.Push(new PracticeSetupScreen()), new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(420f, 100f), "Icon_play");
+            var ranked = UiKit.Label("Ranked", Root, "mode.ranked_line", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -214f), new Vector2(1200f, 36f));
+            ranked.color = UiKit.Muted;
+            Art.IconBefore(ranked, "Icon_lock", 30f);
+            CircuitBar();
+            UiKit.MakeButton("Calendar", Root, "mode.calendar", () => Router.Push(new CalendarScreen()), TopRight, new Vector2(-40f, -116f), new Vector2(330f, 84f), "Icon_calendar");
+            // Skill trials (README 7j), across from the calendar, with how many golds are won
+            var trials = UiKit.MakeButton("Trials", Root, "mode.trials", () => Router.Push(new TrialsScreen()), TopLeft, new Vector2(40f, -116f), new Vector2(330f, 84f), "Icon_medal_gold");
+            trials.GetComponentInChildren<Text>().text = L.T("mode.trials_golds", IronClash.Core.Progression.Trials.Golds(LocalPlayer.Data.Trials), IronClash.Core.Progression.Trials.All.Length);
+            if (JoinScreen.Available)
+                UiKit.MakeButton("Local", Root, "mode.local", () => Router.Push(new JoinScreen()), new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(420f, 100f));
+        }
+
+        /// <summary>The Brawls page: Scrap Rumble, King of the Hill, Push Out and Meltdown, with what first place pays.</summary>
+        void BuildBrawls()
+        {
+            var sub = UiKit.Label("Sub", Root, "mode.brawls.sub", 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -214f), new Vector2(1400f, 36f));
+            sub.color = UiKit.Muted;
+            var rumble = Card(-1.5f * Step, "mode.rumble", "mode.rumble.desc", "mode.rumble.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.RumbleSetup(), MatchMode.Rumble); },
                 true, GameFlow.RumbleSize, Mathf.RoundToInt(new IronClash.Core.Combat.RumbleRules().EntryInterval));
             var pays = Hub.Small(rumble, L.T("mode.rumble.pays", IronClash.Core.Combat.Rumble.FirstCoins, IronClash.Core.Combat.Rumble.KnockoutCoins), 22,
                 new Vector2(0.5f, 0f), new Vector2(0f, 186f), new Vector2(W - 30f, 60f), UiKit.Hazard);
             pays.fontStyle = FontStyle.Bold;
-            Card(Step, "mode.practice", "mode.practice.desc", "mode.practice.go", () => Router.Push(new PracticeSetupScreen()), true);
-            Card(2f * Step, "mode.ranked", "mode.ranked.desc", "mode.ranked_locked", null, false);
-            if (JoinScreen.Available)
-                UiKit.MakeButton("Local", Root, "mode.local", () => Router.Push(new JoinScreen()), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(560f, 100f));
+            SpotlightTag(rumble, MatchMode.Rumble);
+            var hill = Card(-0.5f * Step, "mode.hill", "mode.hill.desc", "mode.hill.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.HillSetup(), MatchMode.Hill); },
+                true, IronClash.Core.Combat.Hill.Robots, Mathf.RoundToInt(new IronClash.Core.Combat.HillRules().Target));
+            var hillPays = Hub.Small(hill, L.T("mode.hill.pays", IronClash.Core.Combat.Hill.FirstCoins, IronClash.Core.Combat.Hill.KnockoutCoins), 22,
+                new Vector2(0.5f, 0f), new Vector2(0f, 186f), new Vector2(W - 30f, 60f), UiKit.Hazard);
+            hillPays.fontStyle = FontStyle.Bold;
+            SpotlightTag(hill, MatchMode.Hill);
+            var push = Card(0.5f * Step, "mode.push", "mode.push.desc", "mode.push.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.PushSetup(), MatchMode.PushOut); },
+                true, IronClash.Core.Combat.PushOut.Robots, new IronClash.Core.Combat.PushRules().Target);
+            var pushPays = Hub.Small(push, L.T("mode.push.pays", IronClash.Core.Combat.PushOut.FirstCoins, IronClash.Core.Combat.PushOut.RingOutCoins), 22,
+                new Vector2(0.5f, 0f), new Vector2(0f, 186f), new Vector2(W - 30f, 60f), UiKit.Hazard);
+            pushPays.fontStyle = FontStyle.Bold;
+            SpotlightTag(push, MatchMode.PushOut);
+            var melt = Card(1.5f * Step, "mode.melt", "mode.melt.desc", "mode.melt.go", () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.MeltdownSetup(), MatchMode.Meltdown); },
+                true, IronClash.Core.Combat.Meltdown.Robots);
+            var meltPays = Hub.Small(melt, L.T("mode.melt.pays", IronClash.Core.Combat.Meltdown.FirstCoins, IronClash.Core.Combat.Meltdown.KnockoutCoins), 22,
+                new Vector2(0.5f, 0f), new Vector2(0f, 186f), new Vector2(W - 30f, 60f), UiKit.Hazard);
+            meltPays.fontStyle = FontStyle.Bold;
+            SpotlightTag(melt, MatchMode.Meltdown);
         }
 
-        /// <summary>A card's width and the distance between card centres.</summary>
-        const float W = 352f, Step = 366f;
+        /// <summary>Brawls: the four crowd modes behind one card, and the most first place pays in any of them.</summary>
+        void BrawlsCard(float x)
+        {
+            var card = Card(x, "mode.brawls", "mode.brawls.desc", "mode.brawls.go", () => Router.Push(new ModeSelectScreen(brawls: true)), true);
+            long top = System.Math.Max(System.Math.Max(IronClash.Core.Combat.Rumble.FirstCoins, IronClash.Core.Combat.Hill.FirstCoins),
+                System.Math.Max(IronClash.Core.Combat.PushOut.FirstCoins, IronClash.Core.Combat.Meltdown.FirstCoins));
+            var pays = Hub.Small(card, L.T("mode.brawls.pays", top), 20, new Vector2(0.5f, 0f), new Vector2(0f, 176f), new Vector2(W - 30f, 48f), UiKit.Muted);
+            Fit(pays, 15);
+            var spot = Hub.Small(card, L.T("mode.spotlight_line", L.T(SpotlightKey(EventCalendar.SpotlightToday(LocalPlayer.Now))), EventCalendar.SpotlightPercent), 22,
+                new Vector2(0.5f, 0f), new Vector2(0f, 222f), new Vector2(W - 30f, 64f), UiKit.Hazard);
+            spot.fontStyle = FontStyle.Bold;
+            Fit(spot, 15);
+        }
+
+        static string SpotlightKey(MatchMode m) => m == MatchMode.Rumble ? "mode.rumble" : m == MatchMode.Hill ? "mode.hill" : m == MatchMode.PushOut ? "mode.push" : "mode.melt";
+
+        /// <summary>The Brawls page: the brawl in today's spotlight says so on its card.</summary>
+        void SpotlightTag(RectTransform card, MatchMode m)
+        {
+            if (!EventCalendar.IsSpotlight(m, LocalPlayer.Now)) return;
+            var t = Hub.Small(card, L.T("mode.spotlight_today", EventCalendar.SpotlightPercent), 22, new Vector2(0.5f, 0f), new Vector2(0f, 246f), new Vector2(W - 30f, 40f), UiKit.Hazard);
+            t.fontStyle = FontStyle.Bold;
+            Art.IconBefore(t, "Icon_calendar", 36f);
+            Fit(t, 15);
+        }
+
+        /// <summary>Boss Brawl: this week's Titan, whether it has fallen this week (and the fastest win), the week's prize and the trophies.</summary>
+        void BossCard(float x)
+        {
+            var def = IronClash.Core.Combat.BossBrawl.WeeksTitan(LocalPlayer.Now);
+            var card = Card(x, "mode.boss", "mode.boss.desc", "mode.boss.go",
+                () => { if (GameFlow.Instance.ReadyForCompetitive()) GameFlow.Instance.Versus(GameFlow.Instance.BossSetup(), MatchMode.BossBrawl); }, true);
+            var who = Hub.Small(card, L.T("mode.boss.week", L.T("boss.titan_name", def.Name)), 24, new Vector2(0.5f, 0f), new Vector2(0f, 222f), new Vector2(W - 30f, 40f), UiKit.Hazard);
+            who.fontStyle = FontStyle.Bold;
+            int best = LocalPlayer.BossWeekBest;
+            string line = LocalPlayer.BossBeatenThisWeek ? L.T("mode.boss.beaten", $"{best / 60}:{best % 60:00}", LocalPlayer.Data.Trophies.Count, GameData.Robots.Count)
+                : L.T("mode.boss.prize", IronClash.Core.Combat.BossBrawl.WeeklyCoins, LocalPlayer.Data.Trophies.Count, GameData.Robots.Count);
+            Fit(Hub.Small(card, line, 20, new Vector2(0.5f, 0f), new Vector2(0f, 176f), new Vector2(W - 30f, 48f), UiKit.Muted), 15);
+        }
+
+        /// <summary>The Circuit along the bottom, under the cards: its stars so far and the fight to play next.</summary>
+        void CircuitBar()
+        {
+            var c = LocalPlayer.Data.Circuit;
+            var next = Circuit.Next(c);
+            var b = UiKit.MakeButton("Circuit", Root, null, () => Router.Push(new CircuitScreen()), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(900f, 110f), "Icon_trophy", primary: true);
+            var t = b.GetComponentInChildren<Text>();
+            t.text = next != null ? L.T("mode.circuit_next", CircuitUi.Name(next)) : L.T("mode.circuit_done");
+            OneLine(b);
+            t.alignment = TextAnchor.MiddleLeft;
+            var stars = CircuitUi.Starred((RectTransform)b.transform, "Stars", L.T("circuit.of", Circuit.TotalStars(c), Circuit.MaxStars), 30, new Vector2(1f, 0.5f), new Vector2(-30f, 0f),
+                new Vector2(130f, 50f), UiKit.OnPrimary, true, TextAnchor.MiddleRight);
+            stars.fontStyle = FontStyle.Bold;
+            var star = stars.transform.GetChild(0).GetComponent<Image>();
+            star.rectTransform.anchoredPosition = new Vector2(130f - stars.preferredWidth - 46f, 0f);
+            star.color = UiKit.OnPrimary;
+            Object.Destroy(star.GetComponent<Outline>());
+            var rt = t.rectTransform; // the words keep clear of the stars on the right
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x - 200f, rt.sizeDelta.y);
+            rt.anchoredPosition += new Vector2(-100f, 0f);
+        }
+
+        /// <summary>A card's width and the distance between card centres (five across, or the Brawls page's four).</summary>
+        float W => _brawls ? 400f : 340f;
+        float Step => W + 18f;
 
         RectTransform Card(float x, string titleKey, string descKey, string buttonKey, System.Action go, bool open, params object[] descArgs)
         {
             var card = UiKit.Panel("Card", Root, Centre, new Vector2(x, -60f), new Vector2(W, 640f)).rectTransform;
             var title = UiKit.Label("Title", card, titleKey, 36, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(W - 20f, 70f));
             title.fontStyle = FontStyle.Bold;
+            title.resizeTextForBestFit = true; // a long name shrinks rather than wraps
+            title.resizeTextMaxSize = title.fontSize;
+            title.resizeTextMinSize = 24;
+            title.verticalOverflow = VerticalWrapMode.Truncate;
             title.color = open ? UiKit.Hazard : UiKit.Muted;
-            var desc = UiKit.Label("Desc", card, descKey, 23, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(W - 40f, 300f), descArgs);
+            var desc = UiKit.Label("Desc", card, descKey, 22, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(W - 30f, 252f), descArgs);
+            desc.resizeTextForBestFit = true; // a long description sets smaller rather than spill
+            desc.resizeTextMaxSize = desc.fontSize;
+            desc.resizeTextMinSize = 17;
+            desc.verticalOverflow = VerticalWrapMode.Truncate;
             desc.color = open ? UiKit.TextColour : UiKit.Muted;
             if (buttonKey == null) return card;
-            var b = UiKit.MakeButton("Go", card, buttonKey, go, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(W - 40f, 110f), open ? "Icon_play" : "Icon_lock", primary: open);
+            var b = UiKit.MakeButton("Go", card, buttonKey, go, new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(W - 24f, 110f), open ? "Icon_play" : "Icon_lock", primary: open);
             OneLine(b);
             if (!open) UiKit.SetEnabled(b, false);
             return card;
+        }
+
+        /// <summary>A narrow card's line sets smaller, down to <paramref name="min"/>, rather than spill out of its box.</summary>
+        static Text Fit(Text t, int min)
+        {
+            t.resizeTextForBestFit = true;
+            t.resizeTextMaxSize = t.fontSize;
+            t.resizeTextMinSize = min;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
         }
 
         /// <summary>A narrow card's button keeps its label on one line, a little smaller when it is long ("Find a match").</summary>
@@ -214,11 +413,29 @@ namespace IronClash.Client.UI.Screens
             var t = button.GetComponentInChildren<Text>();
             if (t == null) return;
             t.resizeTextForBestFit = true;
-            t.resizeTextMaxSize = t.fontSize;
-            t.resizeTextMinSize = 22;
+            t.resizeTextMaxSize = Mathf.Min(t.fontSize, Mathf.RoundToInt(32 * GameSettings.TextScale)); // the same size on every card's button
+            t.resizeTextMinSize = 15; // seven cards across: "Find a match" fits beside the icon
             t.verticalOverflow = VerticalWrapMode.Truncate; // best fit is skipped while text may overflow
             var rt = t.rectTransform;
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, t.fontSize * 1.25f); // room for one line only, so it shrinks instead of wrapping
+            // Room for one line only, so it shrinks instead of wrapping, and clear of the plate's bevelled right end
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x - 24f, t.fontSize * 1.25f);
+            rt.anchoredPosition += new Vector2(-6f, 0f);
+        }
+
+        /// <summary>The Gauntlet: the run under way (or that one can start), this week's best, and the week's top prize.</summary>
+        void GauntletCard(float x)
+        {
+            var g = LocalPlayer.Gauntlet;
+            bool running = Gauntlet.Running(g) && LocalPlayer.GauntletRobot != null;
+            var card = Card(x, "mode.gauntlet", "mode.gauntlet.desc", null, null, true, Gauntlet.Rounds);
+            var state = Hub.Small(card, running ? L.T("mode.gauntlet.running", g.Round, Gauntlet.Rounds, LocalPlayer.GauntletRobot.Def.Name)
+                : L.T("mode.gauntlet.best", g.BestRounds, Gauntlet.Rounds), 22, new Vector2(0.5f, 0f), new Vector2(0f, 222f), new Vector2(W - 30f, 64f), UiKit.Hazard);
+            state.fontStyle = FontStyle.Bold;
+            var top = Gauntlet.MilestoneReward(Gauntlet.MilestoneCount - 1);
+            Hub.Small(card, Gauntlet.MilestonePaid(g, Gauntlet.MilestoneCount - 1) ? L.T("mode.gauntlet.top_won") : L.T("mode.gauntlet.top", top.Amount, Hub.CurrencyName(top.Currency)),
+                20, new Vector2(0.5f, 0f), new Vector2(0f, 176f), new Vector2(W - 30f, 40f), UiKit.Muted);
+            OneLine(UiKit.MakeButton("Gauntlet", card, running ? "mode.gauntlet.continue" : "mode.gauntlet.go", () => Router.Push(new GauntletScreen()),
+                new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(W - 24f, 110f), "Icon_play", primary: true));
         }
 
         /// <summary>Today's daily challenge: the rule, who and where, the reward (or that it is won) and when the next one comes.</summary>
@@ -232,16 +449,16 @@ namespace IronClash.Client.UI.Screens
             ruleName.fontStyle = FontStyle.Bold;
             Art.IconBefore(ruleName, Art.Challenge(c.Rule), 52f);
             Hub.Small(card, L.T("challenge.rule_desc." + rule), 21, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(W - 40f, 110f), UiKit.Muted, TextAnchor.UpperCenter);
-            Hub.Small(card, L.T("challenge.versus", c.Rival.Name, GameData.Robot(c.Robot).Name, c.Arena.Name), 21, new Vector2(0.5f, 1f), new Vector2(0f, -288f),
-                new Vector2(W - 40f, 64f), UiKit.TextColour, TextAnchor.UpperCenter);
+            Fit(Hub.Small(card, L.T("challenge.versus", c.Rival.Name, GameData.Robot(c.Robot).Name, c.Arena.Name), 21, new Vector2(0.5f, 1f), new Vector2(0f, -266f),
+                new Vector2(W - 30f, 84f), UiKit.TextColour, TextAnchor.UpperCenter), 16);
             bool open = DailyChallenge.RewardOpen(d.ChallengeWonDay, LocalPlayer.Now);
             var reward = Hub.Small(card, open ? L.T("challenge.reward", DailyChallenge.RewardCoins.ToString("N0"), DailyChallenge.RewardPowerCells) : L.T("challenge.won"),
                 22, new Vector2(0.5f, 0f), new Vector2(0f, 222f), new Vector2(W - 30f, 64f), UiKit.Hazard);
             reward.fontStyle = FontStyle.Bold;
-            Hub.Small(card, L.T("challenge.next", Hub.Time((int)DailyChallenge.SecondsLeft(LocalPlayer.Now))), 20, new Vector2(0.5f, 0f), new Vector2(0f, 176f),
-                new Vector2(W - 30f, 34f), UiKit.Muted);
+            Fit(Hub.Small(card, L.T("challenge.next", Hub.Time((int)DailyChallenge.SecondsLeft(LocalPlayer.Now))), 20, new Vector2(0.5f, 0f), new Vector2(0f, 176f),
+                new Vector2(W - 20f, 34f), UiKit.Muted), 15);
             OneLine(UiKit.MakeButton("Challenge", card, open ? "challenge.go" : "challenge.again", () => GameFlow.Instance.Versus(GameFlow.Instance.ChallengeSetup(), MatchMode.Practice),
-                new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(W - 40f, 110f), "Icon_play", primary: open));
+                new Vector2(0.5f, 0f), new Vector2(0f, 50f), new Vector2(W - 24f, 110f), "Icon_play", primary: open));
         }
     }
 
@@ -293,6 +510,12 @@ namespace IronClash.Client.UI.Screens
         static int _arena;
         static BotDifficulty _difficulty = BotDifficulty.Normal;
         static bool _dummy;
+        static bool _spar = true;
+        static int _bestOf = 1;
+
+        public PracticeSetupScreen() { }
+        /// <summary>Opens with the training dummy chosen (or not), for autoplay's tour.</summary>
+        public PracticeSetupScreen(bool dummy) { _dummy = dummy; }
 
         public override void Build()
         {
@@ -320,12 +543,14 @@ namespace IronClash.Client.UI.Screens
             }
 
             // Arena and difficulty on the right
-            var right = UiKit.Panel("Options", Root, TopRight, new Vector2(-40f, -200f), new Vector2(700f, 560f)).rectTransform;
+            var right = UiKit.Panel("Options", Root, TopRight, new Vector2(-40f, -200f), new Vector2(700f, 650f)).rectTransform;
             UiKit.Label("ArenaLabel", right, "practice.arena", 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -40f), new Vector2(600f, 50f));
+            // As many as fit across the panel (four: 148 px each)
+            float arenaW = (700f - 80f - 10f * (Arenas.All.Count - 1)) / Arenas.All.Count;
             for (int i = 0; i < Arenas.All.Count; i++)
             {
                 int idx = i;
-                Choice(right, Arenas.All[i].Name, i == _arena, () => { _arena = idx; Build(); }, new Vector2(40f + i * 315f, -100f), new Vector2(300f, 90f));
+                Choice(right, Arenas.All[i].Name, i == _arena, () => { _arena = idx; Build(); }, new Vector2(40f + i * (arenaW + 10f), -100f), new Vector2(arenaW, 90f), 24);
             }
             UiKit.Label("DiffLabel", right, "practice.difficulty", 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -230f), new Vector2(600f, 50f));
             var diffs = new[] { BotDifficulty.Easy, BotDifficulty.Normal, BotDifficulty.Hard };
@@ -336,19 +561,38 @@ namespace IronClash.Client.UI.Screens
                     new Vector2(40f + i * 157f, -290f), new Vector2(147f, 90f));
             }
             Choice(right, L.T("difficulty.dummy"), _dummy, () => { _dummy = true; Build(); }, new Vector2(40f + 3 * 157f, -290f), new Vector2(147f, 90f));
+            if (_dummy)
+            {
+                // The dummy: stands still to hit, or strikes back to learn dodging and blocking (Appendix A, 6n)
+                UiKit.Label("DummyLabel", right, "practice.dummy", 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -400f), new Vector2(600f, 50f));
+                Choice(right, L.T("practice.dummy_still"), !_spar, () => { _spar = false; Build(); }, new Vector2(40f, -460f), new Vector2(300f, 90f));
+                Choice(right, L.T("practice.dummy_spar"), _spar, () => { _spar = true; Build(); }, new Vector2(355f, -460f), new Vector2(300f, 90f));
+            }
+            else
+            {
+                // Rounds: one fight or best of three
+                UiKit.Label("RoundsLabel", right, "practice.rounds", 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(40f, -400f), new Vector2(600f, 50f));
+                Choice(right, L.T("practice.rounds_one"), _bestOf == 1, () => { _bestOf = 1; Build(); }, new Vector2(40f, -460f), new Vector2(300f, 90f));
+                Choice(right, L.T("practice.rounds_three"), _bestOf == 3, () => { _bestOf = 3; Build(); }, new Vector2(355f, -460f), new Vector2(300f, 90f));
+            }
             var me = LocalPlayer.SelectedRobot;
-            var you = UiKit.Label("You", right, "practice.you", 26, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -420f), new Vector2(620f, 100f),
+            var you = UiKit.Label("You", right, "practice.you", 26, TextAnchor.UpperLeft, TopLeft, new Vector2(40f, -568f), new Vector2(620f, 70f),
                 me.Def.Name, LocalPlayer.FittedTo(me).Count);
             you.color = UiKit.Muted;
 
             UiKit.MakeButton("Fight", Root, "practice.fight", Fight, BottomRight, new Vector2(-40f, 40f), new Vector2(520f, 160f), "Icon_play", primary: true);
+            // Skill trials (README 7j): timed drills with medals, under the opponents
+            UiKit.MakeButton("Trials", Root, "practice.trials", () => Router.Push(new TrialsScreen()), new Vector2(0f, 0f), new Vector2(60f, 60f), new Vector2(520f, 120f), "Icon_medal_gold");
         }
 
-        static void Choice(RectTransform parent, string text, bool on, System.Action pick, Vector2 pos, Vector2 size)
+        static void Choice(RectTransform parent, string text, bool on, System.Action pick, Vector2 pos, Vector2 size, int font = 26)
         {
             var img = UiKit.Img("Choice", parent, on ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, size, raycast: true);
             UiKit.Clickable(img, pick);
-            var l = UiKit.Label("Text", img.rectTransform, null, 26, TextAnchor.MiddleCenter, Centre, Vector2.zero, size);
+            var l = UiKit.Label("Text", img.rectTransform, null, font, TextAnchor.MiddleCenter, Centre, Vector2.zero, size - new Vector2(16f, 8f));
+            l.resizeTextForBestFit = true;
+            l.resizeTextMinSize = 16;
+            l.resizeTextMaxSize = font;
             l.text = text;
             l.color = on ? UiKit.Hazard : UiKit.TextColour;
         }
@@ -361,6 +605,8 @@ namespace IronClash.Client.UI.Screens
             var addOns = _dummy ? new System.Collections.Generic.List<string>() : MatchSetup.RandomAddOns(opp, n => Random.Range(0, n));
             var setup = flow.SetupFor(opp.Id, addOns, Arenas.All[_arena], _difficulty);
             setup.Training = _dummy;
+            setup.Sparring = _dummy && _spar;
+            setup.BestOf = _dummy ? 1 : _bestOf;
             flow.Versus(setup, MatchMode.Practice);
         }
     }
@@ -405,15 +651,51 @@ namespace IronClash.Client.UI.Screens
                 UiKit.Outline(banner, 3f);
                 Art.IconBefore(banner, Art.Challenge(_setup.Challenge.Rule), 72f);
             }
-            if (_setup.Rumble)
+            var circuit = _setup.Circuit;
+            if (_setup.Boss)
             {
-                var banner = UiKit.Label("Rumble", Root, "versus.rumble", 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
+                // Boss Brawl: the Titan on the blue side, and who fights beside the player
+                var banner = UiKit.Label("Boss", Root, "versus.boss", 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
+                banner.fontStyle = FontStyle.Bold;
+                banner.color = UiKit.Hazard;
+                UiKit.Outline(banner, 3f);
+                var allies = _setup.Rumblers.GetRange(0, _setup.Rumblers.Count - 1).ConvertAll(e => e.Rival != null ? e.Rival.Name : GameData.Robot(e.Robot).Name);
+                _right = Side(foe, "blue", L.T("versus.boss_crew", string.Join(L.T("versus.boss_and"), allies)), 1f);
+                var name = _right.Find("Name").GetComponent<Text>();
+                name.text = L.T("boss.titan_name", foe.Name);
+                var who = _right.Find("Player").GetComponent<Text>();
+                who.color = UiKit.TextColour;
+                who.fontStyle = FontStyle.Bold;
+            }
+            else if (_setup.Rumble && circuit != null) _right = LineUp(); // the Circuit's banner below says which fight
+            else if (_setup.Rumble)
+            {
+                var banner = UiKit.Label("Rumble", Root, _setup.Hill ? "versus.hill" : _setup.Push ? "versus.push" : _setup.Melt ? "versus.melt" : "versus.rumble", 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
                 banner.fontStyle = FontStyle.Bold;
                 banner.color = UiKit.Hazard;
                 UiKit.Outline(banner, 3f);
                 _right = LineUp();
             }
-            else _right = Side(foe, "blue", rival != null ? rival.Name : L.T(_setup.Training ? "versus.dummy" : _mode == MatchMode.Practice ? "versus.ai" : "versus.bot"), 1f, rival);
+            else _right = Side(foe, "blue", rival != null ? rival.Name : L.T(_setup.Training ? (_setup.Sparring ? "versus.sparring" : "versus.dummy") : _mode == MatchMode.Practice ? "versus.ai" : "versus.bot"), 1f, rival);
+            if (_setup.GauntletRound > 0)
+            {
+                // Which round of the run, and the health carried into it
+                var banner = UiKit.Label("Gauntlet", Root, null, 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
+                banner.text = L.T(_setup.GauntletRound == Gauntlet.Rounds ? "versus.gauntlet_final" : "versus.gauntlet", _setup.GauntletRound, Gauntlet.Rounds,
+                    Mathf.RoundToInt(LocalPlayer.Gauntlet.Health * 100f));
+                banner.fontStyle = FontStyle.Bold;
+                banner.color = UiKit.Hazard;
+                UiKit.Outline(banner, 3f);
+            }
+            if (circuit != null) CircuitBanner(circuit);
+            if (_setup.BestOf > 1 && !_setup.Rumble)
+            {
+                // Best of three across the top: a grudge match when a rival is back for a rematch
+                var banner = UiKit.Label("Series", Root, _setup.Rematch ? "versus.grudge" : "versus.series", 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
+                banner.fontStyle = FontStyle.Bold;
+                banner.color = UiKit.Hazard;
+                UiKit.Outline(banner, 3f);
+            }
             if (_setup.Rematch)
             {
                 var again = UiKit.Label("Rematch", Root, "versus.rematch", 46, TextAnchor.MiddleCenter, Centre, new Vector2(0f, -110f), new Vector2(300f, 60f));
@@ -431,6 +713,32 @@ namespace IronClash.Client.UI.Screens
             UiKit.Outline(arena, 3f);
         }
 
+        /// <summary>A Circuit fight: league and name across the top, its rule under that, and the three goals along the bottom.</summary>
+        void CircuitBanner(CircuitEvent e)
+        {
+            var banner = UiKit.Label("Circuit", Root, null, 44, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1400f, 64f));
+            banner.text = L.T("versus.circuit", CircuitUi.League(e.League).ToUpperInvariant(), CircuitUi.Name(e).ToUpperInvariant());
+            banner.fontStyle = FontStyle.Bold;
+            banner.color = UiKit.Hazard;
+            UiKit.Outline(banner, 3f);
+            if (e.Rule != null)
+            {
+                var rule = UiKit.Label("Rule", Root, null, 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -136f), new Vector2(1300f, 44f));
+                rule.text = L.T("challenge.rule." + e.Rule.Value.ToString().ToLowerInvariant()) + ":  " + L.T("challenge.rule_desc." + e.Rule.Value.ToString().ToLowerInvariant());
+                UiKit.Outline(rule, 2f);
+                Art.IconBefore(rule, Art.Challenge(e.Rule.Value), 44f);
+            }
+            int got = Circuit.StarsOf(LocalPlayer.Data.Circuit, e.Id);
+            for (int i = 0; i < e.Goals.Length; i++)
+            {
+                bool lit = (got & (1 << i)) != 0;
+                var g = CircuitUi.Starred(Root, "Goal" + i, CircuitUi.Goal(e, e.Goals[i]), 24, new Vector2(0.5f, 0f), new Vector2(16f, 404f - i * 44f), new Vector2(420f, 38f),
+                    lit ? UiKit.Hazard : UiKit.TextColour, lit, TextAnchor.MiddleCenter);
+                UiKit.Outline(g, 2f);
+                g.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(210f - Mathf.Min(g.preferredWidth, 420f) * 0.5f - 40f, 0f);
+            }
+        }
+
         /// <summary>A rumble's other robots, in the order they come in: face, name, robot and when they drop in.</summary>
         RectTransform LineUp()
         {
@@ -438,11 +746,12 @@ namespace IronClash.Client.UI.Screens
             float interval = new IronClash.Core.Combat.RumbleRules().EntryInterval;
             int n = _setup.Rumblers.Count;
             float row = Mathf.Min(150f, 820f / n);
+            float top = -10f - Mathf.Max(0f, 820f - n * row) * 0.5f; // a short line-up sits in the middle, clear of the banner
             for (int i = 0; i < n; i++)
             {
                 var e = _setup.Rumblers[i];
                 var def = GameData.Robot(e.Robot);
-                var line = UiKit.Panel("Entrant" + i, root, new Vector2(0.5f, 1f), new Vector2(0f, -10f - i * row), new Vector2(740f, row - 12f)).rectTransform;
+                var line = UiKit.Panel("Entrant" + i, root, new Vector2(0.5f, 1f), new Vector2(0f, top - i * row), new Vector2(740f, row - 12f)).rectTransform;
                 var stripe = UiKit.Img("Corner", line, null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(10f, row - 12f));
                 stripe.color = PracticeSession.CornerOf(i + 1);
                 float face = row - 26f;
@@ -456,8 +765,9 @@ namespace IronClash.Client.UI.Screens
                 who.rectTransform.pivot = new Vector2(0f, 0f);
                 var what = UiKit.Label("Robot", line, null, 22, TextAnchor.UpperLeft, new Vector2(0f, 0.5f), new Vector2(40f + face, -2f), new Vector2(420f, 34f));
                 what.rectTransform.pivot = new Vector2(0f, 1f);
-                what.text = def.Name + "  ·  " + (i == 0 ? L.T("versus.rumble_starts") : L.T("versus.rumble_drops", $"{(int)(i * interval) / 60}:{(int)(i * interval) % 60:00}"));
-                what.color = i == 0 ? UiKit.Hazard : UiKit.Muted;
+                bool starts = i == 0 || _setup.Hill || _setup.Push || _setup.Melt; // on the hill, the Plate and in the Foundry everyone starts together
+                what.text = def.Name + "  ·  " + (starts ? L.T("versus.rumble_starts") : L.T("versus.rumble_drops", $"{(int)(i * interval) / 60}:{(int)(i * interval) % 60:00}"));
+                what.color = starts ? UiKit.Hazard : UiKit.Muted;
             }
             return root;
         }
@@ -471,9 +781,20 @@ namespace IronClash.Client.UI.Screens
             name.text = r.Name;
             name.fontStyle = FontStyle.Bold;
             name.color = colour == "red" ? new Color(1f, 0.45f, 0.38f) : new Color(0.45f, 0.65f, 1f);
+            // The robot's mastery badge just before its name (none for a Rookie or a test drive)
+            int badgeRank = side < 0f ? (_setup.TestDrive ? 0 : LocalPlayer.MasteryOf(r.Id)?.Rank ?? 0) : _setup.OpponentPaintJob?.MasteryRank ?? 0;
+            MasteryUi.Badge(root, badgeRank, new Vector2(0.5f, 0f), new Vector2(-Mathf.Min(name.preferredWidth, 700f) / 2f - 40f, 110f), 66f);
             var who = UiKit.Label("Player", root, null, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(740f, 46f));
             who.text = player;
             who.color = UiKit.Muted;
+            if (side < 0f && !_setup.TestDrive)
+            {
+                // The player's robot: its mastery rank under the name
+                var rank = UiKit.Label("Mastery", root, null, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(740f, 40f));
+                rank.text = MasteryUi.Line(r.Id);
+                rank.color = UiKit.Hazard;
+                UiKit.Outline(rank, 2f);
+            }
             if (rival != null)
             {
                 // A named rival: the name stands out, then how they fight and the record against them, then what they say
@@ -560,6 +881,12 @@ namespace IronClash.Client.UI.Screens
         void Leave()
         {
             var flow = GameFlow.Instance;
+            if (flow.Session.PlayerOut && flow.Session.Online == null)
+            {
+                // Knocked out of a rumble: the place is already settled; leaving only skips the rest of the watching
+                Router.Confirm(L.T("rumble.leave_confirm"), "pause.leave", () => { flow.Resume(); flow.Session.LeaveWhileOut(); });
+                return;
+            }
             if (flow.LastMode == MatchMode.Practice && flow.Session.Online == null) flow.Leave();
             else Router.Confirm(L.T(flow.Session.Online != null ? "pause.leave_online" : "pause.leave_confirm"), "pause.leave", flow.Leave);
         }
@@ -592,16 +919,37 @@ namespace IronClash.Client.UI.Screens
 
             string how = s.Reason switch
             {
+                WinReason.Destroyed when s.Rumble == null && s.Loser >= 0 && s.Robots[s.Loser].Fell => L.T("results.by_pit"), // the Cage's pit
                 WinReason.Destroyed => L.T("results.by_knockout"),
                 WinReason.Timeout => L.T("results.on_points"),
                 WinReason.Forfeit => L.T("results.by_forfeit"),
                 _ => ""
             };
-            bool rumble = s.Rumble != null;
-            if (rumble) how = L.T("results.rumble_place", L.T("rumble.place." + Mathf.Clamp(me.Place, 1, 8)), s.Robots.Length);
+            bool rumble = s.Rumble != null, hill = s.Rumble?.Hill != null, push = s.Rumble?.Push != null; // hill and push fights are placed like a rumble
+            bool leftOut = rumble && flow.Session.LeftWhileOut; // left while knocked out: only that they lost
+            bool boss = s.Rumble?.Boss != null;
+            if (boss)
+            {
+                // Boss Brawl: the crew's result, not a place
+                won &= s.Reason != WinReason.Forfeit;
+                string titan = IronClash.Core.Combat.BossBrawl.Titan(s).Def.Name;
+                int secs = (int)s.FightTime; // the crew's fight, whether or not the player saw it all
+                how = leftOut ? L.T("results.knocked_out")
+                    : won ? L.T("results.boss_won", titan, $"{secs / 60}:{secs % 60:00}")
+                    : L.T(s.Reason == WinReason.Timeout ? "results.boss_lasted" : "results.boss_lost", titan, Mathf.RoundToInt(IronClash.Core.Combat.BossBrawl.TitanDown(s) * 100f));
+            }
+            else if (rumble) how = leftOut ? L.T("results.knocked_out") : L.T("results.rumble_place", L.T("rumble.place." + Mathf.Clamp(me.Place, 1, 8)), s.Robots.Length);
+            var series = flow.Session.Online == null ? flow.MatchSeries : null;
+            if (series != null && !rumble)
+            {
+                // Best of three: the series decides, the last round only how
+                int sw = Series.Winner(series);
+                won = sw == 0;
+                how = L.T(sw == 0 ? "results.series_won" : sw < 0 ? "results.series_drawn" : "results.series_lost", series.Wins[0], series.Wins[1]) + (how == "" ? "" : "  ·  " + how);
+            }
             var h = UiKit.Label("How", p, null, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1200f, 46f));
             h.text = how;
-            h.color = rumble && me.Place <= 3 ? UiKit.Hazard : UiKit.Muted;
+            h.color = (boss ? won : rumble && me.Place <= 3) && !leftOut ? UiKit.Hazard : UiKit.Muted;
             if (rumble) h.fontStyle = FontStyle.Bold;
             int streak = LocalPlayer.Data.Streak;
             if (won && !rumble && flow.LastMode != MatchMode.Practice && streak >= 2)
@@ -618,11 +966,35 @@ namespace IronClash.Client.UI.Screens
                 (L.T("results.stat.received"), me.DamageTaken.ToString("N0")),
                 (L.T("results.stat.duration"), $"{(int)flow.Session.MatchDuration / 60}:{(int)flow.Session.MatchDuration % 60:00}"),
             };
-            if (won && s.Reason == WinReason.Destroyed) rows.Add((L.T("results.stat.final_blow"), L.T("rating." + s.FinalBlow.ToString().ToLowerInvariant())));
-            if (rumble)
+            if (series != null && !rumble)
+            {
+                float total = 0f;
+                foreach (var r in series.Rounds) total += r.Seconds;
+                rows[3] = (L.T("results.stat.duration_all"), $"{(int)total / 60}:{(int)total % 60:00}");
+            }
+            if (won && s.Reason == WinReason.Destroyed && s.FinalBlow != FinalBlowRating.None) rows.Add((L.T("results.stat.final_blow"), L.T("rating." + s.FinalBlow.ToString().ToLowerInvariant())));
+            var paid = flow.LastPay;
+            if (push)
+            {
+                // Nothing hurts in Push Out: ring-outs and falls instead of damage
+                rows.RemoveRange(0, 3);
+                rows.Insert(0, (L.T("results.stat.ring_outs"), L.T("results.hill_points", me.Knockouts, s.Rumble.Push.Target)));
+                rows.Insert(1, (L.T("results.stat.falls"), me.Falls.ToString()));
+                if (!leftOut) Standings(s);
+            }
+            else if (boss)
+            {
+                // The player's share of the damage done to the Titan, and the crew's line-up; the fight's length is the crew's
+                rows[3] = (L.T("results.stat.duration"), $"{(int)s.FightTime / 60}:{(int)s.FightTime % 60:00}");
+                rows.Insert(0, (L.T("results.stat.boss_share"), $"{IronClash.Core.Combat.BossBrawl.Share(s, me) * 100f:0}%"));
+                if (!leftOut) CrewCard(s);
+            }
+            else if (rumble)
             {
                 rows.Insert(0, (L.T("results.stat.knockouts"), me.Knockouts.ToString()));
-                Standings(s);
+                if (s.Rumble.Melt != null) rows.Insert(1, (L.T("results.stat.melt"), Mathf.RoundToInt(me.Tally.Hazards).ToString("N0"))); // what the melt took
+                if (hill) rows.Insert(0, (L.T("results.stat.hill"), L.T("results.hill_points", Mathf.FloorToInt(me.HillTime), Mathf.RoundToInt(s.Rumble.Hill.Target))));
+                if (!leftOut) Standings(s);
             }
             else if (s.Reason == WinReason.Timeout || (s.Reason == WinReason.Draw && me.HealthFraction > 0f))
             {
@@ -636,14 +1008,29 @@ namespace IronClash.Client.UI.Screens
                 rows.Add((L.T("results.points.pressure"), Points(mine.pressure, theirs.pressure)));
                 rows.Add((L.T("results.points.total"), Points(Scoring.TimeoutScore(me, s.Robots[1]), Scoring.TimeoutScore(s.Robots[1], me))));
             }
+            if (series != null && !rumble)
+                rows.Insert(0, (L.T("results.stat.rounds"), string.Join("  ", series.Rounds.ConvertAll(r =>
+                    L.T(r.Winner == 0 ? "results.round_won" : r.Winner < 0 ? "results.round_drawn" : "results.round_lost")))));
+            int masteryRow = -1;
+            if (paid != null && paid.MasteryRobot != null && paid.MasteryPoints > 0)
+            {
+                // The robot's mastery: what this fight added, and the rank it is at now
+                int rank = Mastery.RankOf(paid.MasteryBefore + paid.MasteryPoints);
+                masteryRow = rows.Count;
+                rows.Add((L.T(paid.MasteryRanks.Count > 0 ? "results.stat.mastery_up" : "results.stat.mastery", GameData.Robot(paid.MasteryRobot).Name, rank, MasteryUi.Title(rank)),
+                    "+" + paid.MasteryPoints));
+            }
+            float rowStep = rows.Count > 7 ? 46f : 52f; // a long points table still clears the buttons
             for (int i = 0; i < rows.Count; i++)
             {
-                var k = UiKit.Label("K" + i, p, null, 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(80f, -110f - i * 52f), new Vector2(420f, 46f));
+                var k = UiKit.Label("K" + i, p, null, 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(80f, -110f - i * rowStep), new Vector2(420f, 46f));
                 k.text = rows[i].Item1;
-                k.color = UiKit.Muted;
-                var v = UiKit.Label("V" + i, p, null, 30, TextAnchor.MiddleRight, TopLeft, new Vector2(500f, -110f - i * 52f), new Vector2(200f, 46f));
+                k.color = i == masteryRow && paid.MasteryRanks.Count > 0 ? UiKit.Hazard : UiKit.Muted;
+                if (i == masteryRow) { k.resizeTextForBestFit = true; k.resizeTextMaxSize = k.fontSize; k.resizeTextMinSize = 20; k.verticalOverflow = VerticalWrapMode.Truncate; }
+                var v = UiKit.Label("V" + i, p, null, 30, TextAnchor.MiddleRight, TopLeft, new Vector2(500f, -110f - i * rowStep), new Vector2(200f, 46f));
                 v.text = rows[i].Item2;
                 v.fontStyle = FontStyle.Bold;
+                if (i == masteryRow) v.color = UiKit.Hazard;
             }
 
             // Rewards
@@ -655,17 +1042,31 @@ namespace IronClash.Client.UI.Screens
             coins.color = UiKit.Hazard;
             _coins = coins;
             var pay = flow.LastPay;
-            if (pay != null && pay.FirstWin + pay.Streak + pay.Bounty + pay.Challenge > 0)
+            if (pay != null && (pay.FirstWin + pay.Streak + pay.Bounty + pay.Challenge + pay.Gauntlet + pay.Circuit + pay.SeriesBonus + pay.BossWeekly + pay.Spotlight > 0 || pay.BossTrophy != null || pay.BossBest || pay.BossShort || pay.WeekendPoints > 0))
             {
                 // What came on top of the match's coins
                 var extra = new List<string>();
+                if (pay.BossWeekly > 0) extra.Add(L.T("results.boss_weekly", pay.BossWeekly.ToString("N0")));
+                if (pay.BossTrophy != null) extra.Add(L.T("results.boss_trophy", LocalPlayer.Data.Trophies.Count, GameData.Robots.Count));
+                else if (pay.BossBest) extra.Add(L.T("results.boss_best"));
+                if (pay.BossShort) extra.Add(L.T("results.boss_short", Mathf.RoundToInt(IronClash.Core.Combat.BossBrawl.FairShare * 100f)));
                 if (pay.FirstWin > 0) extra.Add(L.T("results.first_win", pay.FirstWin.ToString("N0")));
                 if (pay.Streak > 0) extra.Add(L.T("results.streak_bonus", pay.Streak.ToString("N0")));
                 if (pay.Bounty > 0) extra.Add(L.T("results.bounty", pay.Bounty.ToString("N0")));
+                if (pay.Spotlight > 0) extra.Add(L.T("results.spotlight", pay.Spotlight.ToString("N0")));
+                if (pay.WeekendPoints > 0) extra.Add(L.T("results.weekend", L.T("weekend.short." + pay.WeekendEvent), pay.WeekendPoints.ToString("N0")));
+                if (pay.SeriesBonus > 0) extra.Add(L.T("results.series_bonus", pay.SeriesBonus.ToString("N0")));
                 if (pay.Challenge > 0) extra.Add(L.T("results.challenge", pay.Challenge.ToString("N0"), pay.ChallengeCells));
+                if (pay.Gauntlet > 0) extra.Add(L.T("results.gauntlet_round", pay.GauntletRun.Round, pay.Gauntlet.ToString("N0")));
+                if (pay.Circuit > 0) extra.Add(L.T(pay.CircuitRun.NewStars == 1 ? "results.circuit_star" : "results.circuit_stars", pay.CircuitRun.NewStars, pay.Circuit.ToString("N0")));
                 var ex = UiKit.Label("Extras", p, null, 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(1060f, -172f), new Vector2(200f, 86f));
                 ex.text = string.Join("\n", extra);
                 ex.color = UiKit.Hazard;
+                // Three or four extras at once (a first win, a bounty, a best of three) are set smaller to stay in the box
+                ex.resizeTextForBestFit = true;
+                ex.resizeTextMaxSize = ex.fontSize;
+                ex.resizeTextMinSize = 14;
+                ex.verticalOverflow = VerticalWrapMode.Truncate;
             }
             if (pay != null && pay.LevelRewards.Count > 0) _levelCard = LevelCard(pay.LevelRewards);
             var xp = UiKit.Label("Xp", p, "results.xp", 30, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -256f), new Vector2(420f, 40f), flow.LastXp);
@@ -677,12 +1078,27 @@ namespace IronClash.Client.UI.Screens
             _level = UiKit.Label("Level", p, null, 24, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -314f), new Vector2(420f, 34f));
             _level.color = UiKit.Muted;
             Count(0f);
-            if (rumble)
+            bool circuit = flow.LastMode == MatchMode.Circuit && flow.LastSetup?.Circuit != null;
+            if (circuit)
             {
-                var note = UiKit.Label("Note", p, "results.note.rumble", 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -350f), new Vector2(440f, 60f),
-                    IronClash.Core.Combat.Rumble.KnockoutCoins);
+                var note = UiKit.Label("Note", p, "results.note.circuit", 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -350f), new Vector2(440f, 60f));
+                note.color = UiKit.Muted;
+                if (!leftOut) CircuitCard(flow.LastSetup.Circuit, pay?.CircuitRun);
+            }
+            else if (boss)
+            {
+                var note = UiKit.Label("Note", p, "results.note.boss", 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -350f), new Vector2(440f, 60f),
+                    IronClash.Core.Combat.BossBrawl.ShareCoins);
                 note.color = UiKit.Muted;
             }
+            else if (rumble)
+            {
+                bool meltNote = s.Rumble.Melt != null;
+                var note = UiKit.Label("Note", p, push ? "results.note.push" : hill ? "results.note.hill" : "results.note.rumble", 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -350f), new Vector2(440f, 60f),
+                    push ? IronClash.Core.Combat.PushOut.RingOutCoins : hill ? IronClash.Core.Combat.Hill.KnockoutCoins : meltNote ? IronClash.Core.Combat.Meltdown.KnockoutCoins : IronClash.Core.Combat.Rumble.KnockoutCoins);
+                note.color = UiKit.Muted;
+            }
+            else if (flow.LastMode == MatchMode.Gauntlet && pay?.GauntletRun != null) GauntletLines(p, pay.GauntletRun);
             else if (flow.LastMode == MatchMode.Practice)
             {
                 var note = UiKit.Label("Note", p, flow.PlayedOnline ? "results.note.online" : flow.LastSetup?.TestDrive == true ? "results.note.test_drive"
@@ -704,7 +1120,24 @@ namespace IronClash.Client.UI.Screens
             if (flow.Session.Online == null)
                 UiKit.MakeButton("Stats", p, "results.stats", () => BattleStatsPanel.Show(Router, me.Tally, L.T("stats.title_fight")),
                     new Vector2(1f, 1f), new Vector2(-30f, -24f), new Vector2(280f, 72f), "Icon_info");
-            UiKit.MakeButton("PlayAgain", p, "results.play_again", flow.PlayAgain, new Vector2(0f, 0f), new Vector2(60f, 40f), new Vector2(460f, 120f), "Icon_play", primary: true);
+            // A knockout can be watched again, from a few seconds before it (Appendix A, 6m)
+            if (flow.Session.Online == null && flow.Session.LastRecording != null)
+                UiKit.MakeButton("Replay", p, "results.replay", flow.WatchReplay, new Vector2(0f, 1f), new Vector2(30f, -24f), new Vector2(280f, 72f), "Icon_play");
+            bool gauntletNext = flow.LastMode == MatchMode.Gauntlet && pay?.GauntletRun != null && pay.GauntletRun.Outcome == GauntletOutcome.NextRound;
+            var again = UiKit.MakeButton("PlayAgain", p, flow.LastMode != MatchMode.Gauntlet ? "results.play_again" : gauntletNext ? "results.next_round" : "results.gauntlet",
+                flow.PlayAgain, new Vector2(0f, 0f), new Vector2(60f, 40f), new Vector2(460f, 120f), "Icon_play", primary: true);
+            if (circuit)
+            {
+                // The Circuit: on to the next fight, or this one again for the stars still to win
+                var next = flow.CircuitNext;
+                var t = again.GetComponentInChildren<Text>();
+                t.text = next == null ? L.T("results.circuit") : next == flow.LastSetup.Circuit ? L.T("results.play_again") : L.T("results.circuit_next", CircuitUi.Name(next).ToUpperInvariant());
+                t.resizeTextForBestFit = true;
+                t.resizeTextMaxSize = t.fontSize;
+                t.resizeTextMinSize = 22;
+                t.verticalOverflow = VerticalWrapMode.Truncate;
+                t.rectTransform.sizeDelta = new Vector2(t.rectTransform.sizeDelta.x - 16f, t.fontSize * 1.3f);
+            }
             if (flow.LastSetup?.TestDrive == true)
             {
                 string tried = flow.LastSetup.PlayerRobot;
@@ -715,6 +1148,89 @@ namespace IronClash.Client.UI.Screens
         }
 
         const float XpWidth = 420f;
+
+        /// <summary>A Gauntlet fight: the round won and the run's score, or how far the run got; and the week's best.</summary>
+        static void GauntletLines(RectTransform p, GauntletResult run)
+        {
+            var g = LocalPlayer.Data.Gauntlet;
+            string head = run.Outcome switch
+            {
+                GauntletOutcome.NextRound => L.T("results.gauntlet.cleared", run.Round, run.Score.ToString("N0")),
+                GauntletOutcome.Cleared => L.T("results.gauntlet.all_cleared", run.Score.ToString("N0")),
+                _ => L.T("results.gauntlet.over", run.Cleared, run.Score.ToString("N0")),
+            };
+            var h = UiKit.Label("Gauntlet", p, null, 26, TextAnchor.MiddleLeft, TopLeft, new Vector2(800f, -346f), new Vector2(440f, 40f));
+            h.text = head;
+            h.fontStyle = FontStyle.Bold;
+            h.color = run.Outcome == GauntletOutcome.Over ? new Color(1f, 0.45f, 0.38f) : UiKit.Hazard;
+            string line = run.Outcome == GauntletOutcome.NextRound ? L.T("results.gauntlet.next", run.Round + 1, Mathf.RoundToInt(run.HealthNext * 100f))
+                : run.NewBest ? L.T("results.gauntlet.new_best") : L.T("results.gauntlet.week_best", g.BestRounds, g.BestScore.ToString("N0"));
+            var n = UiKit.Label("GauntletNext", p, null, 22, TextAnchor.UpperLeft, TopLeft, new Vector2(800f, -390f), new Vector2(440f, 70f));
+            n.text = line;
+            n.color = run.NewBest ? UiKit.Hazard : UiKit.Muted;
+            if (run.NewBest) n.fontStyle = FontStyle.Bold;
+        }
+
+        /// <summary>A Circuit fight's goals, right of the banner: each with its star (lit once won), new ones marked.</summary>
+        void CircuitCard(CircuitEvent e, CircuitResult run)
+        {
+            var card = UiKit.Panel("Circuit", Root, new Vector2(0.5f, 0f), new Vector2(490f, 680f), new Vector2(440f, 64f + e.Goals.Length * 50f)).rectTransform;
+            var title = UiKit.Label("Title", card, null, 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(410f, 38f));
+            title.text = CircuitUi.Name(e);
+            title.fontStyle = FontStyle.Bold;
+            title.color = UiKit.Hazard;
+            int got = Circuit.StarsOf(LocalPlayer.Data.Circuit, e.Id);
+            for (int i = 0; i < e.Goals.Length; i++)
+            {
+                bool lit = (got & (1 << i)) != 0, fresh = run != null && (run.New & (1 << i)) != 0;
+                var line = CircuitUi.Starred(card, "Goal" + i, CircuitUi.Goal(e, e.Goals[i]), 22, TopLeft, new Vector2(64f, -52f - i * 50f), new Vector2(fresh ? 268f : 350f, 40f),
+                    lit ? UiKit.Hazard : UiKit.Muted, lit);
+                line.resizeTextForBestFit = true; // one line each: a long goal shrinks
+                line.resizeTextMaxSize = line.fontSize;
+                line.resizeTextMinSize = 15;
+                line.verticalOverflow = VerticalWrapMode.Truncate;
+                if (!fresh) continue;
+                line.fontStyle = FontStyle.Bold;
+                var plate = UiKit.Img("New" + i, card, null, TopLeft, new Vector2(346f, -56f - i * 50f), new Vector2(76f, 32f));
+                plate.color = CircuitUi.StarLit;
+                var tag = UiKit.Label("Text", plate.rectTransform, "results.circuit_new", 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(76f, 32f));
+                tag.fontStyle = FontStyle.Bold;
+                tag.color = UiKit.OnPrimary;
+            }
+        }
+
+        /// <summary>Boss Brawl: the crew, left of the banner: colour, who, robot and each one's share of the damage done to the
+        /// Titan, the player's row lit; a wrecked one marked.</summary>
+        void CrewCard(MatchState s)
+        {
+            var setup = GameFlow.Instance.LastSetup;
+            var titan = IronClash.Core.Combat.BossBrawl.Titan(s);
+            const float Row = 40f;
+            int n = s.Robots.Length - 1;
+            var card = UiKit.Panel("Crew", Root, new Vector2(0.5f, 0f), new Vector2(-490f, 680f), new Vector2(400f, 62f + n * Row)).rectTransform;
+            var title = UiKit.Label("Title", card, "results.crew", 26, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(380f, 38f));
+            title.fontStyle = FontStyle.Bold;
+            title.color = UiKit.Hazard;
+            for (int i = 0; i < n; i++)
+            {
+                var r = s.Robots[i];
+                float y = -50f - i * Row;
+                bool me = i == 0;
+                var tone = me ? UiKit.Hazard : UiKit.TextColour;
+                var dot = UiKit.Img("Corner" + i, card, null, TopLeft, new Vector2(18f, y - (Row - 16f) * 0.5f), new Vector2(16f, 16f));
+                dot.color = PracticeSession.CornerOf(i);
+                var who = UiKit.Label("Who" + i, card, null, 22, TextAnchor.MiddleLeft, TopLeft, new Vector2(44f, y), new Vector2(250f, Row));
+                who.supportRichText = true;
+                string name = me ? LocalPlayer.DisplayName : setup?.RivalOf(i)?.Name ?? r.Def.Name;
+                who.text = name + "  <size=17><color=#9aa3ad>" + (r.Out ? L.T("results.crew_down") : r.Def.Name) + "</color></size>";
+                who.color = tone;
+                if (me) who.fontStyle = FontStyle.Bold;
+                var share = UiKit.Label("Share" + i, card, null, 22, TextAnchor.MiddleRight, TopLeft, new Vector2(296f, y), new Vector2(88f, Row));
+                share.text = $"{IronClash.Core.Combat.BossBrawl.Share(s, r) * 100f:0}%";
+                share.color = tone;
+                share.fontStyle = FontStyle.Bold;
+            }
+        }
 
         /// <summary>A rumble's final places, left of the banner: place, colour, who, robot and knockouts; the player's row lit.</summary>
         void Standings(MatchState s)
@@ -747,7 +1263,9 @@ namespace IronClash.Client.UI.Screens
                 who.color = tone;
                 if (me) who.fontStyle = FontStyle.Bold;
                 var ko = UiKit.Label("Ko" + i, card, null, 22, TextAnchor.MiddleRight, TopLeft, new Vector2(320f, y), new Vector2(64f, Row));
-                ko.text = r.Knockouts > 0 ? L.T("results.standings_ko", r.Knockouts) : "";
+                ko.text = s.Rumble?.Push != null ? L.T("results.standings_pts", r.Knockouts) // ring-outs decide Push Out's places
+                    : s.Rumble?.Hill != null ? L.T("results.standings_pts", Mathf.FloorToInt(r.HillTime)) // the hill's points decide its places
+                    : r.Knockouts > 0 ? L.T("results.standings_ko", r.Knockouts) : "";
                 ko.color = tone;
             }
         }

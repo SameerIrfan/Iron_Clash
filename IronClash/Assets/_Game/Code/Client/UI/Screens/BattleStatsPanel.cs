@@ -91,6 +91,10 @@ namespace IronClash.Client.UI.Screens
             var n = UiKit.Label("Note", p, null, 24, TextAnchor.MiddleLeft, TopLeft, at, new Vector2(680f, 44f));
             n.text = text;
             n.color = UiKit.Muted;
+            n.resizeTextForBestFit = true; // a long note shrinks to fit its row rather than spilling into the next
+            n.resizeTextMinSize = 16;
+            n.resizeTextMaxSize = n.fontSize;
+            n.verticalOverflow = VerticalWrapMode.Truncate;
             return n;
         }
 

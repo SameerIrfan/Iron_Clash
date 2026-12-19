@@ -16,7 +16,7 @@ namespace IronClash.Client
     {
         const string Dir = "HUD/Pack/";
         /// <summary>Banner moment between the end of the fight and the results panel; a Final Blow plays out first.</summary>
-        float ResultDelay => _session.Finisher != null ? _session.Finisher.Seconds : 1.5f;
+        float ResultDelay => _session.Finisher != null ? _session.Finisher.Seconds : _session.RoundOnly ? 2.4f : 1.5f;
         Finisher _announced;
         Text _connection;
 
@@ -36,6 +36,9 @@ namespace IronClash.Client
         RectTransform _finalBlow, _needle;
         Image _tapPrompt;
         Text _keyHint;
+        /// <summary>The knockout replay's tag along the foot of the screen (where the controls were), and how to skip it.</summary>
+        GameObject _replayTag;
+        Image _replayDot;
         Image _attack, _secondary, _boost, _stickBase, _stickKnob, _danger;
         Image _attackWait, _secondaryWait, _boostWait;
 
@@ -47,6 +50,10 @@ namespace IronClash.Client
         float _calloutAge = 99f, _calloutCooldown;
         // The call-out is a little banner: paint burst, bolted plate, then the lettering
         RectTransform _calloutGroup, _calloutPlate, _calloutSplash;
+        readonly Vector3[] _corners = new Vector3[4];
+        /// <summary>A call-out is on screen, and where (screen pixels): name tags under it stand aside (NameTags).</summary>
+        public static bool CalloutOn;
+        public static Rect CalloutArea;
         Image _plateImage, _splashImage, _calloutIcon;
         bool _calloutMajor;
         float _calloutTilt;
@@ -109,6 +116,18 @@ namespace IronClash.Client
             _needle = Img("Needle", "FinalBlowNeedle", _finalBlow, new Vector2(0f, 1f), Vector2.zero, new Vector2(38f, 100f) * fb).rectTransform;
             _needle.pivot = new Vector2(0.5f, 0.5f);
             _tapPrompt = Img("TapPrompt", "Control_final-blow", _root, new Vector2(0.5f, 0.5f), new Vector2(0f, -330f), new Vector2(150f, 150f));
+            // The replay: a REPLAY plate with a blinking red light where the controls were, and the way out under it
+            var holder = UI.UiKit.Rect("Replay", _root, new Vector2(0.5f, 0f), new Vector2(0f, 80f), new Vector2(600f, 120f));
+            _replayTag = holder.gameObject;
+            var tag = UI.UiKit.Img("ReplayTag", holder, "Slice_tab", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(300f, 76f));
+            _replayDot = UI.UiKit.Img("Dot", tag.rectTransform, "Icon_notification-dot", new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(30f, 30f));
+            _replayDot.preserveAspect = true;
+            var word = UI.UiKit.Label("Word", tag.rectTransform, "battle.replay", 36, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(18f, 0f), new Vector2(220f, 60f));
+            word.fontStyle = FontStyle.Bold;
+            var skip = UI.UiKit.Label("Skip", holder, "battle.replay_skip", 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(600f, 34f));
+            skip.color = UI.UiKit.Muted;
+            UI.UiKit.Outline(skip, 2f);
+            _replayTag.SetActive(false);
             // Keyboard players get the key instead of the tap button
             _keyHint = UI.UiKit.Label("KeyHint", _root, "battle.finalblow.hint.keyboard", 34, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1200f, 60f));
             _keyHint.fontStyle = FontStyle.Bold;
@@ -139,7 +158,7 @@ namespace IronClash.Client
             crt.SetParent(_calloutGroup, false);
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0.5f, 0.5f);
             crt.anchoredPosition = new Vector2(0f, 2f);
-            crt.sizeDelta = new Vector2(1200f, 110f);
+            crt.sizeDelta = new Vector2(1200f, 130f); // room for the outline and tall glyphs ("!") at 66 px
             _callout = cgo.GetComponent<Text>();
             UI.BattleText.Style(_callout, 66, 4f);
             _callout.alignment = TextAnchor.MiddleCenter;
@@ -312,6 +331,7 @@ namespace IronClash.Client
             if (_banner.enabled) _calloutAge = life;
             bool on = _calloutAge < life && _canvas.enabled;
             if (_calloutGroup.gameObject.activeSelf != on) _calloutGroup.gameObject.SetActive(on);
+            CalloutOn = on;
             if (!on) return;
             // Slammed in: the plate shoots out sideways, the words land big and settle with a small bounce, the paint
             // bursts out behind; a major one shakes for a moment
@@ -326,6 +346,8 @@ namespace IronClash.Client
             _calloutSplash.localScale = new Vector3(Mathf.Lerp(0.3f, 1f, Mathf.Sqrt(burst)), Mathf.Lerp(0.5f, 1f, burst), 1f);
             var shake = _calloutMajor && a < 0.35f ? new Vector2(Random.Range(-6f, 6f), Random.Range(-4f, 4f)) * (1f - a / 0.35f) : Vector2.zero;
             _calloutGroup.anchoredPosition = new Vector2(0f, -195f) + shake;
+            _calloutPlate.GetWorldCorners(_corners); // screen pixels: the canvas is an overlay
+            CalloutArea = Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y);
             _calloutGroup.localRotation = Quaternion.Euler(0f, 0f, _calloutTilt);
             _calloutGroup.localScale = Vector3.one * (_calloutMajor ? 1.12f : 0.92f);
             float fade = Mathf.Clamp01((life - a) / 0.25f);
@@ -364,6 +386,7 @@ namespace IronClash.Client
                 _lastPhase = s.Phase;
                 _endedFor = 0f;
                 _bannerName = null;
+                _roundCalled = false;
             }
             if (s.IsOver) _endedFor += Time.deltaTime;
             var finisher = _session.Finisher;
@@ -386,7 +409,10 @@ namespace IronClash.Client
             var me = s.Robots[0];
             bool fighting = s.Phase == MatchPhase.Fighting || s.Phase == MatchPhase.Countdown;
             bool touch = _session.Input.HasTouch;
-            _energy.gameObject.SetActive(fighting && me.Stats.Energy > 0f);
+            bool replay = _session.Replaying;
+            _replayTag.SetActive(replay && !s.IsOver);
+            if (replay) _replayDot.enabled = Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f;
+            _energy.gameObject.SetActive(fighting && me.Stats.Energy > 0f && !me.Out && !replay); // no meter for a robot knocked out of a rumble
             if (_energy.gameObject.activeSelf)
             {
                 _energyFill.fillAmount = Mathf.Clamp01(me.Energy / me.Stats.Energy);
@@ -403,8 +429,8 @@ namespace IronClash.Client
 
             bool finalBlow = s.Phase == MatchPhase.FinalBlow && s.Winner == 0;
             _finalBlow.gameObject.SetActive(finalBlow);
-            _tapPrompt.enabled = finalBlow && touch;
-            _keyHint.enabled = finalBlow && !touch;
+            _tapPrompt.enabled = finalBlow && touch && !replay; // the replay shows the timing bar and its needle, not the prompt
+            _keyHint.enabled = finalBlow && !touch && !replay;
             if (finalBlow)
             {
                 float m = FinalBlowJudge.MarkerAt(s.FinalBlowElapsed);
@@ -414,6 +440,20 @@ namespace IronClash.Client
 
             UpdateControls(s, touch && s.Phase == MatchPhase.Fighting);
             _lastPhase = s.Phase;
+        }
+
+        bool _roundCalled;
+
+        /// <summary>A round of a best of three is over and the series goes on: who took it, and the score.</summary>
+        void RoundCallout(MatchState s)
+        {
+            var x = _session.MatchSeries;
+            int rw = s.Reason == WinReason.Draw ? -1 : s.Winner;
+            int w0 = x.Wins[0] + (rw == 0 ? 1 : 0), w1 = x.Wins[1] + (rw == 1 ? 1 : 0);
+            string foe = _session.Setup?.RivalOf(1)?.Name ?? s.Robots[1].Def.Name;
+            if (rw == 0) { Callout(UI.L.T("battle.callout.round_yours", w0, w1), UI.Tone.Gold, true); GameAudio.Play("crowd_cheer", 0.5f); }
+            else if (rw == 1) Callout(UI.L.T("battle.callout.round_theirs", foe.ToUpperInvariant(), w0, w1), UI.Tone.Danger, true);
+            else Callout(UI.L.T("battle.callout.round_drawn"), UI.Tone.Cream, true);
         }
 
         void UpdateBanner(MatchState s)
@@ -427,10 +467,19 @@ namespace IronClash.Client
                 want = "final-blow";
             else if (_session.Finisher != null && !_session.Finisher.Landed)
                 want = null; // nothing covers the finishing move
+            else if (s.IsOver && _session.RoundOnly)
+            {
+                want = null; // the series goes on: a call-out, not VICTORY or DEFEAT
+                if (!_roundCalled) { _roundCalled = true; RoundCallout(s); }
+            }
             else if (s.IsOver && _endedFor < ResultDelay && s.Winner == 0 && s.Reason == WinReason.Destroyed && s.FinalBlow >= FinalBlowRating.Good)
                 want = s.FinalBlow == FinalBlowRating.Perfect ? "perfect" : s.FinalBlow == FinalBlowRating.Excellent ? "excellent" : "good";
             else if (s.IsOver)
-                want = s.Reason == WinReason.Draw ? "draw" : (s.Winner == 0 ? "victory" : "defeat");
+            {
+                int winner = s.Reason == WinReason.Draw ? -1 : s.Winner;
+                if (_session.MatchSeries != null) winner = IronClash.Core.Matchmaking.Series.WinnerAfter(_session.MatchSeries, winner); // the series decides
+                want = winner < 0 ? "draw" : winner == 0 ? "victory" : "defeat";
+            }
 
             if (want != _bannerName)
             {
@@ -459,6 +508,7 @@ namespace IronClash.Client
 
         void UpdateControls(MatchState s, bool show)
         {
+            show &= !_session.PlayerOut && !_session.Replaying; // spectating a rumble or a replay: nothing to steer
             _controls.enabled = show;
             if (!show) return;
             var input = _session.Input;

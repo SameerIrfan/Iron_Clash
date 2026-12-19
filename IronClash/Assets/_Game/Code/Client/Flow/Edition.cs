@@ -14,10 +14,12 @@ namespace IronClash.Client.Flow
     public static class Edition
     {
 #if IRONCLASH_ADMIN
-        public static readonly bool Admin = true;
+        public static readonly bool AdminBuild = true;
 #else
-        public static readonly bool Admin = false;
+        public static readonly bool AdminBuild = false;
 #endif
+        /// <summary>The admin wallet and grants: the admin APK, or the store build with developer mode on (DevMode).</summary>
+        public static bool Admin => AdminBuild || DevMode.Unlimited;
 #if IRONCLASH_PLAYTEST || IRONCLASH_ADMIN
         public static readonly bool Playtest = true;
 #else
@@ -33,7 +35,7 @@ namespace IronClash.Client.Flow
         /// <summary>A new profile's starting balances in a playtest build; leaves the store amounts alone otherwise.</summary>
         public static void StartingWallet(long[] balances)
         {
-            if (!Playtest) return;
+            if (!Playtest && !Admin) return;
             for (int i = 0; i < balances.Length && i < PlaytestStart.Length; i++) balances[i] = System.Math.Max(balances[i], PlaytestStart[i]);
             TopUp(balances);
         }

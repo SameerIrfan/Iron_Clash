@@ -98,6 +98,8 @@ namespace IronClash.Client
         }
         /// <summary>Half the arena's width: debris stays inside the walls.</summary>
         public float ArenaHalf = 20f;
+        /// <summary>The arena's corners are cut off by four more walls (ArenaDef.Octagon).</summary>
+        public bool ArenaOctagon;
 
         /// <summary>The robot's paint job (trim, finish, pattern, number, stickers). Null = the factory look.</summary>
         IronClash.Core.Progression.Customisation _custom;
@@ -112,14 +114,19 @@ namespace IronClash.Client
             view._paint = paint;
             view._custom = custom;
             view.Build();
+            // A Titan (Boss Brawl) is the robot as built, scaled up as a whole: everything above is in the robot's own size
+            if (sim.Def.Scale != 1f) go.transform.localScale = Vector3.one * sim.Def.Scale;
             return view;
         }
 
         public void Bind(RobotSim sim) => _sim = sim;
 
+        /// <summary>The robot as built (a Titan's own robot): the model is made at this size, then scaled as a whole.</summary>
+        RobotDef Built => _sim.Def.Base ?? _sim.Def;
+
         void Build()
         {
-            var def = _sim.Def;
+            var def = Built;
             float r = def.Radius;
             var dark = new Color(0.16f, 0.17f, 0.19f);
             var metal = new Color(0.62f, 0.63f, 0.66f);
@@ -171,9 +178,304 @@ namespace IronClash.Client
             _renderers = GetComponentsInChildren<Renderer>(true);
             foreach (var part in _renderers)
                 if (part.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh != null && f.sharedMesh.lodCount > 1) _detailed.Add(part);
+            BuildFlair(); // after the parts are gathered: the glow takes no wear, flash or damage
+        }
+
+        // ---------------------------------------------------------------- flair (Appendix A, 7c)
+
+        Renderer _glow;
+        Color _glowColour;
+        string _trailKind;
+        Color _trailColour;
+        float _trailDist;
+        Vector3 _trailLast;
+        bool _trailSide;
+        static Texture2D _glowTex;
+
+        /// <summary>The underglow's shape, for the garage's swatches.</summary>
+        public static Texture2D UnderglowTexture => GlowTexture();
+
+        /// <summary>A soft rounded oblong of light: brightest under the middle, fading out past the hull.</summary>
+        static Texture2D GlowTexture()
+        {
+            if (_glowTex != null) return _glowTex;
+            const int n = 96;
+            _glowTex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Underglow", wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float d = Mathf.Pow(Mathf.Pow(Mathf.Abs(dx), 4f) + Mathf.Pow(Mathf.Abs(dy), 4f), 0.25f); // a rounded square
+                    float a = d >= 1f ? 0f : Mathf.Pow(1f - d * d, 1.3f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a) * 255));
+                }
+            _glowTex.SetPixels32(px);
+            _glowTex.Apply(true);
+            return _glowTex;
+        }
+
+        /// <summary>The underglow on the floor under the robot, and which trail it leaves (both from its paint job).</summary>
+        void BuildFlair()
+        {
+            if (_custom == null) return;
+            var glow = IronClash.Core.Progression.Flair.Glow(_custom.GlowId);
+            if (glow != null && glow.Rgba != 0)
+            {
+                var r = Built.Radius;
+                var go = Greybox.Primitive(PrimitiveType.Quad);
+                go.name = "Underglow";
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.035f, 0f);
+                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                go.transform.localScale = new Vector3(r * 3.7f, r * 4.3f, 1f); // well past the hull, which hides the middle
+                _glow = go.GetComponent<MeshRenderer>();
+                var m = new Material(Greybox.ParticleAdditive);
+                m.SetTexture("_BaseMap", GlowTexture());
+                // Every colour about as bright as the next: a pale one would wash the floor out, a deep one would hardly show
+                var hue = Greybox.Hex(glow.Rgba);
+                float luma = 0.3f * hue.r + 0.59f * hue.g + 0.11f * hue.b;
+                _glowColour = hue * Mathf.Clamp(0.62f / Mathf.Max(0.05f, luma), 0.5f, 1.25f);
+                _glowColour.a = 1f;
+                m.SetColor("_BaseColor", _glowColour);
+                _glow.sharedMaterial = m;
+                _glow.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _glow.receiveShadows = false;
+                _glow.sortingOrder = 10; // after the garage's background picture, as the robot's shadow
+                m.renderQueue = 3100;
+            }
+            var trail = IronClash.Core.Progression.Flair.Trail(_custom.TrailId);
+            if (trail != null && trail.Id != IronClash.Core.Progression.Flair.None)
+            {
+                _trailKind = trail.Id;
+                _trailColour = Greybox.Hex(IronClash.Core.Progression.Flair.TrailColour(trail.Id, _custom.GlowId));
+            }
+            _trailLast = transform.position;
+            BuildFlag();
+        }
+
+        // ---------------------------------------------------------------- the flag
+
+        Transform _flagMast;
+        Mesh _flagMesh;
+        Vector3[] _flagVerts;
+        Vector3 _flagStream = Vector3.back, _flagLast;
+        float _flagLength, _flagHeight, _flagPhase;
+        const int FlagCols = 11, FlagRows = 5;
+        /// <summary>The garage's breeze (0..1) for the flag, as if the robot were driving.</summary>
+        public float PreviewWind;
+
+        /// <summary>A flag's picture (Resources/Flair/Flag_id), or null.</summary>
+        public static Texture2D FlagTexture(string id) => id == null || id == IronClash.Core.Progression.Flair.None ? null : Resources.Load<Texture2D>("Flair/Flag_" + id);
+
+        /// <summary>A short mast at the back of the body with the flag on it, the cloth both sides (Appendix A, 7c).</summary>
+        void BuildFlag()
+        {
+            var tex = FlagTexture(_custom.FlagId);
+            if (tex == null || IronClash.Core.Progression.Flair.Flag(_custom.FlagId) == null) return;
+            const float scale = 1f; // the robot itself is scaled up for a Titan, and the flag with it
+            // The highest point of the body over its back third, a little off the middle (clear of a rear weapon)
+            var body = Built.Body;
+            var foot = new Vector3(-body.HalfWidth * 0.35f, Height, -body.Back * 0.6f);
+            if (_hullPoints.Count > 0 && _body != null)
+            {
+                float minZ = float.MaxValue, maxZ = float.MinValue;
+                foreach (var p in _hullPoints) { minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z); }
+                float best = float.MinValue;
+                foreach (var p in _hullPoints)
+                {
+                    if (p.z > minZ + 0.35f * (maxZ - minZ) || p.x > 0f || p.x < -body.HalfWidth * 0.6f) continue;
+                    if (p.y > best) { best = p.y; foot = transform.InverseTransformPoint(_body.TransformPoint(p)); }
+                }
+            }
+            float mastHeight = 0.8f * scale;
+            _flagLength = 0.66f * scale;
+            _flagHeight = 0.4f * scale;
+            _flagMast = new GameObject("FlagMast").transform;
+            _flagMast.SetParent(transform, false);
+            _flagMast.localPosition = foot;
+            var steel = new Material(Greybox.Lit) { name = "FlagMast" };
+            steel.SetColor("_BaseColor", new Color(0.22f, 0.23f, 0.25f));
+            if (steel.HasProperty("_Metallic")) steel.SetFloat("_Metallic", 0.7f);
+            if (steel.HasProperty("_Smoothness")) steel.SetFloat("_Smoothness", 0.55f);
+            var pole = Greybox.Primitive(PrimitiveType.Cylinder);
+            pole.name = "Pole";
+            pole.transform.SetParent(_flagMast, false);
+            pole.transform.localPosition = new Vector3(0f, mastHeight * 0.5f, 0f);
+            pole.transform.localScale = new Vector3(0.045f * scale, mastHeight * 0.5f, 0.045f * scale);
+            pole.GetComponent<MeshRenderer>().sharedMaterial = steel;
+            var knob = Greybox.Primitive(PrimitiveType.Sphere);
+            knob.name = "Finial";
+            knob.transform.SetParent(_flagMast, false);
+            knob.transform.localPosition = new Vector3(0f, mastHeight + 0.03f * scale, 0f);
+            knob.transform.localScale = Vector3.one * 0.08f * scale;
+            var gold = new Material(steel) { name = "Finial" };
+            gold.SetColor("_BaseColor", new Color(0.85f, 0.66f, 0.18f));
+            knob.GetComponent<MeshRenderer>().sharedMaterial = gold;
+            foreach (var c in _flagMast.GetComponentsInChildren<Collider>()) Destroy(c);
+
+            // The cloth: a grid, twice over (one side facing each way, so both are lit), moved every frame
+            var cloth = new GameObject("Flag");
+            cloth.transform.SetParent(_flagMast, false);
+            cloth.transform.localPosition = new Vector3(0f, mastHeight - 0.02f * scale, 0f);
+            int n = FlagCols * FlagRows;
+            _flagVerts = new Vector3[n * 2];
+            var uv = new Vector2[n * 2];
+            var tris = new int[(FlagCols - 1) * (FlagRows - 1) * 12];
+            int t = 0;
+            for (int side = 0; side < 2; side++)
+                for (int j = 0; j < FlagRows; j++)
+                    for (int i = 0; i < FlagCols; i++)
+                    {
+                        int k = side * n + j * FlagCols + i;
+                        uv[k] = new Vector2(i / (FlagCols - 1f), 1f - j / (FlagRows - 1f));
+                        if (i == FlagCols - 1 || j == FlagRows - 1) continue;
+                        int a = k, b = k + 1, c = k + FlagCols, d = k + FlagCols + 1;
+                        if (side == 0) { tris[t++] = a; tris[t++] = b; tris[t++] = c; tris[t++] = b; tris[t++] = d; tris[t++] = c; }
+                        else { tris[t++] = a; tris[t++] = c; tris[t++] = b; tris[t++] = b; tris[t++] = c; tris[t++] = d; }
+                    }
+            _flagMesh = new Mesh { name = "Flag" };
+            _flagMesh.MarkDynamic();
+            ShapeFlag(Vector3.back, 0.3f, 0f);
+            _flagMesh.vertices = _flagVerts;
+            _flagMesh.uv = uv;
+            _flagMesh.triangles = tris;
+            _flagMesh.RecalculateNormals();
+            _flagMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 3f * scale);
+            cloth.AddComponent<MeshFilter>().sharedMesh = _flagMesh;
+            var r = cloth.AddComponent<MeshRenderer>();
+            var m = new Material(Greybox.Lit) { name = "Flag" };
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+            _flagLast = transform.position;
+            _flagPhase = _sim.Slot * 1.7f;
+        }
+
+        /// <summary>The cloth streaming along <paramref name="stream"/> (the robot's own space): it flaps faster and lies
+        /// flatter in a stronger wind, and hangs a little when there is hardly any. In the wind it twists about the line it
+        /// streams along, as cloth does, so its face shows to the camera above the arena rather than only its edge.</summary>
+        void ShapeFlag(Vector3 stream, float wind, float time)
+        {
+            int n = FlagCols * FlagRows;
+            float freq = 4f + 9f * wind, amp = 0.035f + 0.05f * wind;
+            float droop = (1f - wind) * 0.55f;
+            for (int j = 0; j < FlagRows; j++)
+                for (int i = 0; i < FlagCols; i++)
+                {
+                    float u = i / (FlagCols - 1f), v = j / (FlagRows - 1f);
+                    float x = u * _flagLength;
+                    // Twisting further along the cloth, more in a stronger wind
+                    float twist = (50f + 22f * wind) * (0.7f + 0.3f * u) + 8f * Mathf.Sin(time * freq * 0.5f - u * 3f) * wind;
+                    var hang = Quaternion.AngleAxis(twist, stream) * Vector3.down;
+                    var face = Vector3.Cross(stream, hang).normalized;
+                    var p = stream * (x * (1f - 0.25f * droop * u)) + hang * (v * _flagHeight) + Vector3.down * (droop * u * u * _flagLength * 0.6f);
+                    p += face * (Mathf.Sin(time * freq - u * 5.5f + v * 0.6f) * amp * u);
+                    p += Vector3.up * (Mathf.Sin(time * freq * 0.7f - u * 4f) * amp * 0.35f * u);
+                    _flagVerts[j * FlagCols + i] = p;
+                    _flagVerts[n + j * FlagCols + i] = p;
+                }
+        }
+
+        /// <summary>The flag streams away from where the robot is going, harder the faster it drives.</summary>
+        void UpdateFlag()
+        {
+            if (_flagMesh == null) return;
+            float dt = Time.deltaTime;
+            var here = transform.position;
+            var moved = here - _flagLast;
+            _flagLast = here;
+            var local = dt > 0f && moved.sqrMagnitude < 9f ? transform.InverseTransformDirection(moved / dt) : Vector3.zero;
+            local.y = 0f;
+            float speed = local.magnitude;
+            float wind = Mathf.Clamp01(Mathf.Max(PreviewWind, 0.25f + speed / 5f)); // always a breeze in the arena
+            var want = speed > 0.4f ? -local.normalized : Vector3.back;
+            want = Vector3.Slerp(Vector3.back, want, Mathf.Clamp01(speed / 2f)); // a little sideways at most when turning
+            if (want.z > -0.2f) { want.z = -0.2f; want.Normalize(); }
+            _flagStream = Vector3.Slerp(_flagStream, want, 1f - Mathf.Exp(-dt * 6f)).normalized;
+            _flagPhase += dt;
+            ShapeFlag(_flagStream, wind * (_sim.Disabled ? 0.2f : 1f), _flagPhase);
+            _flagMesh.vertices = _flagVerts;
+            _flagMesh.RecalculateNormals();
+        }
+
+        /// <summary>The underglow breathes a little, and goes out when the robot is wrecked or knocked out of play.</summary>
+        void UpdateGlow()
+        {
+            if (_glow == null) return;
+            bool on = !_wrecked && _sim.InPlay;
+            if (_glow.enabled != on) _glow.enabled = on;
+            if (!on) return;
+            float k = 1f + 0.15f * Mathf.Sin(Time.time * 3.1f + _sim.Slot);
+            if (_sim.Disabled) k *= 0.4f;
+            _glow.sharedMaterial.SetColor("_BaseColor", _glowColour * new Color(k, k, k, 1f));
+        }
+
+        /// <summary>Where a trail comes from: behind one rear corner and then the other.</summary>
+        Vector3 TrailFrom()
+        {
+            _trailSide = !_trailSide;
+            float r = Built.Radius;
+            return transform.TransformPoint(new Vector3((_trailSide ? 0.55f : -0.55f) * r, 0.06f, -0.9f * r));
+        }
+
+        float TrailStep => (_trailKind == "neon" ? 0.16f : _trailKind == "sparks" ? 0.35f : 0.3f) * _sim.Def.Scale;
+
+        /// <summary>The trail, left behind only while the robot drives fast (more than about half its top speed).</summary>
+        void UpdateTrail()
+        {
+            var here = transform.position;
+            var moved = here - _trailLast;
+            moved.y = 0f;
+            _trailLast = here;
+            if (_trailKind == null || _staged || _wrecked || _sim.Disabled || !_sim.InPlay || Time.deltaTime <= 0f) { _trailDist = 0f; return; }
+            float dist = moved.magnitude;
+            if (dist > 3f || dist / Time.deltaTime < Mathf.Max(1f, _sim.Stats.Speed * 0.45f)) { _trailDist = 0f; return; }
+            _trailDist += dist;
+            var back = -moved.normalized;
+            for (int i = 0; i < 3 && _trailDist >= TrailStep; i++)
+            {
+                _trailDist -= TrailStep;
+                _fx.Trail(_trailKind, TrailFrom(), back, _trailColour, _sim.Def.Scale);
+            }
+        }
+
+        /// <summary>The garage's look at a trail: puffs as if the robot were driving forward.</summary>
+        public void PreviewTrail(float dt)
+        {
+            if (_trailKind == null || _fx == null) return;
+            _trailDist += 5f * dt;
+            for (int i = 0; i < 3 && _trailDist >= TrailStep; i++)
+            {
+                _trailDist -= TrailStep;
+                _fx.Trail(_trailKind, TrailFrom(), -transform.forward * 2.5f, _trailColour, _sim.Def.Scale);
+            }
         }
 
         static readonly string[] TrimParts = { "Top", "Deck", "Spoiler", "Nose", "FrontPlate", "Wedge" };
+
+        /// <summary>The mastery finishes must read as something earned, even where there is little to reflect: chrome mirrors a
+        /// studio the robot shader fakes, candy deepens the colour and lets it glow faintly from under the lacquer. The colour stays the
+        /// corner's, so both players still tell the robots apart.</summary>
+        static void MasteryFinish(Material body, string finish)
+        {
+            if (!body.HasProperty("_BaseColor") || (finish != "chrome" && finish != "candy")) return;
+            var b = body.GetColor("_BaseColor");
+            if (finish == "chrome")
+            {
+                // a mirror goes dark in an arena with little to reflect: the robot shader fakes a studio for it to mirror
+                if (body.HasProperty("_Chrome")) body.SetFloat("_Chrome", 1f);
+                else body.SetColor("_BaseColor", Color.Lerp(b, new Color(0.9f, 0.92f, 0.95f), 0.4f)); // greybox: just lighter
+                return;
+            }
+            Color.RGBToHSV(b, out float h, out float s, out float v);
+            var deep = Color.HSVToRGB(h, Mathf.Min(1f, s * 1.15f), v * 0.78f);
+            body.SetColor("_BaseColor", deep);
+            if (body.HasProperty("_EmissionColor")) body.SetColor("_EmissionColor", deep * 0.28f);
+        }
 
         /// <summary>
         /// Paint (GDD 12, cosmetic only): the trim colour goes on the trim parts (the models' M_Accent zone, the greybox
@@ -184,7 +486,8 @@ namespace IronClash.Client
         {
             c = IronClash.Core.Progression.Cosmetics.Clean(c);
             var trim = Greybox.Hex(c.SecondaryColor);
-            (float smooth, float metal) finish = c.FinishId switch { "matte" => (0.12f, 0f), "metallic" => (0.78f, 0.85f), _ => (0.45f, 0.1f) };
+            // candy: a deep wet gloss; chrome: a mirror (the mastery finishes, Appendix A 7b)
+            (float smooth, float metal) finish = c.FinishId switch { "matte" => (0.12f, 0f), "metallic" => (0.78f, 0.85f), "candy" => (0.93f, 0.35f), "chrome" => (0.95f, 0.8f), _ => (0.45f, 0.1f) };
             Material trimMat = null;
             var bodies = new List<(Matrix4x4 at, Material mat)>(); // one per place on the robot: the pattern runs on across the parts
             foreach (var r in GetComponentsInChildren<Renderer>(true))
@@ -208,7 +511,8 @@ namespace IronClash.Client
                             body = new Material(m);
                             if (body.HasProperty("_Smoothness")) body.SetFloat("_Smoothness", finish.smooth);
                             if (body.HasProperty("_Metallic")) body.SetFloat("_Metallic", finish.metal);
-                            PaintLayout.Apply(body, _sim.Def, c, at);
+                            MasteryFinish(body, c.FinishId);
+                            PaintLayout.Apply(body, Built, c, at);
                             bodies.Add((at, body));
                         }
                         mats[i] = body;
@@ -457,7 +761,7 @@ namespace IronClash.Client
         Transform BuildWeapon(WeaponSim sim, int slot)
         {
             var w = sim.Def;
-            float r = _sim.Def.Radius;
+            float r = Built.Radius;
             var metal = new Color(0.72f, 0.73f, 0.76f);
             var dark = new Color(0.2f, 0.2f, 0.22f);
             var accent = new Color(0.95f, 0.55f, 0.1f);
@@ -575,6 +879,13 @@ namespace IronClash.Client
             _staged = true;
             float limit = ArenaHalf - Radius; // a finisher beside the wall stays inside it
             _stagePos = new Vector3(Mathf.Clamp(pos.x, -limit, limit), pos.y, Mathf.Clamp(pos.z, -limit, limit));
+            float diag = (Mathf.Abs(_stagePos.x) + Mathf.Abs(_stagePos.z)) * 0.70710678f;
+            if (ArenaOctagon && diag > limit)
+            {
+                // Back off a corner wall along its facing
+                var n = new Vector3(Mathf.Sign(_stagePos.x), 0f, Mathf.Sign(_stagePos.z)) * 0.70710678f;
+                _stagePos -= n * (diag - limit);
+            }
             _stageHeading = heading;
             _stageLift = lift;
             _stageTilt = tilt;
@@ -673,6 +984,9 @@ namespace IronClash.Client
             DropBrokenShields();
             UpdateFlash();
             UpdateDetail();
+            UpdateGlow();
+            UpdateTrail();
+            UpdateFlag();
 
             // Damage read-out: wear and scorch on the paint, smoke once badly hurt, tilt when disabled.
             float hp = _sim.HealthFraction;
@@ -746,6 +1060,7 @@ namespace IronClash.Client
             if (level >= 2)
             {
                 if (_weaponPivot != null) ThrowPart(_weaponPivot, blow, power);
+                if (_flagMast != null) { ThrowPart(_flagMast, blow, power); _flagMast = null; _flagMesh = null; } // the flag goes with the weapons
                 foreach (var a in _addOnPivots) if (a != null) ThrowPart(a, blow, power);
                 _weaponPivot = _modelWeapon = null;
                 _spinner = null;
@@ -824,6 +1139,16 @@ namespace IronClash.Client
                     float s = i % 2 == 0 ? 1f : -1f;
                     wall.center = new Vector3(x ? s * (ArenaHalf + 1f) : 0f, 10f, x ? 0f : s * (ArenaHalf + 1f));
                     wall.size = new Vector3(x ? 2f : 400f, 20f, x ? 400f : 2f);
+                }
+                for (int i = 0; ArenaOctagon && i < 4; i++)
+                {
+                    // The octagon's corner walls, turned to face the middle
+                    var corner = new GameObject("Corner Wall").transform;
+                    corner.SetParent(floor, false);
+                    corner.localRotation = Quaternion.Euler(0f, 45f + 90f * i, 0f);
+                    var wall = corner.gameObject.AddComponent<BoxCollider>();
+                    wall.center = new Vector3(0f, 10f, ArenaHalf + 1f);
+                    wall.size = new Vector3(400f, 20f, 2f);
                 }
             }
             foreach (var mf in plate.GetComponentsInChildren<MeshFilter>())
@@ -1058,7 +1383,7 @@ namespace IronClash.Client
         /// </summary>
         void MountAtFront(Transform pivot, WeaponDef w, float side, int slot, GameObject module)
         {
-            var def = _sim.Def;
+            var def = Built;
             bool flamer = w.Type == WeaponType.Flamethrower;
             float aimY = flamer ? 0.75f : 0.62f;
             float wantZ = flamer ? def.Front : def.Front + w.Range;

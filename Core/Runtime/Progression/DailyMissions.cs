@@ -45,6 +45,8 @@ namespace IronClash.Core.Progression
         /// <summary>The player's robot's health at the end, 0..1.</summary>
         public float HealthLeft;
         public string RobotId;
+        /// <summary>Scrap Rumble: the place the player finished in (1 is the winner) and the robots they knocked out; 0 otherwise.</summary>
+        public int RumblePlace, RumbleKnockouts;
     }
 
     /// <summary>
@@ -126,7 +128,7 @@ namespace IronClash.Core.Progression
         }
 
         /// <summary>Whether a match of this kind counts.</summary>
-        public static bool Counts(MatchSummary m) => !m.Left && (Milestones.PaysExtras(m.Mode) || m.Mode == MatchMode.Rumble);
+        public static bool Counts(MatchSummary m) => !m.Left && (Milestones.PaysExtras(m.Mode) || m.Mode == MatchMode.Rumble || m.Mode == MatchMode.Hill || m.Mode == MatchMode.Gauntlet || m.Mode == MatchMode.Circuit || m.Mode == MatchMode.PushOut || m.Mode == MatchMode.Meltdown || m.Mode == MatchMode.BossBrawl);
 
         /// <summary>Adds a match to today's missions. Returns the missions it finished (to be paid once each).</summary>
         public static List<Mission> Record(MissionState s, MatchSummary m)

@@ -34,6 +34,11 @@ namespace IronClash.EditorTools
             var lowMats = low.GetComponent<MeshRenderer>().sharedMaterials;
             var verts = new List<Vector3>(a.vertices);
             var normals = new List<Vector3>(a.normals);
+            // The swatches' UVs and the normal map's tangents come along (meshes without them get none)
+            bool uv = a.uv.Length == a.vertexCount && b.uv.Length == b.vertexCount;
+            bool tangent = a.tangents.Length == a.vertexCount && b.tangents.Length == b.vertexCount;
+            var uvs = new List<Vector2>(uv ? a.uv : new Vector2[0]);
+            var tangents = new List<Vector4>(tangent ? a.tangents : new Vector4[0]);
             var near = new List<int[]>();
             for (int i = 0; i < a.subMeshCount; i++) near.Add(a.GetTriangles(i, true));
             var far = new List<int>[a.subMeshCount];
@@ -43,6 +48,13 @@ namespace IronClash.EditorTools
             int first = verts.Count;
             foreach (var v in b.vertices) verts.Add(at.MultiplyPoint3x4(v));
             foreach (var n in b.normals) normals.Add(at.MultiplyVector(n).normalized);
+            if (uv) uvs.AddRange(b.uv);
+            if (tangent)
+                foreach (var t in b.tangents)
+                {
+                    var d = at.MultiplyVector(t).normalized;
+                    tangents.Add(new Vector4(d.x, d.y, d.z, t.w));
+                }
             for (int i = 0; i < b.subMeshCount; i++)
             {
                 int into = System.Array.FindIndex(mats, m => m.name == lowMats[i].name);
@@ -60,6 +72,8 @@ namespace IronClash.EditorTools
             if (verts.Count > 65000) a.indexFormat = IndexFormat.UInt32;
             a.SetVertices(verts);
             a.SetNormals(normals);
+            if (uv) a.SetUVs(0, uvs);
+            if (tangent) a.SetTangents(tangents);
             a.subMeshCount = near.Count;
             a.lodCount = 2;
             for (int i = 0; i < near.Count; i++)

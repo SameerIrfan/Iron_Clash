@@ -1,6 +1,6 @@
 # Audio credits
 
-Every sound effect in the game is mixed by `ArtSource/audio/build_audio.py` from these recordings. None is
+Every sound effect in the game is mixed by `ArtSource/audio/build_audio.py` (the robot horns by `make_horns.py`) from these recordings. None is
 shipped as downloaded. The three music pieces are new edits of the Pixabay tracks marked "music" below (the
 Pixabay Content License allows modifying them and using them in a game; it forbids selling them on their own).
 
@@ -16,7 +16,7 @@ Pixabay Content License allows modifying them and using them in a game; it forbi
 | mixkit-1341 | Mixkit #1341 "Intense long fire beam" | loops |
 | mixkit-1343 | Mixkit #1343 "Fire explosion" | weapons |
 | mixkit-1455 | Mixkit #1455 "Static electric crackles" | machines, weapons |
-| mixkit-1458 | Mixkit #1458 "Steam swoosh" | machines, weapons |
+| mixkit-1458 | Mixkit #1458 "Steam swoosh" | horns, machines, weapons |
 | mixkit-1562 | Mixkit #1562 "Car explosion debris" | machines |
 | mixkit-1647 | Mixkit #1647 "Basketball buzzer" | arena |
 | mixkit-1687 | Mixkit #1687 "Dramatic metal explosion impact" | impacts, weapons |
@@ -40,7 +40,7 @@ Pixabay Content License allows modifying them and using them in a game; it forbi
 | mixkit-3178 | Mixkit #3178 "Industrial machine engine hum loop" | loops, weapons |
 | mixkit-396 | Mixkit #396 "Messy metal objects falling" | impacts, machines, weapons |
 | mixkit-462 | Mixkit #462 "Huge crowd cheering victory" | arena |
-| mixkit-720 | Mixkit #720 "Truck horn" | arena |
+| mixkit-720 | Mixkit #720 "Truck horn" | arena, horns |
 | mixkit-783 | Mixkit #783 "Submarine metal impact" | impacts, weapons |
 | mixkit-809 | Mixkit #809 "Metal Scrape" | impacts, weapons |
 | mixkit-824 | Mixkit #824 "Welding and sparks" | machines, weapons |
@@ -49,6 +49,7 @@ Pixabay Content License allows modifying them and using them in a game; it forbi
 | mixkit-836 | Mixkit #836 "Hammer bounce in the forge" | impacts, machines |
 | mixkit-849 | Mixkit #849 "Mechanical gas release alert" | machines |
 | mixkit-918 | Mixkit #918 "Sport start bleeps" | arena |
+| mixkit-941 | Mixkit #941 "Ice hockey sports buzzer" | horns |
 | mixkit-999 | Mixkit #999 "Facility alarm sound" | arena |
 | alec_koff-epic-cyber-rock-industrial-metal-493403 | Pixabay, author alec_koff, epic-cyber-rock-industrial-metal-493403 | music |
 | alexgrohl-motivation-epic-rock-111444 | Pixabay, author alexgrohl, motivation-epic-rock-111444 | music |
@@ -79,7 +80,7 @@ Pixabay Content License allows modifying them and using them in a game; it forbi
 | nematoki-knocking-empty-metal-tank-with-echo-520705 | Pixabay, author nematoki, knocking-empty-metal-tank-with-echo-520705 | impacts, weapons |
 | soumages-iron-smash-with-debris-351841 | Pixabay, author soumages, iron-smash-with-debris-351841 | impacts, music, weapons |
 | soundeffectsparty-compressed-air-gun-burst-504173 | Pixabay, author soundeffectsparty, compressed-air-gun-burst-504173 | machines, music, weapons |
-| soundreality-air-horn-186076 | Pixabay, author soundreality, air-horn-186076 | arena |
+| soundreality-air-horn-186076 | Pixabay, author soundreality, air-horn-186076 | arena, horns |
 | soundreality-crowd-noise-375725 | Pixabay, author soundreality, crowd-noise-375725 | arena |
 | spinopel-impact-on-metal-411695 | Pixabay, author spinopel, impact-on-metal-411695 | impacts, machines, music, weapons |
 | storegraphic-crowd-cheers-314919 | Pixabay, author storegraphic, crowd-cheers-314919 | arena |
@@ -88,4 +89,5 @@ Pixabay Content License allows modifying them and using them in a game; it forbi
 | universfield-crowd-disappointment-reaction-352718 | Pixabay, author universfield, crowd-disappointment-reaction-352718 | arena |
 | universfield-crowd-shocked-reaction-352766 | Pixabay, author universfield, crowd-shocked-reaction-352766 | arena |
 | universfield-hammer-steel-impact-454390 | Pixabay, author universfield, hammer-steel-impact-454390 | impacts, weapons |
+| waitwhatimsignedin-air-horn-273892 | Pixabay, author waitwhatimsignedin, air-horn-273892 | horns |
 | universfield-metal-hit-153323 | Pixabay, author universfield, metal-hit-153323 | impacts, weapons |

@@ -22,6 +22,9 @@ namespace IronClash.Client
         MatchState _bound;
         Transform _fan, _addOnFan, _ring;
         Material _fanMat;
+        /// <summary>The sparring dummy's reach, red on the floor while it readies a strike and solid as it strikes.</summary>
+        Transform _threat;
+        Material _threatMat;
 
         public static PracticeHelpers Create(Transform parent, PracticeSession session)
         {
@@ -43,9 +46,23 @@ namespace IronClash.Client
             if (_bound != s) Bind(s);
             var me = _session.View(0);
             var dummy = _session.View(1);
-            Place(_fan, me);
-            Place(_addOnFan, me);
-            Place(_ring, dummy);
+            // On the dodge course only the dummy's warning shows: the reach fan and the hit zones are for fighting it
+            bool course = _session.Course != null;
+            Place(_fan, course ? null : me);
+            Place(_addOnFan, course ? null : me);
+            Place(_ring, course ? null : dummy);
+            Place(_threat, dummy);
+            var spar = _session.Spar;
+            if (_threat != null && spar != null)
+            {
+                float tell = spar.Tell;
+                bool live = tell > 0f || spar.Striking;
+                _threat.gameObject.SetActive(live && dummy != null);
+                // Fills in over the tell, with a quickening pulse; full red as it strikes
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(10f, 28f, tell));
+                float a = spar.Striking ? 1f : Mathf.Lerp(0.25f, 0.9f, tell) * Mathf.Lerp(0.7f, 1f, pulse);
+                _threatMat.SetColor("_BaseColor", new Color(1f, 1f, 1f, a));
+            }
             // Brighter while the base weapon would land
             var r = s.Robots[0];
             bool inReach = r.Primary != null && Simulation.InReach(r, s.Robots[1], r.Primary.Def);
@@ -82,6 +99,14 @@ namespace IronClash.Client
             }
             // The dummy's zones, just outside its body
             var dummy = s.Robots[1];
+            if (s.Sparring && dummy.Primary != null)
+            {
+                var dw = dummy.Primary.Def;
+                // Out past the robot it would hit, and a little wider than the strike, so it shows round the player
+                float reach = dummy.Def.Front + dw.Range + s.Robots[0].Radius * 2f + 0.6f;
+                _threat = Make("Threat", Sector(dummy.Radius * 1.1f + 0.5f, reach, Mathf.Min(180f, HalfArc(dw.ArcDegrees) + 22f), new Color(1f, 0.12f, 0.06f, 0.85f)), out _threatMat);
+                _threat.gameObject.SetActive(false);
+            }
             float inner = dummy.Radius * 1.1f, outer = inner + 0.45f;
             var ring = new MeshParts();
             float front = Simulation.FrontHalfArcDegrees, rear = Simulation.RearHalfArcDegrees;
@@ -127,12 +152,12 @@ namespace IronClash.Client
                 if (r != null) Destroy(r.sharedMaterial);
                 Destroy(c.gameObject);
             }
-            _fan = _addOnFan = _ring = null;
+            _fan = _addOnFan = _ring = _threat = null;
             _bound = null;
         }
 
         /// <summary>Flat ring sectors on the floor, built up into one mesh with a colour per sector.</summary>
-        sealed class MeshParts
+        internal sealed class MeshParts
         {
             readonly List<Vector3> _v = new List<Vector3>();
             readonly List<Color> _c = new List<Color>();

@@ -18,11 +18,19 @@ namespace IronClash.Core.Progression
         public string NumberPlate = "";
         /// <summary>What the robot does when it wins (<see cref="Cosmetics.Poses"/>).</summary>
         public string PoseId = "salute";
+        /// <summary>Flair (<see cref="Flair"/>): the underglow, the trail and the flag, "none" for none.</summary>
+        public string GlowId = Flair.None, TrailId = Flair.None, FlagId = Flair.None;
+        /// <summary>The horn (<see cref="Flair.Horns"/>); a save from before horns (17 Dec 2026) gets the klaxon.</summary>
+        public string HornId = Flair.DefaultHorn;
+        /// <summary>The robot's mastery rank (0..10), filled in for a fight so its badge shows (<see cref="Cosmetics.ForFight"/>);
+        /// never saved with the paint, which belongs to the robot, while the rank is the player's record.</summary>
+        [NonSerialized] public int MasteryRank;
 
         public Customisation Clone() => new Customisation
         {
             PrimaryColor = PrimaryColor, SecondaryColor = SecondaryColor, AccentColor = AccentColor,
-            PatternId = PatternId, FinishId = FinishId, DecalIds = (string[])DecalIds.Clone(), NumberPlate = NumberPlate, PoseId = PoseId
+            PatternId = PatternId, FinishId = FinishId, DecalIds = (string[])DecalIds.Clone(), NumberPlate = NumberPlate, PoseId = PoseId,
+            GlowId = GlowId, TrailId = TrailId, FlagId = FlagId, HornId = HornId, MasteryRank = MasteryRank
         };
     }
 

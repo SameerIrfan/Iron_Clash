@@ -29,9 +29,20 @@ namespace IronClash.Client.UI.Screens
 
         public static string CurrencyName(Currency c) => L.T("currency." + c.ToString().ToLowerInvariant());
 
+        /// <summary>The currency's name for an amount: "1 Weapon Core", "3 Weapon Cores" (a language without a singular key keeps the plural).</summary>
+        public static string CurrencyName(Currency c, long amount)
+        {
+            string one = "currency." + c.ToString().ToLowerInvariant() + ".one";
+            return amount == 1 && L.Has(one) ? L.T(one) : CurrencyName(c);
+        }
+
         /// <summary>What a daily mission asks, in words: "Deal 5,000 damage", "Win with Anvil".</summary>
         public static string MissionText(Mission m) => L.T("mission." + m.Kind.ToString().ToLowerInvariant(), m.Goal.ToString("N0"),
             GameData.Robots.FirstOrDefault(r => r.Id == m.RobotId)?.Name ?? "", Mathf.RoundToInt(DailyMissions.CleanWinHealth * 100f));
+
+        /// <summary>What a weekly mission asks, in words: "Win 6 Gauntlet rounds", "Win with 3 different robots".</summary>
+        public static string WeeklyText(WeeklyMission m) => L.T("weekly." + m.Kind.ToString().ToLowerInvariant(), m.Goal.ToString("N0"),
+            Mathf.RoundToInt(DailyMissions.CleanWinHealth * 100f), WeeklyMissions.PodiumPlace);
 
         public static string Time(int seconds) => seconds >= 3600 ? $"{seconds / 3600}h {seconds % 3600 / 60:00}m" : $"{seconds / 60}:{seconds % 60:00}";
 
@@ -501,7 +512,7 @@ namespace IronClash.Client.UI.Screens
             dim.color = new Color(0f, 0f, 0f, 0.7f);
             _detailPanel = dim.gameObject;
             void Close() { _detail = null; Object.Destroy(_detailPanel); _detailPanel = null; }
-            UiKit.Clickable(dim, Close);
+            UiKit.Clickable(dim, Close, press: false);
             var p = UiKit.Panel("Panel", dim.rectTransform, Centre, new Vector2(0f, -20f), new Vector2(1500f, 840f)).rectTransform;
             p.GetComponent<Image>().raycastTarget = true; // taps on the panel stay on it
             var title = Hub.Small(p, def.Name, 46, TopLeft, new Vector2(50f, -30f), new Vector2(900f, 64f), UiKit.TextColour, TextAnchor.MiddleLeft);
@@ -707,12 +718,24 @@ namespace IronClash.Client.UI.Screens
             Missions();
         }
 
-        /// <summary>Today's three missions under the calendar: what each asks, how far it has got and what it pays.</summary>
+        /// <summary>Which missions the panel shows: today's, or this week's.</summary>
+        static bool _weekly;
+        /// <summary>The tab the panel was built with (the countdown follows it).</summary>
+        bool _shownWeekly;
+        public static void ShowWeekly(bool on) => _weekly = on;
+
+        /// <summary>
+        /// The missions under the calendar, today's or this week's (two tabs): what each asks, how far it has got and what it
+        /// pays, the bonus for all three and when new ones come.
+        /// </summary>
         void Missions()
         {
             var mp = UiKit.Panel("Missions", Root, TopLeft, new Vector2(60f, -660f), new Vector2(580f, 370f)).rectTransform;
-            Hub.Small(mp, L.T("missions.title"), 30, TopLeft, new Vector2(26f, -18f), new Vector2(330f, 44f), UiKit.TextColour, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
-            _newIn = Hub.Small(mp, "", 20, TopRight, new Vector2(-26f, -18f), new Vector2(220f, 44f), UiKit.Muted, TextAnchor.MiddleRight);
+            MissionTab(mp, "TabToday", "missions.tab_today", false, 20f);
+            MissionTab(mp, "TabWeek", "weekly.title", true, 182f);
+            _newIn = Hub.Small(mp, "", 20, TopRight, new Vector2(-26f, -18f), new Vector2(200f, 44f), UiKit.Muted, TextAnchor.MiddleRight);
+            _shownWeekly = _weekly;
+            if (_weekly) { WeeklyRows(mp); NewIn(); return; }
             var state = LocalPlayer.Missions;
             for (int i = 0; i < state.Today.Count; i++)
             {
@@ -729,13 +752,66 @@ namespace IronClash.Client.UI.Screens
             }
             var all = DailyMissions.AllDoneReward;
             UiKit.Img("AllPay", mp, Hub.CurrencyIcon(all.Currency), TopLeft, new Vector2(24f, -322f), new Vector2(40f, 40f)).color = state.AllPaid ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
-            Hub.Small(mp, state.AllPaid ? L.T("missions.all_done") : L.T("missions.all", all.Amount.ToString("N0"), Hub.CurrencyName(all.Currency)), 20, TopLeft,
+            Hub.Small(mp, state.AllPaid ? L.T("missions.all_done") : L.T("missions.all", all.Amount.ToString("N0"), Hub.CurrencyName(all.Currency, all.Amount)), 20, TopLeft,
                 new Vector2(72f, -322f), new Vector2(490f, 40f), state.AllPaid ? UiKit.Hazard : UiKit.Muted, TextAnchor.MiddleLeft);
             NewIn();
         }
 
+        void MissionTab(RectTransform mp, string name, string key, bool weekly, float x)
+        {
+            bool on = _weekly == weekly;
+            var tab = UiKit.Img(name, mp, on ? "Slice_tab-selected" : "Slice_tab", TopLeft, new Vector2(x, -12f), new Vector2(156f, 54f), raycast: true);
+            tab.pixelsPerUnitMultiplier = 1.6f;
+            var t = Hub.Small(tab.rectTransform, L.T(key), 22, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(140f, 40f), on ? UiKit.Hazard : UiKit.TextColour);
+            t.fontStyle = FontStyle.Bold;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 16;
+            t.resizeTextMaxSize = t.fontSize;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            // How many of the other tab's missions are done, so progress there is never out of sight
+            if (!on)
+            {
+                int done = weekly ? LocalPlayer.Weekly.Missions.Count(m => m.Done) : LocalPlayer.Missions.Today.Count(m => m.Done);
+                t.text += $" {done}/3";
+            }
+            UiKit.Clickable(tab, () => { _weekly = weekly; Build(); });
+        }
+
+        /// <summary>This week's three missions, in the same rows as today's.</summary>
+        void WeeklyRows(RectTransform mp)
+        {
+            var state = LocalPlayer.Weekly;
+            for (int i = 0; i < state.Missions.Count; i++)
+            {
+                var m = state.Missions[i];
+                var row = UiKit.Img("Weekly" + i, mp, m.Done ? "Slice_tab-selected" : "Slice_tab", TopLeft, new Vector2(20f, -70f - i * 84f), new Vector2(540f, 78f)).rectTransform;
+                var what = Hub.Small(row, Hub.WeeklyText(m), 22, new Vector2(0f, 0.5f), new Vector2(18f, 13f), new Vector2(380f, 36f), UiKit.TextColour, TextAnchor.MiddleLeft);
+                what.resizeTextForBestFit = true;
+                what.resizeTextMinSize = 16;
+                what.resizeTextMaxSize = what.fontSize;
+                what.verticalOverflow = VerticalWrapMode.Truncate;
+                Hub.Small(row, m.Done ? L.T("ach.done") : $"{m.Progress:N0} / {m.Goal:N0}", 19, new Vector2(0f, 0.5f), new Vector2(18f, -18f), new Vector2(130f, 28f), m.Done ? UiKit.Hazard : UiKit.Muted, TextAnchor.MiddleLeft);
+                var bar = UiKit.Img("Bar", row, null, new Vector2(0f, 0.5f), new Vector2(156f, -18f), new Vector2(220f, 8f));
+                bar.color = new Color(0f, 0f, 0f, 0.5f);
+                UiKit.Img("Fill", bar.rectTransform, null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(220f * m.Progress / Mathf.Max(1, m.Goal), 8f)).color = UiKit.Hazard;
+                var reward = WeeklyMissions.RewardFor(m.Tier);
+                UiKit.Img("Pay", row, Hub.CurrencyIcon(reward.Currency), new Vector2(1f, 0.5f), new Vector2(-92f, 0f), new Vector2(52f, 52f)).color = m.Done ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+                Hub.Small(row, "+" + reward.Amount.ToString("N0"), 24, new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(76f, 40f), m.Done ? UiKit.Muted : UiKit.TextColour, TextAnchor.MiddleRight).fontStyle = FontStyle.Bold;
+            }
+            var all = WeeklyMissions.AllDoneReward;
+            UiKit.Img("AllPay", mp, Hub.CurrencyIcon(all.Currency), TopLeft, new Vector2(24f, -322f), new Vector2(40f, 40f)).color = state.AllPaid ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+            Hub.Small(mp, state.AllPaid ? L.T("weekly.all_done") : L.T("weekly.all", all.Amount.ToString("N0"), Hub.CurrencyName(all.Currency, all.Amount)), 20, TopLeft,
+                new Vector2(72f, -322f), new Vector2(490f, 40f), state.AllPaid ? UiKit.Hazard : UiKit.Muted, TextAnchor.MiddleLeft);
+        }
+
         void NewIn()
         {
+            if (_shownWeekly)
+            {
+                long w = WeeklyMissions.SecondsLeft(LocalPlayer.Now);
+                _newIn.text = L.T("weekly.new_in", w >= 86400 ? L.T("time.days_hours", w / 86400, w % 86400 / 3600) : Hub.Time((int)w));
+                return;
+            }
             long left = DailyMissions.SecondsLeft(LocalPlayer.Now);
             _newIn.text = L.T("missions.new_in", left / 3600, left / 60 % 60);
         }
@@ -900,7 +976,12 @@ namespace IronClash.Client.UI.Screens
             var links = UiKit.Panel("Links", Root, TopRight, new Vector2(-60f, -750f), new Vector2(940f, 200f)).rectTransform;
             Hub.Small(links, L.T("profile.linked"), 28, TopLeft, new Vector2(40f, -26f), new Vector2(540f, 40f), UiKit.TextColour, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
             Hub.Small(links, L.T("profile.linked_none"), 24, TopLeft, new Vector2(40f, -80f), new Vector2(540f, 100f), UiKit.Muted, TextAnchor.UpperLeft);
-            UiKit.MakeButton("Rivals", links, "profile.rivals", () => Router.Push(new RivalsScreen()), TopRight, new Vector2(-30f, -55f), new Vector2(320f, 96f), "Icon_friends");
+            // Three ways on: the Collection book (with a marker when a prize waits), rivals, finishing moves
+            var book = UiKit.MakeButton("Collection", links, "profile.collection", () => Router.Push(new CollectionScreen()), TopRight, new Vector2(-30f, -12f), new Vector2(330f, 56f), "Icon_trophy");
+            if (LocalPlayer.CollectionWaiting > 0)
+                UiKit.Img("Badge", (RectTransform)book.transform, "Icon_notification-dot", new Vector2(1f, 1f), new Vector2(12f, 12f), new Vector2(40f, 40f)).preserveAspect = true;
+            UiKit.MakeButton("Rivals", links, "profile.rivals", () => Router.Push(new RivalsScreen()), TopRight, new Vector2(-30f, -72f), new Vector2(330f, 56f), "Icon_friends");
+            UiKit.MakeButton("Finishers", links, "profile.finishers", () => Router.Push(new FinishersScreen()), TopRight, new Vector2(-30f, -132f), new Vector2(330f, 56f), "Icon_weapons");
         }
     }
 }

@@ -98,6 +98,20 @@ namespace IronClash.Client
             s.Play();
         }
 
+        /// <summary>
+        /// A robot's horn (flair, README 7m): Resources/Audio/horn_id, made by ArtSource/audio/make_horns.py. "none" and an
+        /// unknown or missing horn stay silent.
+        /// </summary>
+        public static void Horn(string id, float volume = 0.75f, float pan = 0f)
+        {
+            if (string.IsNullOrEmpty(id) || id == IronClash.Core.Progression.Flair.None || IronClash.Core.Progression.Flair.Horn(id) == null) return;
+            Play("horn_" + id, volume, 1f, pan);
+            if (_logHorns) Debug.Log($"[Horn] {id} at {volume:0.00}");
+        }
+
+        /// <summary>Autoplay notes each horn in its log, to check they sound where they should.</summary>
+        static readonly bool _logHorns = AutoPlay.Requested;
+
         /// <summary>Screen pan for a point in the world (left of screen = left speaker).</summary>
         public static float PanOf(Vector3 world, Camera cam)
         {

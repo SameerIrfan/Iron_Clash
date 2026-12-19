@@ -13,6 +13,8 @@ namespace IronClash.Client
     public sealed class VictoryPose
     {
         public const float Seconds = 2.4f;
+        /// <summary>The winner's horn sounds this far into the pose, once the arena's own horn has died away.</summary>
+        const float HornAt = 0.45f;
 
         readonly RobotView _view;
         readonly Fx _fx;
@@ -23,6 +25,10 @@ namespace IronClash.Client
         readonly float _heading, _side;
         float _t, _fxTick, _after;
         int _beat;
+        bool _honked;
+
+        /// <summary>The winner's horn (<see cref="IronClash.Core.Progression.Flair.Horns"/>); null or "none" is silent.</summary>
+        public string Horn { get; set; }
 
         public bool Done => _t >= Seconds;
         /// <summary>Seconds since the pose began, and which pose it is.</summary>
@@ -31,8 +37,9 @@ namespace IronClash.Client
         public void Skip() => _t = Mathf.Max(_t, Seconds);
 
         /// <param name="poseId">One of the paint shop's poses; an unknown one salutes.</param>
-        /// <param name="cam">Films the pose in the arena; null in the garage.</param>
-        public VictoryPose(RobotView view, string poseId, WeaponDef baseWeapon, Fx fx, CameraRig cam, float arenaHalf)
+        /// <param name="cam">Films the pose in the arena; null in the garage (or on the Rumble podium, which films itself).</param>
+        /// <param name="at">Where to pose (the podium's top step); the robot's own spot on the floor when null.</param>
+        public VictoryPose(RobotView view, string poseId, WeaponDef baseWeapon, Fx fx, CameraRig cam, float arenaHalf, Vector3? at = null, float? heading = null)
         {
             _view = view;
             _id = System.Array.IndexOf(IronClash.Core.Progression.Cosmetics.Poses, poseId) >= 0 ? poseId : "salute";
@@ -40,8 +47,8 @@ namespace IronClash.Client
             _fx = fx;
             _cam = cam;
             var p = view.transform.position;
-            _at = new Vector3(p.x, 0f, p.z);
-            _heading = view.transform.eulerAngles.y;
+            _at = at ?? new Vector3(p.x, 0f, p.z);
+            _heading = heading ?? view.transform.eulerAngles.y;
             // Film from the front three-quarter that keeps the camera inside the arena
             float Out(float s)
             {
@@ -61,6 +68,11 @@ namespace IronClash.Client
         {
             _t += dt;
             _fxTick -= dt;
+            if (!_honked && _t >= HornAt)
+            {
+                _honked = true;
+                GameAudio.Horn(Horn, _cam != null ? 0.8f : 0.7f);
+            }
             if (Done) _after += dt;
             float t = Mathf.Min(_t, Seconds);
             float lift = 0f, yaw = 0f, pitch = 0f, roll = 0f, windup = 0f, strike = 0f, spin = 0f;

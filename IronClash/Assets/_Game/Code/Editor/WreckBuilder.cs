@@ -22,6 +22,9 @@ namespace IronClash.EditorTools
             var mats = filter.GetComponent<MeshRenderer>().sharedMaterials;
             var verts = mesh.vertices;
             var normals = mesh.normals;
+            var uvs = mesh.uv;
+            var tangents = mesh.tangents;
+            bool hasUv = uvs.Length == verts.Length, hasTangent = tangents.Length == verts.Length;
 
             // Shells: vertices at the same place belong together, however the import split them
             var parent = new int[verts.Length];
@@ -72,6 +75,8 @@ namespace IronClash.EditorTools
             {
                 var newVerts = new List<Vector3>();
                 var newNormals = new List<Vector3>();
+                var newUvs = new List<Vector2>();
+                var newTangents = new List<Vector4>();
                 var newTris = new List<List<int>>();
                 var newMats = new List<Material>();
                 var map = new Dictionary<int, int>();
@@ -87,6 +92,8 @@ namespace IronClash.EditorTools
                             map[i] = n = newVerts.Count;
                             newVerts.Add(verts[i]);
                             newNormals.Add(normals[i]);
+                            if (hasUv) newUvs.Add(uvs[i]);
+                            if (hasTangent) newTangents.Add(tangents[i]);
                         }
                         list.Add(n);
                     }
@@ -99,6 +106,8 @@ namespace IronClash.EditorTools
                 var part = new Mesh { name = $"{model.name}_{name}", subMeshCount = newTris.Count };
                 part.SetVertices(newVerts);
                 part.SetNormals(newNormals);
+                if (hasUv) part.SetUVs(0, newUvs);
+                if (hasTangent) part.SetTangents(newTangents);
                 for (int s = 0; s < newTris.Count; s++) part.SetTriangles(newTris[s], s);
                 part.RecalculateBounds();
                 part.UploadMeshData(true);

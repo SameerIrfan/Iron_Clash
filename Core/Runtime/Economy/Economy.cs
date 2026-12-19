@@ -50,8 +50,9 @@ namespace IronClash.Core.Economy
         }
     }
 
-    /// <summary>Rumble: Scrap Rumble against bots, paid by place and knockouts (Combat.Rumble.Coins), no lasting damage.</summary>
-    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill, Rumble }
+    /// <summary>Rumble: Scrap Rumble against bots, paid by place and knockouts (Combat.Rumble.Coins), no lasting damage.
+    /// Gauntlet: bots one after another, paid by round (Matchmaking.Gauntlet), no lasting damage.</summary>
+    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill, Rumble, Gauntlet, Hill, Circuit, PushOut, Meltdown, BossBrawl }
 
     public enum FinalBlowRating { None, Missed, Good, Excellent, Perfect }
 
@@ -76,6 +77,12 @@ namespace IronClash.Core.Economy
             {
                 case MatchMode.Practice: return 0;
                 case MatchMode.Rumble: return 0; // paid by place instead: Combat.Rumble.Coins
+                case MatchMode.Hill: return 0;   // paid by place instead: Combat.Hill.Coins
+                case MatchMode.Gauntlet: return 0; // paid by round instead: Matchmaking.Gauntlet
+                case MatchMode.Circuit: return 0;  // paid by new stars instead: Matchmaking.Circuit
+                case MatchMode.PushOut: return 0;  // paid by place instead: Combat.PushOut.Coins
+                case MatchMode.Meltdown: return 0; // paid by place instead: Combat.Meltdown.Coins
+                case MatchMode.BossBrawl: return 0; // paid by result and share instead: Combat.BossBrawl.Coins
                 case MatchMode.Friendly:
                     return friendlyMatchesRewardedToday < FriendlyRewardedMatchesPerDay ? FriendlyCoinsPerMatch : 0;
             }

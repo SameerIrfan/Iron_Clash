@@ -121,6 +121,7 @@ namespace IronClash.Client.UI
             b.transition = Selectable.Transition.SpriteSwap;
             b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
             b.onClick.AddListener(() => { GameAudio.Play(primary ? "ui_confirm" : "ui_click", ui: true); onClick?.Invoke(); });
+            UiMotion.Pressable(b);
             float iconSize = size.y * 0.62f;
             float textLeft = 0f;
             if (icon != null)
@@ -145,14 +146,27 @@ namespace IronClash.Client.UI
             b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
             b.onClick.AddListener(() => { GameAudio.Play(icon == "Icon_back" || icon == "Icon_close" ? "ui_back" : "ui_click", ui: true); onClick?.Invoke(); });
             Img("Icon", img.rectTransform, icon, new Vector2(0.5f, 0.5f), Vector2.zero, size * 0.72f);
+            UiMotion.Pressable(b);
+            return b;
+        }
+
+        /// <summary>A button that is just its icon (the icon art has its own frame, like the pause button): it dims when pressed.</summary>
+        public static UButton FramedIconButton(string name, RectTransform parent, string icon, Action onClick, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            var img = Img(name, parent, icon, anchor, pos, size, raycast: true);
+            var b = img.gameObject.AddComponent<UButton>();
+            b.transition = Selectable.Transition.ColorTint;
+            b.colors = new ColorBlock { normalColor = Color.white, highlightedColor = Color.white, selectedColor = Color.white, pressedColor = new Color(0.75f, 0.75f, 0.75f), disabledColor = new Color(1f, 1f, 1f, 0.5f), colorMultiplier = 1f, fadeDuration = 0.06f };
+            b.onClick.AddListener(() => { GameAudio.Play("ui_click", ui: true); onClick?.Invoke(); });
             return b;
         }
 
         /// <summary>Makes a card or tab pressable, with the click every button has.</summary>
-        public static UButton Clickable(UImage img, Action onClick)
+        public static UButton Clickable(UImage img, Action onClick, bool press = true)
         {
             var b = img.gameObject.AddComponent<UButton>();
             b.onClick.AddListener(() => { GameAudio.Play("ui_click", ui: true); onClick(); });
+            if (press) UiMotion.Pressable(b);
             return b;
         }
 

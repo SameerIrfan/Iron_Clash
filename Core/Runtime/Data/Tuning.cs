@@ -167,17 +167,74 @@ namespace IronClash.Core.Data
             Add("rival.rematch_chance", 0f, 1f, false, () => Matchmaking.Rivals.RematchChance, v => Matchmaking.Rivals.RematchChance = v);
             Add("challenge.coins", 0, 2000, true, () => Matchmaking.DailyChallenge.RewardCoins, v => Matchmaking.DailyChallenge.RewardCoins = (long)v);
             Add("challenge.power_cells", 0, 50, true, () => Matchmaking.DailyChallenge.RewardPowerCells, v => Matchmaking.DailyChallenge.RewardPowerCells = (long)v);
+            Add("inbox.welcome_coins", 0, 2000, true, () => Progression.Inbox.WelcomeCoins, v => Progression.Inbox.WelcomeCoins = (long)v);
+            Add("inbox.news_coins", 0, 2000, true, () => Progression.Inbox.NewsCoins, v => Progression.Inbox.NewsCoins = (long)v);
+            Add("inbox.week_coins", 0, 2000, true, () => Progression.Inbox.WeekCoins, v => Progression.Inbox.WeekCoins = (long)v);
+            Add("calendar.spotlight_percent", 0, 200, true, () => Matchmaking.EventCalendar.SpotlightPercent, v => Matchmaking.EventCalendar.SpotlightPercent = (int)v);
             Add("rumble.first_coins", 0, 1000, true, () => Combat.Rumble.FirstCoins, v => Combat.Rumble.FirstCoins = (long)v);
             Add("rumble.second_coins", 0, 1000, true, () => Combat.Rumble.SecondCoins, v => Combat.Rumble.SecondCoins = (long)v);
             Add("rumble.third_coins", 0, 1000, true, () => Combat.Rumble.ThirdCoins, v => Combat.Rumble.ThirdCoins = (long)v);
             Add("rumble.other_coins", 0, 1000, true, () => Combat.Rumble.OtherCoins, v => Combat.Rumble.OtherCoins = (long)v);
             Add("rumble.knockout_coins", 0, 200, true, () => Combat.Rumble.KnockoutCoins, v => Combat.Rumble.KnockoutCoins = (long)v);
+            Add("hill.first_coins", 0, 1000, true, () => Combat.Hill.FirstCoins, v => Combat.Hill.FirstCoins = (long)v);
+            Add("hill.second_coins", 0, 1000, true, () => Combat.Hill.SecondCoins, v => Combat.Hill.SecondCoins = (long)v);
+            Add("hill.third_coins", 0, 1000, true, () => Combat.Hill.ThirdCoins, v => Combat.Hill.ThirdCoins = (long)v);
+            Add("hill.other_coins", 0, 1000, true, () => Combat.Hill.OtherCoins, v => Combat.Hill.OtherCoins = (long)v);
+            Add("hill.knockout_coins", 0, 200, true, () => Combat.Hill.KnockoutCoins, v => Combat.Hill.KnockoutCoins = (long)v);
+            Add("series.win_bonus", 0, 2, false, () => Matchmaking.Series.WinBonusShare, v => Matchmaking.Series.WinBonusShare = (float)v);
+            Add("melt.first_coins", 0, 1000, true, () => Combat.Meltdown.FirstCoins, v => Combat.Meltdown.FirstCoins = (long)v);
+            Add("melt.second_coins", 0, 1000, true, () => Combat.Meltdown.SecondCoins, v => Combat.Meltdown.SecondCoins = (long)v);
+            Add("melt.third_coins", 0, 1000, true, () => Combat.Meltdown.ThirdCoins, v => Combat.Meltdown.ThirdCoins = (long)v);
+            Add("melt.other_coins", 0, 1000, true, () => Combat.Meltdown.OtherCoins, v => Combat.Meltdown.OtherCoins = (long)v);
+            Add("melt.knockout_coins", 0, 200, true, () => Combat.Meltdown.KnockoutCoins, v => Combat.Meltdown.KnockoutCoins = (long)v);
+            Add("melt.fight_seconds", 60, 600, false, () => Combat.Meltdown.FightSeconds, v => Combat.Meltdown.FightSeconds = (float)v);
+            Add("boss.win_coins", 0, 1000, true, () => Combat.BossBrawl.WinCoins, v => Combat.BossBrawl.WinCoins = (long)v);
+            Add("boss.loss_coins", 0, 1000, true, () => Combat.BossBrawl.LossCoins, v => Combat.BossBrawl.LossCoins = (long)v);
+            Add("boss.share_coins", 0, 1000, true, () => Combat.BossBrawl.ShareCoins, v => Combat.BossBrawl.ShareCoins = (long)v);
+            Add("boss.weekly_coins", 0, 2000, true, () => Combat.BossBrawl.WeeklyCoins, v => Combat.BossBrawl.WeeklyCoins = (long)v);
+            Add("boss.fight_seconds", 60, 600, false, () => Combat.BossBrawl.FightSeconds, v => Combat.BossBrawl.FightSeconds = (float)v);
+            Add("push.first_coins", 0, 1000, true, () => Combat.PushOut.FirstCoins, v => Combat.PushOut.FirstCoins = (long)v);
+            Add("push.second_coins", 0, 1000, true, () => Combat.PushOut.SecondCoins, v => Combat.PushOut.SecondCoins = (long)v);
+            Add("push.third_coins", 0, 1000, true, () => Combat.PushOut.ThirdCoins, v => Combat.PushOut.ThirdCoins = (long)v);
+            Add("push.other_coins", 0, 1000, true, () => Combat.PushOut.OtherCoins, v => Combat.PushOut.OtherCoins = (long)v);
+            Add("push.ringout_coins", 0, 200, true, () => Combat.PushOut.RingOutCoins, v => Combat.PushOut.RingOutCoins = (long)v);
+            for (int n = 0; n < Matchmaking.Gauntlet.Rounds; n++)
+            {
+                int i = n;
+                Add("gauntlet.round" + (i + 1) + "_coins", 0, 1000, true, () => Matchmaking.Gauntlet.RoundCoins[i], v => Matchmaking.Gauntlet.RoundCoins[i] = (long)v);
+            }
+            for (int n = 0; n < Matchmaking.Circuit.Leagues; n++)
+            {
+                int i = n;
+                Add("circuit.star_coins_" + (i + 1), 0, 500, true, () => Matchmaking.Circuit.StarCoins[i], v => Matchmaking.Circuit.StarCoins[i] = (long)v);
+            }
+            Add("gauntlet.heal", 0f, 1f, false, () => Matchmaking.Gauntlet.HealBetween, v => Matchmaking.Gauntlet.HealBetween = v);
+            Add("gauntlet.power_step", 0f, 0.3f, false, () => Matchmaking.Gauntlet.PowerStep, v => Matchmaking.Gauntlet.PowerStep = v);
+            Add("mastery.win_points", 0, 200, true, () => Mastery.WinPoints, v => Mastery.WinPoints = (int)v);
+            Add("mastery.draw_points", 0, 200, true, () => Mastery.DrawPoints, v => Mastery.DrawPoints = (int)v);
+            Add("mastery.loss_points", 0, 200, true, () => Mastery.LossPoints, v => Mastery.LossPoints = (int)v);
+            Add("mastery.knockout_points", 0, 200, true, () => Mastery.KnockoutPoints, v => Mastery.KnockoutPoints = (int)v);
+            Add("mastery.perfect_points", 0, 200, true, () => Mastery.PerfectPoints, v => Mastery.PerfectPoints = (int)v);
+            Add("finisher.unlock_at", 1, 50, true, () => Finishers.UnlockAt, v => Finishers.UnlockAt = (int)v);
             for (int n = 0; n < DailyMissions.LevelRewards.Length; n++)
             {
                 int i = n;
                 Coins("mission." + Id((MissionLevel)i), () => DailyMissions.LevelRewards[i].Amount, v => DailyMissions.LevelRewards[i].Amount = v);
             }
             Coins("mission.all_done", () => DailyMissions.AllDone.Amount, v => DailyMissions.AllDone.Amount = v);
+            for (int n = 0; n < WeeklyMissions.TierRewards.Length; n++)
+            {
+                int i = n;
+                Coins("weekly.tier" + (i + 1), () => WeeklyMissions.TierRewards[i].Amount, v => WeeklyMissions.TierRewards[i].Amount = v);
+            }
+            Coins("weekly.all_done", () => WeeklyMissions.AllDone.Amount, v => WeeklyMissions.AllDone.Amount = v);
+            for (int t = 0; t < WelcomeBack.Tiers.Length; t++)
+                for (int n = 0; n < WelcomeBack.Tiers[t].Length; n++)
+                {
+                    int ti = t, i = n;
+                    Coins("welcome." + (ti + 1) + "." + WelcomeBack.Tiers[ti][i].Currency.ToString().ToLowerInvariant(),
+                        () => WelcomeBack.Tiers[ti][i].Amount, v => WelcomeBack.Tiers[ti][i].Amount = v);
+                }
             Update();
         }
 

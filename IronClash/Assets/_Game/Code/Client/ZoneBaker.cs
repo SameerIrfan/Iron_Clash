@@ -34,7 +34,9 @@ namespace IronClash.Client
         {
             readonly List<Vector3> _pos = new List<Vector3>(), _normal = new List<Vector3>();
             readonly List<Vector4> _colour = new List<Vector4>(), _glow = new List<Vector4>();
-            readonly List<Vector2> _wear = new List<Vector2>();
+            readonly List<Vector4> _wear = new List<Vector4>(); // metallic, everyday wear, swatch slice + 1
+            readonly List<Vector2> _uv = new List<Vector2>();
+            readonly List<Vector4> _tangent = new List<Vector4>();
             readonly List<List<List<int>>> _tris = new List<List<List<int>>>(); // submesh, detail level
 
             public bool Empty => _pos.Count == 0;
@@ -46,17 +48,20 @@ namespace IronClash.Client
                 while (_tris[into].Count < levels) _tris[into].Add(new List<int>());
                 var verts = mesh.vertices;
                 var normals = mesh.normals;
+                var uvs = mesh.uv;
+                var tangents = mesh.tangents;
+                bool hasUv = uvs.Length == verts.Length, hasTangent = tangents.Length == verts.Length;
                 var turn = at.inverse.transpose;
                 bool mirrored = at.determinant < 0f;
                 Vector4 colour = Vector4.one, glow = Vector4.zero;
-                var wear = Vector2.zero;
+                var wear = Vector4.zero;
                 if (mat != null)
                 {
                     var c = (paint ?? mat.GetColor("_BaseColor")).linear;
                     var e = mat.GetColor("_EmissionColor"); // an HDR colour: already linear
                     colour = new Vector4(c.r, c.g, c.b, mat.GetFloat("_Smoothness"));
                     glow = new Vector4(e.r, e.g, e.b, mat.GetFloat("_WearStrength"));
-                    wear = new Vector2(mat.GetFloat("_Metallic"), mat.GetFloat("_Wear"));
+                    wear = new Vector4(mat.GetFloat("_Metallic"), mat.GetFloat("_Wear"), mat.HasProperty("_Swatch") ? mat.GetFloat("_Swatch") : 0f, 0f);
                 }
                 var index = new Dictionary<int, int>();
                 for (int level = 0; level < levels; level++)
@@ -75,6 +80,13 @@ namespace IronClash.Client
                                 _colour.Add(colour);
                                 _glow.Add(glow);
                                 _wear.Add(wear);
+                                _uv.Add(hasUv ? uvs[v] : Vector2.zero);
+                                if (hasTangent)
+                                {
+                                    var t = at.MultiplyVector(tangents[v]).normalized;
+                                    _tangent.Add(new Vector4(t.x, t.y, t.z, tangents[v].w * (mirrored ? -1f : 1f)));
+                                }
+                                else _tangent.Add(Vector4.zero);
                             }
                             tris.Add(n);
                         }
@@ -87,6 +99,8 @@ namespace IronClash.Client
                 if (_pos.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 m.SetVertices(_pos);
                 m.SetNormals(_normal);
+                m.SetTangents(_tangent);
+                m.SetUVs(0, _uv);
                 m.SetUVs(1, _colour);
                 m.SetUVs(2, _glow);
                 m.SetUVs(3, _wear);

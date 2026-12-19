@@ -104,6 +104,11 @@ namespace IronClash.Core.Tests
                 Assert.That(storm.Id, Is.EqualTo(arena.Id), "it looks like the same arena");
                 for (int i = 0; i < arena.Hazards.Count; i++)
                 {
+                    if (arena.Hazards[i].Type == HazardType.Pit)
+                    {
+                        Assert.That(storm.Hazards[i].PhaseAt(Arenas.PitOpensAt - Arenas.PitWarning - 0.1f), Is.EqualTo(HazardPhase.Idle), "the pit opens at its usual time");
+                        continue;
+                    }
                     Assert.That(storm.Hazards[i].Period, Is.EqualTo(arena.Hazards[i].Period / DailyChallenge.StormHazards).Within(0.6f));
                     Assert.That(storm.Hazards[i].WarningSeconds, Is.GreaterThanOrEqualTo(1f), "still warned a second ahead");
                     Assert.That(storm.Hazards[i].ActiveSeconds, Is.EqualTo(arena.Hazards[i].ActiveSeconds));

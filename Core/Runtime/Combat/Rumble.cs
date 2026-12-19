@@ -23,6 +23,8 @@ namespace IronClash.Core.Combat
         /// <summary>The pits grow from nothing to <see cref="PitMaxWidth"/> metres in from every wall over this many seconds.</summary>
         public float PitGrowSeconds = 45f;
         public float PitMaxWidth = 6.8f; // the Scrapheap's vents and blades stay on solid floor (8.5 ended rumbles no more often)
+        /// <summary>How wide the pits are the moment they open (0: they grow from nothing; Push Out starts with a drop).</summary>
+        public float PitStart;
         /// <summary>A robot hurt by another this recently, then knocked out, is that robot's knockout.</summary>
         public float CreditSeconds = 6f;
         /// <summary>Salvage: a knockout gives back this share of the scorer's full health (the robots that started early
@@ -34,8 +36,24 @@ namespace IronClash.Core.Combat
         public float RestDelay = 3f, RestRepair = 0.015f, RestRepairCap = 0.8f;
         /// <summary>Pit crew: each time a robot drops in, every robot already fighting gets back this share of its full health.</summary>
         public float ArrivalRepair = 0.3f;
+        /// <summary>King of the Hill (<see cref="Combat.Hill"/>): its ring and points. Null for a Scrap Rumble.</summary>
+        public HillRules Hill;
+        /// <summary>Push Out (<see cref="Combat.PushOut"/>): its ring-outs and shrinking platform. Null otherwise.</summary>
+        public PushRules Push;
+        /// <summary>Meltdown (<see cref="Combat.Meltdown"/>): the floor's tiles and when they melt. Null otherwise.</summary>
+        public MeltRules Melt;
+        /// <summary>Boss Brawl (<see cref="Combat.BossBrawl"/>): the Titan and its slam. Null otherwise.</summary>
+        public BossRules Boss;
 
-        public RumbleRules Clone() => (RumbleRules)MemberwiseClone();
+        public RumbleRules Clone()
+        {
+            var c = (RumbleRules)MemberwiseClone();
+            c.Hill = Hill?.Clone();
+            c.Push = Push?.Clone();
+            c.Melt = Melt?.Clone();
+            c.Boss = Boss?.Clone();
+            return c;
+        }
     }
 
     /// <summary>
@@ -143,7 +161,7 @@ namespace IronClash.Core.Combat
         public static float PitWidth(MatchState s) => s.Rumble == null ? 0f : PitWidthAt(s.Rumble, s.FightTime);
 
         public static float PitWidthAt(RumbleRules r, float fightTime) =>
-            fightTime <= r.PitsFrom ? 0f : MathF.Min(r.PitMaxWidth, r.PitMaxWidth * (fightTime - r.PitsFrom) / r.PitGrowSeconds);
+            fightTime < r.PitsFrom ? 0f : MathF.Min(r.PitMaxWidth, r.PitStart + (r.PitMaxWidth - r.PitStart) * (fightTime - r.PitsFrom) / r.PitGrowSeconds);
 
         /// <summary>The pits are about to open, or still growing: the edge is dangerous.</summary>
         public static bool PitWarning(MatchState s) =>
@@ -181,6 +199,7 @@ namespace IronClash.Core.Combat
             }
             if (s.FightTime < next.EnterAt) return;
             next.Entered = true;
+            if (rules.Hill != null || rules.Push != null) Combat.Hill.Revive(next);
             next.Pos = next.Home;
             next.Heading = next.HomeHeading;
             next.Vel = next.Knock = Vec2.Zero;
@@ -204,6 +223,9 @@ namespace IronClash.Core.Combat
                 float gap = float.MaxValue;
                 foreach (var r in s.Robots)
                     if (r.InPlay) gap = MathF.Min(gap, Vec2.Distance(r.Pos, spot));
+                // King of the Hill: never onto the hill, nor where it is about to be
+                if (s.Rumble.Hill != null)
+                    gap = MathF.Min(gap, MathF.Min(Vec2.Distance(s.HillAt, spot), Vec2.Distance(s.HillNext, spot)));
                 if (gap > bestGap + 1e-3f) { bestGap = gap; best = spot; }
             }
             return best;
@@ -216,6 +238,9 @@ namespace IronClash.Core.Combat
         /// </summary>
         internal static void Judge(MatchState s)
         {
+            if (s.Rumble.Hill != null) { Combat.Hill.Judge(s); return; }
+            if (s.Rumble.Push != null) { Combat.PushOut.Judge(s); return; }
+            if (s.Rumble.Boss != null) { Combat.BossBrawl.Judge(s); return; }
             RobotSim last = null;
             bool lastFell = false;
             foreach (var r in s.Robots)
@@ -249,7 +274,7 @@ namespace IronClash.Core.Combat
             if (s.PhaseTimer <= 1e-4f) TimeUp(s);
         }
 
-        static void Eliminate(MatchState s, RobotSim r, bool fell)
+        internal static void Eliminate(MatchState s, RobotSim r, bool fell)
         {
             int place = Standing(s);
             r.Place = place;
@@ -262,13 +287,7 @@ namespace IronClash.Core.Combat
             }
             else Simulation.Disable(s, r);
             r.Out = true;
-            RobotSim by = null;
-            if (r.LastHitBy >= 0 && r.SinceHitBy <= s.Rumble.CreditSeconds && s.Robots[r.LastHitBy].Team != r.Team) by = s.Robots[r.LastHitBy];
-            if (by != null)
-            {
-                by.Knockouts++;
-                if (!by.Disabled && by.Health > 0f) by.Health = MathF.Min(by.MaxHealth, by.Health + by.MaxHealth * s.Rumble.KnockoutRepair);
-            }
+            var by = Credit(s, r);
             s.Emit(new SimEvent
             {
                 Type = SimEventType.Eliminated, Robot = r.Slot, Other = by?.Slot ?? -1, Amount = place, Position = r.Pos,
@@ -276,8 +295,20 @@ namespace IronClash.Core.Combat
             });
         }
 
+        /// <summary>The robot credited with knocking <paramref name="r"/> out (the last to hurt it within
+        /// <see cref="RumbleRules.CreditSeconds"/>), or null; it scores the knockout and gets its salvage repair.</summary>
+        internal static RobotSim Credit(MatchState s, RobotSim r)
+        {
+            RobotSim by = null;
+            if (r.LastHitBy >= 0 && r.SinceHitBy <= s.Rumble.CreditSeconds && s.Robots[r.LastHitBy].Team != r.Team) by = s.Robots[r.LastHitBy];
+            if (by == null) return null;
+            by.Knockouts++;
+            if (!by.Disabled && by.Health > 0f) by.Health = MathF.Min(by.MaxHealth, by.Health + by.MaxHealth * s.Rumble.KnockoutRepair);
+            return by;
+        }
+
         /// <summary>Robots left alone for a few seconds patch themselves up a little (see <see cref="RumbleRules.RestRepair"/>).</summary>
-        static void Breathers(MatchState s)
+        internal static void Breathers(MatchState s)
         {
             var rules = s.Rumble;
             if (s.FightTime > rules.PitsFrom) return;

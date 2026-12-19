@@ -28,6 +28,8 @@ namespace IronClash.Client
         public BotDifficulty Difficulty = BotDifficulty.Normal;
         /// <summary>The opponent is a training dummy: it stands still, and the match has no timer and no knockouts.</summary>
         public bool Training;
+        /// <summary>With <see cref="Training"/>: the dummy strikes back (turns to face the player and swings after a tell).</summary>
+        public bool Sparring;
         /// <summary>The named rival driving the opponent (Quick Match against a bot), or null; and whether it came back for a rematch.</summary>
         public string RivalId;
         public bool Rematch;
@@ -36,10 +38,29 @@ namespace IronClash.Client
         public IronClash.Core.Matchmaking.Challenge Challenge;
         /// <summary>A test drive of a robot from the shop: played as Practice, and nothing is recorded or paid.</summary>
         public bool TestDrive;
+        /// <summary>A skill trial (README 7j): its id, with <see cref="Training"/>; and its bronze, silver and gold targets.</summary>
+        public string Trial;
+        public int[] TrialTargets;
+        /// <summary>The Gauntlet round this match is (1..7), or 0 when it is not a Gauntlet fight.</summary>
+        public int GauntletRound;
+        /// <summary>The Circuit event this match is (Matchmaking.Circuit), or null; and a daily-challenge rule it is fought under.</summary>
+        public string CircuitEvent;
+        public IronClash.Core.Matchmaking.ChallengeRule? Rule;
+        public IronClash.Core.Matchmaking.CircuitEvent Circuit => CircuitEvent == null ? null : IronClash.Core.Matchmaking.Circuit.Get(CircuitEvent);
         /// <summary>Scrap Rumble: everyone else in the fight, in the order they come in (the first starts with the player, the
         /// rest drop in). Null for a duel. The Opponent fields then describe the first of them.</summary>
         public List<RumbleEntrant> Rumblers;
         public bool Rumble => Rumblers != null;
+        /// <summary>King of the Hill: the Rumblers fight over a ring instead (Combat.Hill), all starting together.</summary>
+        public bool Hill;
+        /// <summary>Push Out: the Rumblers try to shove each other off a platform instead (Combat.PushOut); nothing hurts.</summary>
+        public bool Push;
+        /// <summary>Meltdown: the Rumblers all start together in the Foundry while its floor melts (Combat.Meltdown).</summary>
+        public bool Melt;
+        /// <summary>Boss Brawl: the Rumblers but the last are the player's crew; the last is the Titan (Combat.BossBrawl).</summary>
+        public bool Boss;
+        /// <summary>Rounds: 1 for a single fight, 3 for best of three (Matchmaking.Series; duels against the AI only).</summary>
+        public int BestOf = 1;
 
         /// <summary>A bot in a rumble: its robot, add-ons, level, paint, skill and the named rival driving it.</summary>
         public sealed class RumbleEntrant
@@ -55,6 +76,11 @@ namespace IronClash.Client
         }
 
         /// <summary>The paint job of the robot in a slot (0 the player), or null for the factory look.</summary>
+        /// <summary>The player's robot's mastery rank, for its badge (0 on a test drive).</summary>
+        public int PlayerMastery;
+        /// <summary>The mastery rank of the robot in a slot, for its badge (README Appendix A, 7b).</summary>
+        public int MasteryOf(int slot) => slot == 0 ? PlayerMastery : PaintOf(slot)?.MasteryRank ?? 0;
+
         public IronClash.Core.Progression.Customisation PaintOf(int slot) =>
             slot == 0 ? PlayerPaintJob : Rumblers != null ? (slot - 1 < Rumblers.Count ? Rumblers[slot - 1].Paint : null) : OpponentPaintJob;
 
@@ -92,6 +118,16 @@ namespace IronClash.Client
         public float MatchDuration { get; private set; }
         /// <summary>When set, an AI drives the player's robot (autoplay checks and soak tests).</summary>
         public BotBrain Autopilot;
+
+        /// <summary>Autoplay's check of the Cage (-pitdive): the fight skips to just before the pit opens, then the player drives straight into it.</summary>
+        public static bool PitDive;
+
+        InputCmd IntoPit()
+        {
+            var to = -State.Robots[0].Pos;
+            to = to.Length > 0.01f ? to.Normalized : IronClash.Core.Numerics.Vec2.FromHeading(State.Robots[0].Heading);
+            return new InputCmd(to.X, to.Y, InputButtons.None);
+        }
         /// <summary>The network client while this is an online match.</summary>
         public NetMatchClient Online { get; private set; }
         IPacketLink _link;
@@ -101,10 +137,27 @@ namespace IronClash.Client
         /// <summary>For trying a dropout: cuts the connection (only with -netcut).</summary>
         public bool CutLink { set { if (_link is ConditionedLink c) c.Cut = value; } }
 
+        /// <summary>The series this fight is a round of (best of three), or null; set by GameFlow at each round's start.</summary>
+        public IronClash.Core.Matchmaking.SeriesState MatchSeries;
+
+        /// <summary>This round is over and the series goes on: no victory pose, no results, the next round comes.</summary>
+        public bool RoundOnly => MatchSeries != null && State != null && State.IsOver && !IronClash.Core.Matchmaking.Series.Over(MatchSeries)
+            && !IronClash.Core.Matchmaking.Series.WouldEnd(MatchSeries, State.Reason == WinReason.Draw ? -1 : State.Winner);
+
         /// <summary>The pause menu is open: a match against the AI stops; online it runs on and the robot stands still.</summary>
         public bool Paused;
         /// <summary>Every simulation event, for the HUD's call-outs (rear hits, shield breaks).</summary>
         public event Action<SimEvent> OnEvent;
+        /// <summary>The sparring dummy (training where it strikes back), or null; and how each of its strikes went.</summary>
+        public SparringDummy Spar { get; private set; }
+        /// <summary>The skill trial being played, if any (README 7j): its clock and score.</summary>
+        public TrialRun Trial { get; private set; }
+        public event Action<SparOutcome> OnSpar;
+        /// <summary>The dodge course (README 7j), in its skill trial only: the gates to drive through and the hits that cost time.</summary>
+        public DodgeCourse Course { get; private set; }
+        /// <summary>A course gate reached (the count so far), and a hit that cost time (true: the dummy's strike).</summary>
+        public event Action<int> OnCourseGate;
+        public event Action<bool> OnCourseHit;
 
         // Corner colours from the owner's concept art: player = red corner (left of the HUD), opponent = blue corner.
         public static readonly Color PlayerPaint = new Color(0.9f, 0.12f, 0.08f);
@@ -116,8 +169,53 @@ namespace IronClash.Client
             new Color(0.15f, 0.9f, 0.95f), new Color(1f, 0.5f, 0.85f), new Color(0.85f, 0.85f, 0.85f),
         };
 
-        /// <summary>The corner colour of a slot: red for the player, then blue, then the rumble's colours.</summary>
-        public static Color CornerOf(int slot) => slot == 0 ? PlayerPaint : RumblePaints[(slot - 1) % RumblePaints.Length];
+        /// <summary>Boss Brawl: the player's allies in warm colours beside the player's red, the Titan in blue.</summary>
+        public static readonly Color[] CrewPaints = { new Color(1f, 0.55f, 0.12f), new Color(1f, 0.82f, 0.15f), new Color(1f, 0.45f, 0.6f) };
+
+        /// <summary>The fight on now is a Boss Brawl with this many robots (0 otherwise): the corner colours go by team.</summary>
+        static int _bossFight;
+
+        /// <summary>The corner colour of a slot: red for the player, then blue, then the rumble's colours. In a Boss Brawl the
+        /// crew is red and warm colours, the Titan blue.</summary>
+        public static Color CornerOf(int slot)
+        {
+            if (_bossFight > 0 && slot > 0)
+            {
+                bool cb = GameSettings.ColourBlind;
+                if (slot == _bossFight - 1) return cb ? SafeOpponent : OpponentPaint;
+                var crew = cb ? SafeCrew : CrewPaints;
+                return crew[(slot - 1) % crew.Length];
+            }
+            return BrawlCorner(slot);
+        }
+
+        /// <summary>A seat's colour in a duel or a brawl (not a Boss Brawl), with the colour-blind setting as it is now.</summary>
+        public static Color BrawlCorner(int slot)
+        {
+            bool cb = GameSettings.ColourBlind;
+            if (slot == 0) return cb ? SafePlayer : PlayerPaint;
+            var others = cb ? SafeRumble : RumblePaints;
+            return others[(slot - 1) % others.Length];
+        }
+
+        // Colour-blind friendly corners (Settings ▸ Accessibility): the player keeps the red corner and the others take Okabe
+        // and Ito's colours, a set made to stay apart with red-green (protan, deutan) and blue-yellow (tritan) colour blindness.
+        // Checked with Machado's simulation (README 7l): the closest two of the eight are 16 apart (CIELAB) with any of the
+        // three, where the standard set's blue and purple were 2 apart for a protan; the player's red is 32 or more from all.
+        public static readonly Color SafePlayer = PlayerPaint;
+        public static readonly Color SafeOpponent = new Color(0f, 0.45f, 0.8f);       // blue
+        public static readonly Color[] SafeRumble =
+        {
+            SafeOpponent,
+            new Color(0.94f, 0.89f, 0.26f),  // yellow
+            new Color(0.34f, 0.71f, 0.91f),  // sky blue
+            new Color(0.8f, 0.47f, 0.65f),   // reddish purple
+            new Color(0f, 0.62f, 0.45f),     // bluish green
+            new Color(0.88f, 0.88f, 0.88f),  // white
+            new Color(0.42f, 0.43f, 0.46f),  // steel grey (orange came too near the player's red for a deutan)
+        };
+        /// <summary>Boss Brawl, colour-blind friendly: the allies warm or light beside the player, the Titan blue.</summary>
+        public static readonly Color[] SafeCrew = { new Color(0.9f, 0.62f, 0f), new Color(0.94f, 0.89f, 0.26f), new Color(0.8f, 0.47f, 0.65f) };
 
         Fx _fx;
         CameraRig _cam;
@@ -141,8 +239,25 @@ namespace IronClash.Client
         bool _endSound;
         /// <summary>The Final Blow finishing move, from the moment it is rated.</summary>
         public Finisher Finisher { get; private set; }
+        /// <summary>The weapon of the player's own Final Blow this match (counted toward its second move), or null.</summary>
+        public WeaponType? PlayerFinisher { get; private set; }
         /// <summary>The slow-motion standoff behind the Final Blow timing bar.</summary>
         Showdown _showdown;
+
+        // ---------------------------------------------------------------- the knockout replay (Appendix A, 6m)
+        /// <summary>The fight being played, tick by tick (a duel against a bot); null otherwise.</summary>
+        MatchRecording _recording;
+        /// <summary>The last fight that ended in a knockout, with its setup, for "Replay KO" on the results.</summary>
+        public MatchRecording LastRecording { get; private set; }
+        MatchSetup _recordedSetup;
+        /// <summary>This is a replay: the robots play their recorded inputs, nothing is paid or counted.</summary>
+        public bool Replaying { get; private set; }
+        /// <summary>The replay was cut short with a tap: straight back to the results.</summary>
+        public bool ReplaySkipped => Replaying && _replaySkipped;
+        bool _replaySkipped;
+        MatchRecording _replay;
+        int _replayTick;
+        float _replayYaw;
         /// <summary>How far the cinematic look (letterbox, darker arena) has come in, 0..1.</summary>
         public float Cinema { get; private set; }
         /// <summary>A full-screen flash of colour that fades out (the finishing hit, the knockout).</summary>
@@ -179,18 +294,36 @@ namespace IronClash.Client
             return AutoPlay.FinishWeapon != null ? (w, -1) : (r.Def.BaseWeapon, -1);
         }
 
-        public void Begin(MatchSetup setup)
+        public void Begin(MatchSetup setup) => Begin(setup, null);
+
+        void Begin(MatchSetup setup, MatchRecording replay)
         {
             End();
             Autopilot = null;
             Setup = setup;
+            Spar = null; // only a sparring session has one (set with the duel below)
+            Course = null;
+            Replaying = replay != null;
+            _replay = replay;
+            _replayTick = 0;
+            _replaySkipped = false;
+            if (!Replaying)
+            {
+                // The robot's mastery rank goes with it: its badge, and a mastery finish only once earned (Appendix A, 7b)
+                setup.PlayerMastery = setup.TestDrive ? 0 : Flow.LocalPlayer.MasteryOf(setup.PlayerRobot)?.Rank ?? 0;
+                if (setup.PlayerPaintJob != null) setup.PlayerPaintJob = IronClash.Core.Progression.Cosmetics.ForFight(setup.PlayerPaintJob, setup.PlayerMastery);
+                LastRecording = null;
+                _recordedSetup = null;
+            }
             _matchRoot = new GameObject("Match").transform;
             var a = MatchSetup.Loadout(setup.PlayerRobot, setup.PlayerAddOns);
             a.RobotLevel = setup.PlayerLevel;
             a.Condition = setup.PlayerCondition;
             a.PrimaryLevel = setup.PlayerLevel; // the base weapon levels with its robot
             a.Parts = setup.PlayerParts;
-            uint seed = (uint)UnityEngine.Random.Range(1, int.MaxValue);
+            uint seed = replay?.Seed ?? (uint)UnityEngine.Random.Range(1, int.MaxValue);
+            // Duels are recorded for the knockout replay (the pit-dive check moves the clock, so it is not)
+            _recording = Replaying || setup.Rumble || setup.Training || PitDive ? null : new MatchRecording(seed);
             if (setup.Rumble)
             {
                 // Scrap Rumble: the player first, then the bots in the order they come in, each driven by its rival
@@ -202,7 +335,20 @@ namespace IronClash.Client
                     l.Condition = e.Condition;
                     all.Add(l);
                 }
-                State = IronClash.Core.Combat.Rumble.Create(setup.Arena, all, seed);
+                if (setup.Boss)
+                {
+                    // Boss Brawl: the player and the allies against the last one, made a Titan
+                    var titan = all[all.Count - 1];
+                    all.RemoveAt(all.Count - 1);
+                    State = IronClash.Core.Combat.BossBrawl.Create(setup.Arena, all, titan, seed);
+                    all.Add(titan);
+                    var t = IronClash.Core.Combat.BossBrawl.Titan(State);
+                    t.Def.Name = UI.L.T("boss.titan_name", t.Def.Base.Name); // its own copy of the robot: the name is for this fight only
+                }
+                else State = setup.Hill ? IronClash.Core.Combat.Hill.Create(setup.Arena, all, seed)
+                    : setup.Push ? IronClash.Core.Combat.PushOut.Create(setup.Arena, all, seed)
+                    : setup.Melt ? IronClash.Core.Combat.Meltdown.Create(setup.Arena, all, seed)
+                    : IronClash.Core.Combat.Rumble.Create(setup.Arena, all, seed);
                 _bots = new BotBrain[all.Count];
                 for (int i = 1; i < all.Count; i++)
                     _bots[i] = new BotBrain(i, setup.Rumblers[i - 1].Difficulty, seed + (uint)i * 977u) { Style = setup.Rumblers[i - 1].Rival?.Style ?? BotStyle.Balanced };
@@ -214,7 +360,18 @@ namespace IronClash.Client
                 b.Condition = setup.OpponentCondition;
                 State = Simulation.CreateMatch(setup.Arena, a, b, seed);
                 State.Training = setup.Training;
-                if (setup.Challenge != null) IronClash.Core.Matchmaking.DailyChallenge.Apply(State, setup.Challenge.Rule);
+                State.Sparring = setup.Training && setup.Sparring;
+                Spar = State.Sparring ? new SparringDummy() : null;
+                if (Spar != null) Spar.OnOutcome = o => OnSpar?.Invoke(o);
+                Trial = setup.Trial != null ? new TrialRun(IronClash.Core.Progression.Trials.Get(setup.Trial), setup.TrialTargets, this) : null;
+                if (Trial != null && Trial.Def.Kind == IronClash.Core.Progression.TrialKind.Course)
+                {
+                    Course = new DodgeCourse();
+                    Course.OnGate = n => CourseGate(n);
+                    Course.OnHit = dummy => CourseHit(dummy);
+                }
+                var rule = setup.Challenge?.Rule ?? setup.Rule;
+                if (rule != null) IronClash.Core.Matchmaking.DailyChallenge.Apply(State, rule.Value);
                 _bots = new[] { null, new BotBrain(1, setup.Difficulty, seed) { Style = setup.Rival?.Style ?? BotStyle.Balanced } };
             }
             Show(setup);
@@ -238,6 +395,7 @@ namespace IronClash.Client
             GameSettings.InFight = true;
             _arena = ArenaView.Create(setup.Arena, _fx, _matchRoot);
             int n = State.Robots.Length;
+            _bossFight = State.Rumble?.Boss != null ? n : 0;
             _views = new RobotView[n];
             _prevPos = new Vec2[n];
             _prevHeading = new float[n];
@@ -254,6 +412,7 @@ namespace IronClash.Client
                 var r = State.Robots[i];
                 _views[i] = RobotView.Create(r, CornerOf(i), _fx, _matchRoot, setup.PaintOf(i));
                 _views[i].ArenaHalf = setup.Arena.HalfSize;
+                _views[i].ArenaOctagon = setup.Arena.Octagon;
                 GroundShadow.Add(_views[i]);
                 _views[i].gameObject.SetActive(r.Entered); // a rumble robot waiting to drop in is not there yet
                 _prevPos[i] = r.Pos;
@@ -264,8 +423,12 @@ namespace IronClash.Client
             _views[1].Opponent = _views[0];
             Focus = 1;
             _playerOut = -1f;
+            _watch = -1;
+            LeftWhileOut = false;
             Finisher = null;
+            PlayerFinisher = null;
             Victory = null;
+            Podium = null;
             _showdown = null;
             Normal();
             _endSound = false;
@@ -277,8 +440,61 @@ namespace IronClash.Client
             _cam.Snap();
         }
 
+        /// <summary>Plays the last knockout again from a few seconds before it (Appendix A, 6m). False when there is none.</summary>
+        public bool BeginReplay()
+        {
+            var rec = LastRecording;
+            var setup = _recordedSetup;
+            if (rec == null || setup == null) return false;
+            Begin(setup, rec);
+            // Up to the start of the replay without a picture: the fight is the same, its sparks and sounds are not needed
+            int from = rec.ShowFrom;
+            while (_replayTick < from && !State.IsOver)
+            {
+                System.Array.Copy(rec.At(_replayTick++, _inputs.Length), _inputs, _inputs.Length);
+                Simulation.Step(State, _inputs);
+            }
+            for (int i = 0; i < _views.Length; i++)
+            {
+                _prevPos[i] = State.Robots[i].Pos;
+                _prevHeading[i] = State.Robots[i].Heading;
+                _views[i].Render(_prevPos[i], _prevHeading[i], 1f);
+            }
+            _replayYaw = 20f;
+            _cam.Snap();
+            if (AutoPlay.Requested) Debug.Log($"[AutoPlay] Replay from tick {from} (fight {rec.FightStart}, knockout {rec.KnockoutTick}, end {rec.Count}) at {State.Phase} {State.FightTime:0.0}s");
+            return true;
+        }
+
+        /// <summary>Straight to the end of the replay (a tap): the fight is finished without a picture, so it ends the same.</summary>
+        public void SkipReplay()
+        {
+            if (!Replaying || State == null) return;
+            while (!State.IsOver && _replayTick < _replay.Count)
+            {
+                System.Array.Copy(_replay.At(_replayTick++, _inputs.Length), _inputs, _inputs.Length);
+                Simulation.Step(State, _inputs);
+            }
+            _replaySkipped = true;
+            Finisher = null;
+            Victory = null;
+            _showdown = null;
+            Normal();
+        }
+
+        /// <summary>The replay's own shot: low, close and slowly circling the two robots, as a broadcast replay would.</summary>
+        void ReplayCamera(float realDt)
+        {
+            var a = _views[0].transform.position;
+            var b = _views[1].transform.position;
+            _replayYaw += realDt * 7f;
+            float spread = Vector3.Distance(a, b);
+            _cam.Cinematic(Vector3.Lerp(a, b, 0.5f) + Vector3.up * 0.4f, _replayYaw, 26f, Mathf.Clamp(5.5f + spread * 0.75f, 7f, 14f));
+        }
+
         public void End()
         {
+            Trial = null;
             if (_matchRoot != null) Destroy(_matchRoot.gameObject);
             _matchRoot = null;
             State = null;
@@ -286,6 +502,7 @@ namespace IronClash.Client
             GameSettings.InFight = false;
             Finisher = null;
             Victory = null;
+            Podium = null;
             _showdown = null;
             Normal();
             _cam.Closeup = false;
@@ -315,7 +532,7 @@ namespace IronClash.Client
         /// </summary>
         void UpdateCinema(float realDt)
         {
-            float scale = Finisher != null ? Finisher.TimeScale : _showdown != null ? Showdown.Slow : 1f;
+            float scale = Finisher != null ? Finisher.TimeScale : _showdown != null ? Showdown.Slow : Replaying && !State.IsOver ? _replay.SpeedAt(_replayTick) : 1f;
             Time.timeScale = scale;
             GameAudio.SlowMo = Mathf.Lerp(0.6f, 1f, scale);
             bool film = _showdown != null || (Finisher != null && Finisher.NameKey != null && !Finisher.Settled);
@@ -360,6 +577,7 @@ namespace IronClash.Client
                 if (Online == null) dt = 0f; // hold the frame
                 else hold = true;            // online only the picture holds: the clock must keep time with the server
             }
+            if (Replaying) dt *= _replay.SpeedAt(_replayTick);
             _accumulator += dt;
             while (_accumulator >= SimConstants.Dt)
             {
@@ -376,15 +594,34 @@ namespace IronClash.Client
                     HandleEvents();
                     continue;
                 }
-                if (State.IsOver) break;
-                _inputs[0] = Autopilot != null ? Autopilot.Think(State) : PlayerCommand();
-                for (int i = 1; i < _inputs.Length; i++) _inputs[i] = State.Training ? InputCmd.Idle : _bots[i].Think(State);
+                if (State.IsOver || Trial != null && Trial.Done) break; // a trial stops when its time is up
+                // (the check skips to just before the pit opens, so it never waits on how long a fight lasts)
+                if (PitDive && State.Phase == MatchPhase.Fighting && State.FightTime < 1f && State.Arena.Hazards.Exists(h => h.Type == HazardType.Pit))
+                    State.FightTime = IronClash.Core.Combat.Arenas.PitOpensAt - 6f;
+                if (Replaying) System.Array.Copy(_replay.At(_replayTick++, _inputs.Length), _inputs, _inputs.Length);
+                else
+                {
+                    _inputs[0] = PitDive && IronClash.Core.Combat.Arenas.OverOpenPit(State.Arena, State.FightTime, IronClash.Core.Numerics.Vec2.Zero) ? IntoPit()
+                        : Autopilot != null ? (Course != null ? Course.Drive(State) : Autopilot.Think(State)) : PlayerCommand();
+                    for (int i = 1; i < _inputs.Length; i++) _inputs[i] = State.Training ? (Spar != null ? Spar.Think(State) : InputCmd.Idle) : _bots[i].Think(State);
+                    _recording?.Add(State, _inputs);
+                }
                 Simulation.Step(State, _inputs);
+                Spar?.Observe(State);
+                Course?.Observe(State);
+                Trial?.Tick();
                 if (State.Phase == MatchPhase.Fighting && !State.Robots[0].Out) MatchDuration += SimConstants.Dt;
                 HandleEvents();
                 if (State.Training) ShowRepairs();
             }
             if (Online == null) RumbleAftermath(realDt);
+            if (_recording != null && State.IsOver)
+            {
+                // Kept for "Replay KO" when it ended in a knockout
+                if (_recording.Worth(State)) { LastRecording = _recording; _recordedSetup = Setup; }
+                _recording = null;
+            }
+            if (Replaying && !State.IsOver && Tapped()) SkipReplay();
 
             LoopSounds();
             UpdateCinema(realDt);
@@ -397,13 +634,16 @@ namespace IronClash.Client
                 if (_endSound && Finisher.Landed) { _endSound = false; EndSound(); }
             }
             else _showdown?.Tick(gameDt, realDt);
-            if (Victory != null)
+            if (Podium != null)
+            {
+                if (!Podium.Done && Tapped()) Podium.Skip();
+                Podium.Tick(realDt);
+                Victory = Podium.Pose;
+            }
+            else if (Victory != null)
             {
                 // After the finishing move, so the pose has the robot and the camera; a tap skips it
-                var tap = UnityEngine.InputSystem.Pointer.current;
-                var keys = UnityEngine.InputSystem.Keyboard.current;
-                if (!Victory.Done && ((tap != null && tap.press.wasPressedThisFrame) || (keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame))))
-                    Victory.Skip();
+                if (!Victory.Done && Tapped()) Victory.Skip();
                 Victory.Tick(realDt);
             }
             for (int i = 0; i < _views.Length; i++)
@@ -415,19 +655,30 @@ namespace IronClash.Client
             _arena.Tick(State.FightTime, State.Phase == MatchPhase.Fighting);
             if (State.Rumble == null)
             {
+                if (Replaying && Finisher == null && _showdown == null && !State.IsOver) ReplayCamera(realDt);
                 _cam.Frame(_views[0].transform.position, _views[1].transform.position);
                 return;
             }
             RumbleScene();
             // The player and the nearest opponent; the Final Blow's pair; with the player out, the robot doing best
-            int a = State.Robots[0].Out ? Leader() : 0;
+            int a = State.Robots[0].Out ? Watched() : 0;
             int b = (Finisher != null || _showdown != null) && State.Loser >= 0 ? State.Loser : FocusOf(a);
             if (a == 0 && b != 0) Focus = b;
             else if (a != 0) Focus = a; // the player is out: the HUD's frame follows the robot doing best
             if (State.Winner >= 0 && (Finisher != null || _showdown != null)) a = State.Winner;
             for (int i = 0; i < _views.Length; i++) _views[i].Opponent = _views[i == a ? b : FocusOf(i)];
-            _cam.Frame(_views[a].transform.position, _views[b].transform.position);
+            var pa = _views[a].transform.position;
+            var pb = _views[b].transform.position;
+            if (State.Rumble.Hill != null && State.Phase == MatchPhase.Fighting) HillFraming(ref pa, ref pb);
+            else if (State.Rumble.Push != null && State.Phase == MatchPhase.Fighting && !State.Robots[0].InPlay)
+            {
+                // Push Out: fallen off, the camera watches where the player lands next (or the middle) and the nearest robot
+                var me = State.Robots[0];
+                pa = Greybox.World(me.Spotted ? me.Home : Vec2.Zero);
+            }
+            _cam.Frame(pa, pb);
             _tags.Tick(Paused ? null : State, _views, Setup, Focus);
+            Pointers();
         }
 
         // ---------------------------------------------------------------- Scrap Rumble
@@ -440,6 +691,54 @@ namespace IronClash.Client
         }
 
         /// <summary>With the player out: the winner, or the robot still fighting with the most health, for the camera.</summary>
+        /// <summary>The robot being watched once the player is out: the one picked with <see cref="WatchNext"/> while it is still
+        /// in, otherwise the robot doing best.</summary>
+        int Watched()
+        {
+            if (_watch > 0 && _watch < State.Robots.Length && State.Robots[_watch].InPlay && !State.Robots[_watch].Out && State.Winner < 0) return _watch;
+            _watch = -1;
+            return Leader();
+        }
+
+        int _watch = -1;
+
+        /// <summary>Spectating: follow the next robot still in the fight.</summary>
+        public void WatchNext()
+        {
+            if (!PlayerOut) return;
+            int from = Watched(), n = State.Robots.Length;
+            for (int k = 1; k < n; k++)
+            {
+                int i = (from + k) % n;
+                var r = State.Robots[i];
+                if (i != 0 && r.InPlay && !r.Out) { _watch = i; return; }
+            }
+        }
+
+        /// <summary>The player left while knocked out of a rumble: the fight was settled out of sight, and they see only that
+        /// they lost (no podium, no standings).</summary>
+        public bool LeftWhileOut { get; private set; }
+
+        /// <summary>Spectating is over: the rest of the rumble is fought out of sight in a moment and the robots leave the
+        /// arena, so neither the winner nor anyone's place is shown. The player's own place was settled when they went out.</summary>
+        public void LeaveWhileOut()
+        {
+            if (!PlayerOut || Online != null) return;
+            LeftWhileOut = true;
+            if (State.Rumble.Boss != null)
+            {
+                // Boss Brawl: walking away from the crew is a loss, however the fight would have ended
+                Simulation.Forfeit(State, 0);
+                Finisher = null;
+                _showdown = null;
+                _endSound = false;
+                EndSound();
+            }
+            else SettleRumble();
+            foreach (var v in _views) if (v != null) v.gameObject.SetActive(false);
+            Flow.Stats.Track("rumble_left_out", ("place", State.Robots[0].Place));
+        }
+
         int Leader()
         {
             if (State.Winner >= 0) return State.Winner;
@@ -458,6 +757,57 @@ namespace IronClash.Client
             float soon = next != null ? Mathf.Clamp01(1f - (next.EnterAt - State.FightTime) / State.Rumble.SpawnNotice) : 0f;
             float warn = IronClash.Core.Combat.Rumble.PitWarning(State) ? IronClash.Core.Combat.Rumble.PitWidthAt(State.Rumble, State.FightTime + 4f) : 0f;
             _arena.Rumble(IronClash.Core.Combat.Rumble.PitWidth(State), warn, spot, soon);
+            var boss = State.Rumble.Boss;
+            if (boss != null)
+            {
+                bool winding = IronClash.Core.Combat.BossBrawl.Winding(State) && State.Phase == MatchPhase.Fighting;
+                _arena.Slam(winding ? Greybox.World(State.BossSlamCentre) : (Vector3?)null, IronClash.Core.Combat.BossBrawl.SlamRadius(State),
+                    winding ? 1f - IronClash.Core.Combat.BossBrawl.SlamIn(State) / boss.SlamWindup : 0f);
+            }
+            var melt = State.Rumble.Melt;
+            _arena.Melt(melt?.MeltAt, melt?.Grid ?? 0, State.Phase == MatchPhase.Countdown ? 0f : State.FightTime, melt?.Warning ?? 0f);
+            var hill = State.Rumble.Hill;
+            if (hill == null) return;
+            bool live = !State.IsOver;
+            int holder = State.HillHolder;
+            var colour = holder >= 0 ? CornerOf(holder) : ArenaView.HillFree;
+            Vector3? goesTo = live && IronClash.Core.Combat.Hill.Moving(State) ? Greybox.World(State.HillNext) : (Vector3?)null;
+            float moveSoon = Mathf.Clamp01(1f - (State.HillMoveAt - State.FightTime) / hill.MoveNotice);
+            _arena.Hill(live ? Greybox.World(State.HillAt) : (Vector3?)null, hill.Radius, colour, holder == -2, goesTo, moveSoon);
+        }
+
+        /// <summary>
+        /// King of the Hill: while the player waits to drop back in, the camera watches where they will land (or their
+        /// wreck); off the hill with nobody close, it keeps the hill in the picture with them.
+        /// </summary>
+        void HillFraming(ref Vector3 pa, ref Vector3 pb)
+        {
+            var me = State.Robots[0];
+            var hill = Greybox.World(State.HillAt);
+            if (!me.InPlay)
+            {
+                pa = Greybox.World(me.Spotted ? me.Home : me.Pos);
+                pb = hill;
+                return;
+            }
+            var foe = Simulation.NearestFoe(State, me);
+            bool onHill = Vec2.Distance(me.Pos, State.HillAt) <= State.Rumble.Hill.Radius;
+            if (!onHill && (foe == null || Vec2.Distance(foe.Pos, me.Pos) > 7f)) pb = hill;
+        }
+
+        /// <summary>Arrows at the screen's edge to what is out of the picture: the hill, and where the next robot lands.</summary>
+        void Pointers()
+        {
+            if (Paused || State.IsOver || State.Phase != MatchPhase.Fighting) { _tags.Pointers(null, null); return; }
+            var next = IronClash.Core.Combat.Rumble.NextIn(State);
+            UI.NameTags.Pointer? drop = null, hill = null;
+            if (next != null && next.Spotted)
+                drop = new UI.NameTags.Pointer(Greybox.World(next.Home), next.Slot == 0 ? UI.L.T("pointer.you_land") : UI.L.T("pointer.drop_in"),
+                    CornerOf(next.Slot));
+            if (State.Rumble.Hill != null)
+                hill = new UI.NameTags.Pointer(Greybox.World(State.HillAt), UI.L.T("pointer.hill"),
+                    State.HillHolder >= 0 ? CornerOf(State.HillHolder) : ArenaView.HillFree);
+            _tags.Pointers(hill, drop);
         }
 
         /// <summary>A robot dropping in falls from above; a knocked-out one smokes and sinks away; one in a pit falls out of sight.</summary>
@@ -484,15 +834,16 @@ namespace IronClash.Client
                     Haptics.Pulse(0.3f);
                 }
             }
-            if (_gone[i] < 0f || i == State.Loser) return; // the Final Blow's loser stays for the finishing move
+            if (_gone[i] < 0f || (i == State.Loser && !State.Robots[i].Fell)) return; // the Final Blow's loser stays for the finishing move (one that fell has none)
             _gone[i] += dt;
             var r = State.Robots[i];
             if (r.Fell)
             {
-                // Over the edge: tip outward and drop into the dark
+                // Over the edge: tip outward and drop into the dark (in a duel, into the Cage's pit in the middle: tip in)
                 float f = _gone[i];
                 t.position += Vector3.down * (4.5f * f * f);
                 var outward = Greybox.World(r.Pos).normalized;
+                if (State.Rumble == null) outward = -outward;
                 t.rotation = Quaternion.AngleAxis(Mathf.Min(70f, f * 120f), Vector3.Cross(Vector3.up, outward)) * t.rotation;
                 if (f > 1.4f) _views[i].gameObject.SetActive(false);
             }
@@ -508,15 +859,22 @@ namespace IronClash.Client
         const float DropSeconds = 0.55f, DropHeight = 9f;
 
         /// <summary>
-        /// Rumble: once the player is out, the fight is watched for a moment, then played to its end at once (no effects), so
-        /// the results come straight up with every place decided. The bots still strike their Final Blow.
+        /// Rumble: once the player is out they spectate the rest of the fight as it happens, until the last robot stands
+        /// (or they leave). Only counts how long they have watched.
         /// </summary>
         void RumbleAftermath(float dt)
         {
             if (State == null || State.Rumble == null || State.IsOver || !State.Robots[0].Out) return;
             if (_playerOut < 0f) _playerOut = 0f;
             _playerOut += dt;
-            if (_playerOut < WatchAfterOut) return;
+        }
+
+        /// <summary>Seconds spent spectating since the player was knocked out (0 before).</summary>
+        public float SpectatedFor => Mathf.Max(0f, _playerOut);
+
+        /// <summary>Plays the rest of the rumble to its end at once (no effects), every place decided.</summary>
+        void SettleRumble()
+        {
             for (int t = 0; t < SimConstants.TickRate * 600 && !State.IsOver; t++)
             {
                 _inputs[0] = InputCmd.Idle;
@@ -538,14 +896,14 @@ namespace IronClash.Client
             EndSound();
         }
 
-        /// <summary>Seconds the fight is watched after the player is knocked out of a rumble.</summary>
-        public const float WatchAfterOut = 3f;
-
         /// <summary>True while the player is out of a rumble that is still being fought.</summary>
         public bool PlayerOut => State != null && State.Rumble != null && State.Robots[0].Out && !State.IsOver;
 
         /// <summary>The winner's victory pose, once it has begun (it goes on behind the results).</summary>
         public VictoryPose Victory { get; private set; }
+
+        /// <summary>Scrap Rumble: the top three on their podium steps, once it has begun (the winner's pose is part of it).</summary>
+        public RumblePodium Podium { get; private set; }
 
         /// <summary>
         /// The winner strikes its pose before the results (Ideas.md, victory poses): called when the results would come up.
@@ -554,15 +912,28 @@ namespace IronClash.Client
         public bool Celebrating()
         {
             var s = State;
-            if (s == null || !s.IsOver || s.Training) return false;
+            if (s == null || !s.IsOver || s.Training || LeftWhileOut || RoundOnly) return false;
+            if (s.Rumble != null && s.Rumble.Boss == null && s.Winner >= 0 && s.Reason != WinReason.Forfeit && _views != null && _views[s.Winner] != null)
+            {
+                Podium ??= new RumblePodium(s, _views, _matchRoot, _fx, _cam, Setup?.PaintOf(s.Winner)?.PoseId, slot => Setup?.PaintOf(slot));
+                Victory = Podium.Pose;
+                return !Podium.Done;
+            }
             if (Victory == null)
             {
                 if (s.Winner < 0 || s.Reason == WinReason.Forfeit || _views == null || _views[s.Winner] == null) return false;
                 if (!_views[s.Winner].gameObject.activeSelf) return false;
                 var paint = Setup?.PaintOf(s.Winner);
-                Victory = new VictoryPose(_views[s.Winner], paint?.PoseId, s.Robots[s.Winner].Primary?.Def, _fx, _cam, s.Arena.HalfSize);
+                Victory = new VictoryPose(_views[s.Winner], paint?.PoseId, s.Robots[s.Winner].Primary?.Def, _fx, _cam, s.Arena.HalfSize) { Horn = paint?.HornId };
             }
             return !Victory.Done;
+        }
+
+        static bool Tapped()
+        {
+            var tap = UnityEngine.InputSystem.Pointer.current;
+            var keys = UnityEngine.InputSystem.Keyboard.current;
+            return (tap != null && tap.press.wasPressedThisFrame) || (keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame));
         }
 
         /// <summary>The robot's model on screen (0: the player's), or null between matches.</summary>
@@ -605,7 +976,8 @@ namespace IronClash.Client
                 if (e.Type == SimEventType.WeaponHit || e.Type == SimEventType.ContinuousHit)
                 {
                     // In a rumble only the numbers the player deals or takes: the rest would bury the screen
-                    if (State.Rumble == null || e.Robot == 0 || e.Other == 0) _numbers.OnEvent(e, Greybox.World(State.Robots[e.Other].Pos, 0.6f));
+                    // Push Out hurts nobody: no numbers at all
+                    if ((State.Rumble == null || e.Robot == 0 || e.Other == 0) && State.Rumble?.Push == null) _numbers.OnEvent(e, Greybox.World(State.Robots[e.Other].Pos, 0.6f));
                     if (e.Amount > 0f) _lastWeapon[e.Robot] = e.Weapon;
                 }
                 var pos = Greybox.World(e.Position, 0.6f);
@@ -682,15 +1054,56 @@ namespace IronClash.Client
                         _fx.Dust(Greybox.World(e.Position, 0.1f), 10);
                         break;
                     case SimEventType.Entered:
-                        // Dropped in: it falls the last few metres onto its spot
+                        // Dropped in: it falls the last few metres onto its spot. A wreck coming back (King of the Hill)
+                        // is drawn new again: lost plates, wheels and shields are back
+                        if (State.Robots[e.Robot].Repairs != _repairs[e.Robot])
+                        {
+                            _repairs[e.Robot] = State.Robots[e.Robot].Repairs;
+                            Destroy(_views[e.Robot].gameObject);
+                            _views[e.Robot] = RobotView.Create(State.Robots[e.Robot], CornerOf(e.Robot), _fx, _matchRoot, Setup.PaintOf(e.Robot));
+                            _views[e.Robot].ArenaHalf = State.Arena.HalfSize;
+                            _views[e.Robot].ArenaOctagon = State.Arena.Octagon;
+                            GroundShadow.Add(_views[e.Robot]);
+                            _gone[e.Robot] = -1f;
+                        }
                         _views[e.Robot].gameObject.SetActive(true);
                         _prevPos[e.Robot] = State.Robots[e.Robot].Pos;
                         _prevHeading[e.Robot] = State.Robots[e.Robot].Heading;
                         _drop[e.Robot] = 0f;
                         GameAudio.Play("boost", 0.6f, 0.7f, GameAudio.PanOf(Greybox.World(e.Position), _cam.Cam));
                         break;
+                    case SimEventType.BossSlam:
+                        BossSlamFx(e);
+                        break;
+                    case SimEventType.BossStage:
+                    {
+                        // The Titan gets angrier: a roar, a red flash and the floor shakes
+                        var at = _views[e.Robot].transform.position;
+                        ScreenFlash = new Color(0.7f, 0.05f, 0f, 0.35f);
+                        _fx.Shockwave(at + Vector3.up * 0.1f, 6f, new Color(1f, 0.3f, 0.1f));
+                        _fx.Embers(at + Vector3.up * 1.5f, 30);
+                        _cam.Shake(0.45f);
+                        GameAudio.Play("final_blow_start", 0.7f, 0.7f);
+                        GameAudio.Play("crowd_cheer", 0.6f, 0.9f);
+                        Haptics.Pulse(0.6f);
+                        _excitement = 1f;
+                        break;
+                    }
                     case SimEventType.Eliminated:
                         _gone[e.Robot] = 0f;
+                        // In a brawl, the robot that scored the knockout sounds its horn (not two at once)
+                        if (State.Rumble != null && e.Other >= 0 && e.Other != e.Robot && !State.IsOver && Time.unscaledTime >= _hornFree)
+                        {
+                            _hornFree = Time.unscaledTime + 1.2f;
+                            GameAudio.Horn(Setup?.PaintOf(e.Other)?.HornId, 0.55f, GameAudio.PanOf(Greybox.World(State.Robots[e.Other].Pos, 0.6f), _cam.Cam));
+                        }
+                        if (State.Rumble == null)
+                        {
+                            // Into the Cage's pit: the flame jets roar, the crowd goes up
+                            _arena.Pyro(2.5f);
+                            GameAudio.Play("crowd_cheer", 0.9f);
+                            _cam.Shake(0.3f);
+                        }
                         if (e.Zone == HitZone.Rear) { _fx.Dust(pos, 18); _fx.Sparks(pos, 20); GameAudio.Play("wall_hit", 0.8f, 0.55f); }
                         if (e.Other == 0 || e.Robot == 0) { _cam.Kick(0.7f); Haptics.Pulse(0.8f); }
                         break;
@@ -712,7 +1125,17 @@ namespace IronClash.Client
                         if (AutoPlay.FinishRating > 0) rating = (IronClash.Core.Economy.FinalBlowRating)AutoPlay.FinishRating;
                         var (weapon, addOn) = KnockoutWeapon(e.Robot);
                         _showdown = null;
-                        Finisher = new Finisher(_views[e.Robot], _views[State.Loser >= 0 ? State.Loser : 1 - e.Robot], weapon, addOn, rating, _fx, _cam, State.Arena.HalfSize)
+                        // The player's own pick of the weapon's two moves; a bot plays either, so the second can be seen before it is earned
+                        int variant = e.Robot == 0
+                            ? IronClash.Core.Progression.Finishers.Variant(Flow.LocalPlayer.Data.Finishers, weapon)
+                            : IronClash.Core.Progression.Finishers.BotVariant(Mathf.RoundToInt(State.FightTime * 100f) + 7919 * e.Robot, weapon);
+                        if (AutoPlay.FinishVariant >= 0) variant = AutoPlay.FinishVariant;
+                        // A replay plays the move that was played (the player's turn-about may have moved on since)
+                        if (Replaying && _replay.FinisherVariant >= 0) variant = _replay.FinisherVariant;
+                        else if (_recording != null) _recording.FinisherVariant = variant;
+                        if (e.Robot == 0 && rating >= IronClash.Core.Economy.FinalBlowRating.Good && !Replaying) PlayerFinisher = weapon;
+                        if (AutoPlay.Requested) Debug.Log($"[AutoPlay] Finisher: robot {e.Robot} {weapon} move {variant + 1} {rating}");
+                        Finisher = new Finisher(_views[e.Robot], _views[State.Loser >= 0 ? State.Loser : 1 - e.Robot], weapon, addOn, rating, _fx, _cam, State.Arena.HalfSize, variant)
                         {
                             OnLanded = () =>
                             {
@@ -735,7 +1158,7 @@ namespace IronClash.Client
 
         float _sparkSound;
         // The crowd: excitement rises with the action and settles back; gasps are spaced out so they stay special
-        float _excitement, _gaspCooldown;
+        float _excitement, _gaspCooldown, _hornFree;
         bool[] _onWall = new bool[2];
         float[] _lastSpeed = new float[2];
 
@@ -893,7 +1316,7 @@ namespace IronClash.Client
                     if (e.Amount > 2.5f) GameAudio.Play("hit_light", Mathf.Clamp01(e.Amount / 8f), 0.8f, pan);
                     break;
                 case SimEventType.HazardHit:
-                    if (e.Hazard != HazardType.FlameVent) GameAudio.Play(e.Hazard == HazardType.ElectricZone ? "zap" : "hazard_spikes", 0.6f, 1f, pan);
+                    if (e.Hazard != HazardType.FlameVent && e.Hazard != HazardType.Hammer) GameAudio.Play(e.Hazard == HazardType.ElectricZone ? "zap" : "hazard_spikes", 0.6f, 1f, pan);
                     break;
                 case SimEventType.Stunned:
                     GameAudio.Play("zap", 0.7f, 0.8f, pan);
@@ -953,6 +1376,66 @@ namespace IronClash.Client
             }
         }
 
+        /// <summary>The Titan's slam: a low warning as it winds up; then the floor bursts, dust and a shockwave, the camera and
+        /// the phone shake, and each robot caught takes the hit.</summary>
+        void BossSlamFx(SimEvent e)
+        {
+            var at = Greybox.World(e.Position, 0.1f);
+            float pan = GameAudio.PanOf(at, _cam.Cam);
+            if (e.Other == -2)
+            {
+                GameAudio.Play("hazard_warning", 0.8f, 0.7f, pan);
+                GameAudio.Play("fb_impact", 0.35f, 0.6f, pan);
+                return;
+            }
+            if (e.Other == -1)
+            {
+                _fx.Shockwave(at, e.Amount * 2.2f, new Color(1f, 0.55f, 0.25f));
+                _fx.Shockwave(at, e.Amount * 1.3f, new Color(1f, 0.85f, 0.6f));
+                _fx.Dust(at, 60);
+                _fx.Sparks(at + Vector3.up * 0.4f, 30);
+                _fx.Shards(at, Vector3.up, 10);
+                _cam.Shake(0.7f);
+                _cam.Kick(1.2f);
+                HitStop(0.08f);
+                GameAudio.Play("finisher_slam", 0.9f, 0.8f, pan);
+                GameAudio.Play("wall_hit", 1f, 0.5f, pan);
+                Haptics.Pulse(0.7f);
+                _excitement = Mathf.Max(_excitement, 0.8f);
+                return;
+            }
+            // A robot of the crew was caught
+            var hit = Greybox.World(State.Robots[e.Other].Pos, 0.6f);
+            _views[e.Other].Flash(1f);
+            _fx.Sparks(hit, 18);
+            if (e.Other == 0)
+            {
+                _numbers.OnEvent(new SimEvent { Type = SimEventType.WeaponHit, Robot = e.Robot, Other = 0, Amount = e.Amount, Zone = HitZone.Front }, hit);
+                Haptics.Pulse(1f);
+            }
+        }
+
+        /// <summary>A course gate reached: a spark burst where it stood, a bleep rising with each gate of the lap, more at a lap's end.</summary>
+        void CourseGate(int passed)
+        {
+            var at = Greybox.World(DodgeCourse.Gates[(passed - 1) % DodgeCourse.Gates.Length], 0.3f);
+            int ofLap = (passed - 1) % DodgeCourse.Gates.Length;
+            bool lap = ofLap == DodgeCourse.Gates.Length - 1;
+            _fx.Sparks(at, lap ? 30 : 12);
+            GameAudio.Play("countdown", lap ? 0.7f : 0.45f, 1.2f + 0.05f * ofLap, GameAudio.PanOf(at, _cam.Cam));
+            if (lap) GameAudio.Play("ui_confirm", 0.6f);
+            Haptics.Pulse(lap ? 0.3f : 0.12f);
+            OnCourseGate?.Invoke(passed);
+        }
+
+        /// <summary>A hit on the course: three seconds gone.</summary>
+        void CourseHit(bool dummy)
+        {
+            GameAudio.Play("zap", 0.6f, 0.8f);
+            Haptics.Pulse(0.5f);
+            OnCourseHit?.Invoke(dummy);
+        }
+
         void EndSound()
         {
             GameAudio.Play(State.Reason == WinReason.Draw ? "defeat" : (State.Winner == 0 ? "victory" : "defeat"), 0.8f);
@@ -981,7 +1464,7 @@ namespace IronClash.Client
 
                 // Slamming into the arena wall: the panel booms and the frame rattles (the simulation just stops the robot)
                 float limit = wall - r.Radius - 0.02f;
-                bool touching = Mathf.Abs(r.Pos.X) >= limit || Mathf.Abs(r.Pos.Y) >= limit;
+                bool touching = State.Arena.EdgeDistance(r.Pos) >= limit; // the octagon's corner walls too
                 if (touching && !_onWall[i] && _lastSpeed[i] > 2.5f)
                     GameAudio.Play("wall_hit", Mathf.Clamp01(_lastSpeed[i] / 9f), 1f, pan);
                 _onWall[i] = touching;

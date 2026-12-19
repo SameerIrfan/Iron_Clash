@@ -43,7 +43,9 @@ namespace IronClash.Core.Tests
                 }
             Assert.That(PartCatalogue.ById("track_drive_t1").Compatible().Select(r => r.Id), Is.EquivalentTo(new[] { "brawler_riveter", "jugg_anvil", "jugg_bulwark" }));
             Assert.That(PartCatalogue.ById("wedge_hydraulics_t0").Compatible().Select(r => r.Id), Is.EquivalentTo(new[] { "jugg_bulwark", "vanguard_ironcrusher" }));
-            Assert.That(PartCatalogue.ById("track_drive_t0").Fits(GameData.Robot("striker_dart")), Is.False, "a track unit does not go on a wheeled robot");
+            Assert.That(PartCatalogue.ById("track_drive_t0").Fits(GameData.Robot("striker_dart")), Is.False, "a torque drive does not go on standard wheels");
+            Assert.That(PartCatalogue.ById("sprint_gearbox_t1").Fits(GameData.Robot("jugg_anvil")), Is.False, "nor a gearbox on heavy tyres");
+            Assert.That(GameData.Robots.Any(r => r.Drive == DriveType.Treads), Is.False, "no robot runs on treads since the owner's models");
         }
 
         [Test]

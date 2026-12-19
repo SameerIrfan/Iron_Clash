@@ -65,11 +65,13 @@ namespace IronClash.Core.Data
 
         static readonly Family[] Families =
         {
-            // Drive: hub motors on wheeled robots, track units on treads. The gearbox is a faster, flimsier swap.
-            new Family { Id = "hub_motors", Name = "Hub Motors", Slot = PartSlot.Drive, Fits = "Light wheeled robots", Rule = r => r.Drive == DriveType.Wheels && Light(r), Speed = 0.025f, Acceleration = 0.03f },
-            new Family { Id = "heavy_hubs", Name = "Heavy Hub Motors", Slot = PartSlot.Drive, Fits = "Heavy wheeled robots", Rule = r => r.Drive == DriveType.Wheels && Heavy(r), Speed = 0.02f, Acceleration = 0.035f },
-            new Family { Id = "track_drive", Name = "Track Drive", Slot = PartSlot.Drive, Fits = "Tracked robots", Rule = r => r.Drive == DriveType.Treads, Speed = 0.02f, Acceleration = 0.04f },
-            new Family { Id = "sprint_gearbox", Name = "Sprint Gearbox", Slot = PartSlot.Drive, Fits = "Any wheeled robot", Rule = r => r.Drive == DriveType.Wheels, Speed = 0.045f, Acceleration = -0.01f, From = Tier.Uncommon },
+            // Drive: hub motors on standard wheels, torque drives on heavy tyres. The gearbox is a faster, flimsier swap.
+            // (Torque Drive was Track Drive until the heavy robots got wheels on 17 Dec 2026: same id, so parts already
+            // owned and fitted stay where they are.)
+            new Family { Id = "hub_motors", Name = "Hub Motors", Slot = PartSlot.Drive, Fits = "Light robots on standard wheels", Rule = r => r.Drive == DriveType.Wheels && Light(r), Speed = 0.025f, Acceleration = 0.03f },
+            new Family { Id = "heavy_hubs", Name = "Heavy Hub Motors", Slot = PartSlot.Drive, Fits = "Heavy robots on standard wheels", Rule = r => r.Drive == DriveType.Wheels && Heavy(r), Speed = 0.02f, Acceleration = 0.035f },
+            new Family { Id = "track_drive", Name = "Torque Drive", Slot = PartSlot.Drive, Fits = "Robots on heavy tyres", Rule = r => r.Drive == DriveType.HeavyWheels, Speed = 0.02f, Acceleration = 0.04f },
+            new Family { Id = "sprint_gearbox", Name = "Sprint Gearbox", Slot = PartSlot.Drive, Fits = "Any robot on standard wheels", Rule = r => r.Drive == DriveType.Wheels, Speed = 0.045f, Acceleration = -0.01f, From = Tier.Uncommon },
             // Power
             new Family { Id = "cell_pack", Name = "Compact Cell Pack", Slot = PartSlot.Power, Fits = "Light robots", Rule = Light, Energy = 0.05f, Regen = 0.05f },
             new Family { Id = "cell_bank", Name = "Power Cell Bank", Slot = PartSlot.Power, Fits = "Heavy robots", Rule = Heavy, Energy = 0.06f, Regen = 0.04f },
@@ -77,7 +79,7 @@ namespace IronClash.Core.Data
             // Armour
             new Family { Id = "light_plating", Name = "Light Plating", Slot = PartSlot.Armour, Fits = "Light robots", Rule = Light, Armour = 0.04f, Health = 0.015f },
             new Family { Id = "heavy_plating", Name = "Heavy Plating", Slot = PartSlot.Armour, Fits = "Heavy robots", Rule = Heavy, Armour = 0.05f, Health = 0.02f },
-            new Family { Id = "reactive_plating", Name = "Reactive Plating", Slot = PartSlot.Armour, Fits = "Tracked robots", Rule = r => r.Drive == DriveType.Treads, Armour = 0.07f, Speed = -0.01f, From = Tier.Rare },
+            new Family { Id = "reactive_plating", Name = "Reactive Plating", Slot = PartSlot.Armour, Fits = "Robots on heavy tyres", Rule = r => r.Drive == DriveType.HeavyWheels, Armour = 0.07f, Speed = -0.01f, From = Tier.Rare },
             // Weapon mechanisms: each drives one kind of base weapon
             Mechanism("claw_coils", "Claw Coils", WeaponType.ShockClaws),
             Mechanism("lance_spring", "Lance Spring", WeaponType.SpikeLance),

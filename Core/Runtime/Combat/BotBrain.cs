@@ -151,6 +151,8 @@ namespace IronClash.Core.Combat
         {
             var me = s.Robots[_slot];
             var foe = PickTarget(s, me);
+            if (s.Rumble?.Hill != null && GoForHill(s, me, foe, out var hillCmd)) return hillCmd;
+            if (s.Rumble?.Push != null) return Shove(s, me, foe);
             if (foe == null)
             {
                 // Alone in a rumble, waiting for the next robot to drop in: idle towards the middle, clear of the pits
@@ -255,16 +257,121 @@ namespace IronClash.Core.Combat
             }
             RobotSim best = null;
             float bestScore = float.MaxValue;
+            var hill = s.Rumble.Hill;
             foreach (var r in s.Robots)
             {
                 if (r == me || !r.InPlay || r.Disabled || r.Team == me.Team) continue;
                 float score = Vec2.Distance(r.Pos, me.Pos) + TargetHealthWeight * r.HealthFraction;
+                // King of the Hill: whoever is on (or nearly on) the hill matters; the rest can wait
+                if (hill != null && Vec2.Distance(r.Pos, s.HillAt) > hill.Radius + HillReach) score += 8f;
                 if (r.Slot == _target) score -= 2.5f;
                 if (me.LastHitBy == r.Slot && me.SinceHitBy < 2f) score -= 3f;
                 if (score < bestScore) { bestScore = score; best = r; }
             }
             _target = best?.Slot ?? -1;
             return best;
+        }
+
+        /// <summary>King of the Hill: how far outside the ring a robot still counts as fighting for it (metres).</summary>
+        const float HillReach = 2.5f;
+
+        /// <summary>
+        /// King of the Hill: true (with the command) when the bot should make for the ring rather than fight where it is: it
+        /// is off the ring and its target is not fighting for it, nor has just hit it. A bot that is not Easy heads for the
+        /// next spot once it is shown. On the ring with nobody to fight, it sits in the middle. It still swings at anything in
+        /// reach on the way.
+        /// </summary>
+        bool GoForHill(MatchState s, RobotSim me, RobotSim foe, out InputCmd cmd)
+        {
+            cmd = InputCmd.Idle;
+            var hill = s.Rumble.Hill;
+            var goal = Hill.Moving(s) && Difficulty != BotDifficulty.Easy && s.HillMoveAt - s.FightTime < 3f ? s.HillNext : s.HillAt;
+            float mine = Vec2.Distance(me.Pos, goal);
+            bool revenge = foe != null && me.LastHitBy == foe.Slot && me.SinceHitBy < 1.5f;
+            bool contest = foe != null && Vec2.Distance(foe.Pos, s.HillAt) <= hill.Radius + HillReach;
+            if (revenge || (contest && goal.Equals(s.HillAt))) return false; // fight for it
+            if (mine < hill.Radius * 0.45f && foe != null && Vec2.Distance(foe.Pos, me.Pos) < 3.5f) return false; // on it, and someone is coming
+            Vec2 desired = mine > hill.Radius * 0.35f ? (goal - me.Pos).Normalized : Vec2.Zero;
+            if (desired.Length > 0f) desired = AvoidHazards(s, me, desired);
+            var buttons = InputButtons.None;
+            if (foe != null && _rng.NextFloat() < AttackChance)
+            {
+                if (me.Primary != null && Simulation.InReach(me, foe, me.Primary.Def)) buttons |= InputButtons.Primary;
+                foreach (var w in me.AddOnWeapons)
+                    if (Simulation.InReach(me, foe, w.Def)) { buttons |= InputButtons.Secondary; break; }
+            }
+            // A long way off and lined up: boost there
+            if (Difficulty != BotDifficulty.Easy && mine > 7f && me.Energy > 50f && desired.Length > 0f
+                && Vec2.Dot(Vec2.FromHeading(me.Heading), desired) > 0.97f && _rng.NextFloat() < BoostChance)
+                buttons |= InputButtons.Boost;
+            var move = desired.ClampLength(1f);
+            cmd = new InputCmd(move.X, move.Y, buttons);
+            return true;
+        }
+
+        /// <summary>
+        /// Push Out: nothing hurts, so the only aim is to put the target over the edge. The bot gets round to the target's
+        /// middle side (between it and the platform's centre), then drives through it toward the nearest edge and boosts into
+        /// it from close in; it swings anything in reach, since every blow pushes. Off the middle line it keeps clear of the
+        /// edge itself, and a bot that is not Easy steps aside from a robot charging at it near the edge.
+        /// </summary>
+        InputCmd Shove(MatchState s, RobotSim me, RobotSim foe)
+        {
+            float myGap = PushOut.EdgeGap(s, me.Pos);
+            float safe = Difficulty == BotDifficulty.Easy ? 1.2f : Difficulty == BotDifficulty.Normal ? 1.8f : 2.3f;
+            var toMiddle = me.Pos.Length > 0.3f ? (-me.Pos).Normalized : Vec2.Zero;
+            if (foe == null)
+                return new InputCmd(toMiddle.X * 0.6f, toMiddle.Y * 0.6f, InputButtons.None);
+
+            var to = foe.Pos - me.Pos;
+            float dist = to.Length;
+            var dir = to.Normalized;
+            float touch = Touch(me, foe, dir);
+            var outward = PushOut.Outward(foe.Pos);
+            float lined = Vec2.Dot(dir, outward); // 1: we are right behind it, pushing it straight off
+            var buttons = InputButtons.None;
+            Vec2 desired;
+
+            // Being charged near the edge: get out of the way (the charger may go over instead)
+            float foeClosing = Vec2.Dot(foe.Vel + foe.Knock, -dir);
+            if (Difficulty != BotDifficulty.Easy && myGap < safe + 1f && foeClosing > 3f && dist < touch + 3f && _rng.NextFloat() < DodgeChance + 0.3f)
+            {
+                desired = RotateDir(dir, 90f * _strafeSign);
+                if (PushOut.EdgeGap(s, me.Pos + desired.Normalized * 1.5f) < myGap) desired = -desired; // aside, but not off
+            }
+            else if (myGap < safe && Vec2.Dot(dir, toMiddle) < 0.3f)
+            {
+                // Too near the edge, and the target is not between us and the middle: back to safety
+                desired = toMiddle;
+            }
+            else if (Difficulty != BotDifficulty.Easy && lined < 0.55f && dist > touch + 0.6f)
+            {
+                // Get round to its middle side first, swinging wide of it on the way
+                var spot = foe.Pos - outward * (touch + 1.1f);
+                var toSpot = spot - me.Pos;
+                desired = toSpot.Normalized;
+                if (Vec2.Dot(desired, dir) > 0.8f && dist < toSpot.Length + 0.5f) desired = RotateDir(dir, 70f * _strafeSign);
+                if (PushOut.EdgeGap(s, me.Pos + desired.Normalized * 1.5f) < safe * 0.6f) desired = (desired.Normalized + toMiddle).Normalized;
+            }
+            else
+            {
+                // In line (or Easy): drive through it, aiming a little toward its edge
+                desired = (dir + outward * (Difficulty == BotDifficulty.Easy ? 0f : 0.35f)).Normalized;
+                float facing = MathF.Abs(FMath.WrapAngle(to.ToHeading() - me.Heading));
+                if (dist - touch < 3.2f && facing < 18f * FMath.Deg2Rad && me.BoostCooldown <= 0f
+                    && me.Energy >= SimConstants.BoostEnergy && _rng.NextFloat() < BoostChance * (Difficulty == BotDifficulty.Easy ? 1f : 2.5f))
+                    buttons |= InputButtons.Boost;
+            }
+
+            if (_rng.NextFloat() < AttackChance)
+            {
+                if (me.Primary != null && Simulation.InReach(me, foe, me.Primary.Def)) buttons |= InputButtons.Primary;
+                foreach (var w in me.AddOnWeapons)
+                    if (Simulation.InReach(me, foe, w.Def)) { buttons |= InputButtons.Secondary; break; }
+            }
+            if (_rng.NextFloat() < 0.02f) _strafeSign = -_strafeSign;
+            var move = desired.ClampLength(1f);
+            return new InputCmd(move.X, move.Y, buttons);
         }
 
         /// <summary>
@@ -340,6 +447,13 @@ namespace IronClash.Core.Combat
         {
             float ax = MathF.Abs(r.Pos.X), ay = MathF.Abs(r.Pos.Y);
             outward = ax > ay ? new Vec2(MathF.Sign(r.Pos.X), 0f) : new Vec2(0f, MathF.Sign(r.Pos.Y));
+            float diag = (ax + ay) * ArenaDef.Diagonal;
+            if (arena.Octagon && diag > MathF.Max(ax, ay))
+            {
+                // Nearer a corner wall of the octagon
+                outward = new Vec2(MathF.Sign(r.Pos.X) * ArenaDef.Diagonal, MathF.Sign(r.Pos.Y) * ArenaDef.Diagonal);
+                return arena.HalfSize - r.Radius - diag;
+            }
             return arena.HalfSize - r.Radius - MathF.Max(ax, ay);
         }
 
@@ -480,6 +594,34 @@ namespace IronClash.Core.Combat
 
         Vec2 AvoidHazards(MatchState s, RobotSim me, Vec2 desired)
         {
+            if (BossBrawl.Winding(s) && !BossBrawl.IsTitan(s, me))
+            {
+                // Boss Brawl: out of the slam's ring before it lands, and not back into it. An easy bot notices late.
+                float margin = Difficulty == BotDifficulty.Easy ? 0.2f : Difficulty == BotDifficulty.Normal ? 0.7f : 1.2f;
+                bool late = Difficulty == BotDifficulty.Easy && BossBrawl.SlamIn(s) > 1.0f;
+                var look = me.Pos + desired.Normalized * 1.5f;
+                if (!late && (BossBrawl.InSlam(s, me.Pos, me.Radius + margin * 2f) || BossBrawl.InSlam(s, look, me.Radius + margin * 2f)))
+                {
+                    var away = me.Pos - s.BossSlamCentre;
+                    if (away.Length < 0.2f) away = Vec2.FromHeading(me.Heading);
+                    return away.Normalized;
+                }
+            }
+            if (s.Rumble?.Melt != null)
+            {
+                // Meltdown: off the melt and the glowing tiles, and never drive onto them. A better bot looks further ahead.
+                float lookFor = Difficulty == BotDifficulty.Easy ? 0.6f : Difficulty == BotDifficulty.Normal ? 1.8f : 3f;
+                var look = me.Pos + desired.Normalized * 1.6f;
+                bool here = Meltdown.Molten(s, me.Pos, s.FightTime + lookFor), there = Meltdown.Molten(s, look, s.FightTime + lookFor);
+                if (here || there)
+                {
+                    if (!here && Difficulty == BotDifficulty.Easy && _rng.NextFloat() < 0.3f) return desired; // easy bots wander on sometimes
+                    var safe = Meltdown.SafeSpot(s, me.Pos, lookFor + 1f) - me.Pos;
+                    if (here || safe.Length < 0.5f) return safe.Normalized;
+                    return (safe.Normalized + desired.Normalized * 0.4f).Normalized;
+                }
+                return desired;
+            }
             if (s.Rumble != null)
             {
                 // The pits: keep clear of where the floor will have fallen away in a couple of seconds
@@ -493,19 +635,37 @@ namespace IronClash.Core.Combat
                         return ((-me.Pos).Normalized + desired.Normalized * 0.3f).Normalized;
                 }
             }
+            // The Cage's pit: from just before it opens, keep well clear of the hole and go round it, never across it (even an
+            // easy bot: a fall ends the fight)
+            foreach (var h in s.Arena.Hazards)
+            {
+                if (h.Type != HazardType.Pit || h.SecondsUntilActive(s.FightTime) > 2.5f) continue;
+                float keep = h.Radius + me.Radius + (Difficulty == BotDifficulty.Easy ? 0.5f : Difficulty == BotDifficulty.Normal ? 0.9f : 1.3f);
+                var look = me.Pos + desired.Normalized * 1.8f;
+                var from = me.Pos - h.Center;
+                if (from.Length >= keep && Vec2.Distance(look, h.Center) >= keep) continue;
+                if (from.Length < 0.01f) from = Vec2.FromHeading(me.Heading);
+                var round = new Vec2(-from.Y, from.X).Normalized; // along the rim, the way it wanted to go
+                if (Vec2.Dot(round, desired) < 0f) round = -round;
+                return from.Length < keep ? (from.Normalized + round * 0.7f).Normalized : (round + from.Normalized * 0.35f).Normalized;
+            }
             // Look ahead along the intended path; steer toward the arena centre if a hazard is live or about to be.
             var ahead = me.Pos + desired.Normalized * 1.8f;
             foreach (var h in s.Arena.Hazards)
             {
+                if (h.Type == HazardType.Pit) continue;
                 var phase = h.PhaseAt(s.FightTime);
                 bool dangerous = phase == HazardPhase.Active || phase == HazardPhase.Warning ||
                                  (Difficulty == BotDifficulty.Hard && h.SecondsUntilActive(s.FightTime) < 1.5f);
                 if (!dangerous) continue;
-                if (h.Contains(me.Pos, me.Radius, s.Arena.HalfSize) || h.Contains(ahead, me.Radius, s.Arena.HalfSize))
+                if (h.Contains(me.Pos, me.Radius, s.Arena) || h.Contains(ahead, me.Radius, s.Arena))
                 {
                     if (Difficulty == BotDifficulty.Easy && _rng.NextFloat() < 0.4f) continue; // easy bots get caught sometimes
-                    var toCentre = (-me.Pos).Normalized;
-                    return (toCentre + desired * 0.3f).Normalized;
+                    // Away from a hazard in the middle (Substation's coil) or a hammer's plate (the Cage's middle is its pit);
+                    // toward the middle from any other
+                    bool middle = h.Type == HazardType.Hammer || (h.Shape != HazardShape.EdgeBand && h.Center.Length < 2f);
+                    var away = middle ? (me.Pos - h.Center).Length > 0.01f ? (me.Pos - h.Center).Normalized : Vec2.FromHeading(me.Heading) : (-me.Pos).Normalized;
+                    return (away + desired * 0.3f).Normalized;
                 }
             }
             return desired;

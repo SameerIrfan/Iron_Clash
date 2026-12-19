@@ -174,7 +174,7 @@ namespace IronClash.Core.Net
     public static class NetProtocol
     {
         public const uint Magic = 0x54434E49; // "INCT"
-        public const int Version = 10;
+        public const int Version = 16; // 11: flair (underglow and trail) with the paint; 12: a third arena (Substation); 13: the Championship Cage; 14: flags; 15: mastery rank and finishes with the paint; 16: horns
         public const int MaxString = 40;
         public const int MaxPacket = 1200;
         /// <summary>A Hello is padded to this size, so a forged one cannot make the server send more than it received.</summary>
@@ -310,7 +310,7 @@ namespace IronClash.Core.Net
             w.F32(s.BoostCooldown); w.F32(s.HazardEventTimer);
             w.F32(s.DamageDealt); w.F32(s.DamageTaken); w.F32(s.EnvironmentDamageTaken); w.F32(s.PressureTime);
             w.U8((int)s.PrevButtons);
-            w.U8((s.Disabled ? 1 : 0) | (s.BurnFromHazard ? 2 : 0) | (s.DriveSide < 0f ? 4 : 0));
+            w.U8((s.Disabled ? 1 : 0) | (s.BurnFromHazard ? 2 : 0) | (s.DriveSide < 0f ? 4 : 0) | (s.Fell ? 8 : 0));
             foreach (var wear in s.Wear) w.F32(wear);
             w.F32(s.StallTimer); w.F32(s.PowerCutTimer); w.F32(s.WeaponCutTimer);
             foreach (var t in s.SinceHit) w.F32(t);
@@ -331,10 +331,11 @@ namespace IronClash.Core.Net
             s.BoostCooldown = r.F32(); s.HazardEventTimer = r.F32();
             s.DamageDealt = r.F32(); s.DamageTaken = r.F32(); s.EnvironmentDamageTaken = r.F32(); s.PressureTime = r.F32();
             s.PrevButtons = (InputButtons)r.Upto(0x0F);
-            int flags = r.Upto(7);
+            int flags = r.Upto(15);
             s.Disabled = (flags & 1) != 0;
             s.BurnFromHazard = (flags & 2) != 0;
             s.DriveSide = (flags & 4) != 0 ? -1f : 1f;
+            s.Fell = (flags & 8) != 0;
             for (int i = 0; i < s.Wear.Length; i++) s.Wear[i] = Math.Clamp(r.F32(), 0f, 1f);
             s.StallTimer = r.F32(); s.PowerCutTimer = r.F32(); s.WeaponCutTimer = r.F32();
             for (int i = 0; i < s.SinceHit.Length; i++) s.SinceHit[i] = Math.Clamp(r.F32(), 0f, 99f);

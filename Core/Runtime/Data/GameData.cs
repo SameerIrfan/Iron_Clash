@@ -18,56 +18,56 @@ namespace IronClash.Core.Data
                 Id = "brawler_bolt", Name = "Bolt", Archetype = Archetype.Brawler, Tier = Tier.Common, Drive = DriveType.Wheels,
                 Stats = new RobotStats { Health = 2700, Speed = 5.8f, Acceleration = 12f, Strength = 100, Armour = 45, Energy = 100, Stability = 110, WeaponCapacity = WeaponClass.Heavy },
                 Radius = 0.9f, Mass = 300f, BaseWeapon = WeaponType.ShockClaws,
-                Body = new HullBox(0.86f, -0.9f, 0.92f), Nose = new HullBox(0.39f, 0.8f, 1.24f)
+                Body = new HullBox(0.86f, -0.83f, 0.9f), Nose = new HullBox(0.42f, 0.71f, 1.1f)
             },
             new RobotDef
             {
-                Id = "brawler_riveter", Name = "Riveter", Archetype = Archetype.Brawler, Tier = Tier.Rare, Drive = DriveType.Treads,
+                Id = "brawler_riveter", Name = "Riveter", Archetype = Archetype.Brawler, Tier = Tier.Rare, Drive = DriveType.HeavyWheels,
                 Stats = new RobotStats { Health = 2750, Speed = 5.6f, Acceleration = 11f, Strength = 120, Armour = 52, Energy = 120, Stability = 120, WeaponCapacity = WeaponClass.Heavy },
                 Radius = 1.0f, Mass = 360f, BaseWeapon = WeaponType.Rammer,
-                Body = new HullBox(0.87f, -0.91f, 1.2f)
+                Body = new HullBox(0.87f, -0.87f, 0.9f), Nose = new HullBox(0.4f, 0.29f, 1.21f)
             },
             new RobotDef
             {
-                Id = "jugg_anvil", Name = "Anvil", Archetype = Archetype.Juggernaut, Tier = Tier.Uncommon, Drive = DriveType.Treads,
+                Id = "jugg_anvil", Name = "Anvil", Archetype = Archetype.Juggernaut, Tier = Tier.Uncommon, Drive = DriveType.HeavyWheels,
                 Stats = new RobotStats { Health = 2950, Speed = 4.4f, Acceleration = 7f, Strength = 150, Armour = 52, Energy = 90, Stability = 160, WeaponCapacity = WeaponClass.Heavy },
                 Radius = 1.15f, Mass = 520f, BaseWeapon = WeaponType.SledgeHammer,
-                Body = new HullBox(0.92f, -0.95f, 1.12f)
+                Body = new HullBox(0.92f, -0.9f, 1.07f)
             },
             new RobotDef
             {
-                Id = "jugg_bulwark", Name = "Bulwark", Archetype = Archetype.Juggernaut, Tier = Tier.Epic, Drive = DriveType.Treads,
+                Id = "jugg_bulwark", Name = "Bulwark", Archetype = Archetype.Juggernaut, Tier = Tier.Epic, Drive = DriveType.HeavyWheels,
                 Stats = new RobotStats { Health = 3350, Speed = 4.6f, Acceleration = 8f, Strength = 160, Armour = 60, Energy = 110, Stability = 160, WeaponCapacity = WeaponClass.Heavy },
                 Radius = 1.25f, Mass = 600f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge,
-                Body = new HullBox(0.94f, -1.02f, 0.91f), Nose = new HullBox(1.0f, 0.8f, 1.24f)
+                Body = new HullBox(0.94f, -0.95f, 0.87f), Nose = new HullBox(0.86f, 0.8f, 1.23f)
             },
             new RobotDef
             {
                 Id = "striker_dart", Name = "Dart", Archetype = Archetype.Striker, Tier = Tier.Common, Drive = DriveType.Wheels,
                 Stats = new RobotStats { Health = 2400, Speed = 7.6f, Acceleration = 18f, Strength = 95, Armour = 40, Energy = 120, Stability = 70, WeaponCapacity = WeaponClass.Medium },
                 Radius = 0.8f, Mass = 220f, BaseWeapon = WeaponType.SpikeLance,
-                Body = new HullBox(0.66f, -0.73f, 0.72f), Nose = new HullBox(0.19f, 0.6f, 1.55f)
+                Body = new HullBox(0.66f, -0.9f, 0.83f), Nose = new HullBox(0.3f, 0.25f, 1.36f)
             },
             new RobotDef
             {
                 Id = "ripper_roborage", Name = "RoboRage", Archetype = Archetype.Ripper, Tier = Tier.Rare, Drive = DriveType.Wheels,
                 Stats = new RobotStats { Health = 2750, Speed = 6.4f, Acceleration = 13f, Strength = 110, Armour = 48, Energy = 100, Stability = 110, WeaponCapacity = WeaponClass.Medium },
                 Radius = 0.95f, Mass = 320f, BaseWeapon = WeaponType.SawDisc,
-                Body = new HullBox(0.78f, -1.02f, 1.0f), Nose = new HullBox(0.08f, 0.9f, 1.44f)
+                Body = new HullBox(0.78f, -0.89f, 1.11f), Nose = new HullBox(0.23f, 0.59f, 1.32f)
             },
             new RobotDef
             {
                 Id = "vanguard_ironcrusher", Name = "IronCrusher", Archetype = Archetype.Vanguard, Tier = Tier.Uncommon, Drive = DriveType.Wheels,
                 Stats = new RobotStats { Health = 2500, Speed = 5.6f, Acceleration = 11f, Strength = 150, Armour = 50, Energy = 90, Stability = 150, WeaponCapacity = WeaponClass.Heavy },
                 Radius = 1.1f, Mass = 480f, BaseWeapon = WeaponType.Wedge, Zones = ZoneDamage.Wedge,
-                Body = new HullBox(0.8f, -1.08f, 0.58f), Nose = new HullBox(0.6f, 0.36f, 1.45f)
+                Body = new HullBox(0.8f, -0.97f, 0.6f), Nose = new HullBox(0.52f, 0.32f, 1.2f)
             },
             new RobotDef
             {
                 Id = "trickster_yarddog", Name = "Yard Dog", Archetype = Archetype.Trickster, Tier = Tier.Common, Drive = DriveType.Wheels,
                 Stats = new RobotStats { Health = 2500, Speed = 6.3f, Acceleration = 12f, Strength = 130, Armour = 46, Energy = 110, Stability = 130, WeaponCapacity = WeaponClass.Medium },
                 Radius = 1.0f, Mass = 380f, BaseWeapon = WeaponType.LifterForks,
-                Body = new HullBox(0.86f, -0.95f, 0.78f), Nose = new HullBox(0.36f, 0.59f, 1.42f)
+                Body = new HullBox(0.86f, -0.92f, 0.81f), Nose = new HullBox(0.55f, 0.35f, 1.46f)
             },
         };
 

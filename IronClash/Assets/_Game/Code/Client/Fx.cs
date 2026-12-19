@@ -8,13 +8,15 @@ namespace IronClash.Client
     /// Pooled particle effects: sparks, hit flares, shockwaves, electric arcs, fire, flames, embers, smoke, steam, dust,
     /// metal shards, debris, scorch marks and explosions. Each effect is one particle system emitted on demand, which
     /// keeps draw calls low on phones. Fire, flames, smoke, steam, dust and explosions are flipbooks from Unity Labs'
-    /// free VFX image sequences (CC0, Resources/Vfx, see README.md, Appendix G); sparks, flares, rings and arcs are
-    /// drawn here. <see cref="WeaponHit"/> and <see cref="WeaponGrind"/> give every weapon its own impact.
+    /// free VFX image sequences (CC0, Resources/Vfx, see README.md, Appendix G); the lightning crackle, scorch marks,
+    /// impact glint and blade slash are from Kenney's Particle Pack (CC0, also Resources/Vfx); sparks, rings and arcs
+    /// are drawn here. <see cref="WeaponHit"/> and <see cref="WeaponGrind"/> give every weapon its own impact.
     /// </summary>
     public sealed class Fx : MonoBehaviour
     {
         ParticleSystem _sparks, _blueSparks, _flash, _flare, _ring, _electric, _fire, _flame, _embers, _smoke, _steam,
-            _dust, _shards, _debris, _scorch, _explosion;
+            _dust, _shards, _debris, _scorch, _explosion, _crackle, _slash,
+            _trailGlow, _trailPuff, _trailFire; // flair trails: their own particles, so a trail never takes a hit's
         Transform _ground;
 
         static readonly Color Warm = new Color(1f, 0.82f, 0.55f), Blue = new Color(0.55f, 0.8f, 1f);
@@ -48,7 +50,7 @@ namespace IronClash.Client
             Grow(fx._flash, 0.6f, 1.2f);
 
             // The star-shaped glint of the moment of impact
-            fx._flare = Make(t, "Flare", Mat(Greybox.ParticleAdditive, Star), Color.white, 0.09f, 0.14f, 0f, 0f, 1.6f, 2.2f, 0f);
+            fx._flare = Make(t, "Flare", Mat(Greybox.ParticleAdditive, Sheet("Vfx_Glint")), Color.white, 0.09f, 0.14f, 0f, 0f, 1.6f, 2.2f, 0f);
             Grow(fx._flare, 0.5f, 1.3f);
             Fade(fx._flare, Color.white, Color.white, Color.white, holdUntil: 0.4f);
             var flareMain = fx._flare.main;
@@ -59,8 +61,26 @@ namespace IronClash.Client
             Flat(fx._ring);
             Grow(fx._ring, 0.15f, 1f);
 
-            fx._electric = Make(t, "Electric", glow, Color.white, 0.08f, 0.22f, 1.5f, 5f, 0.1f, 0.22f, 0f);
-            Fade(fx._electric, new Color(0.85f, 0.95f, 1f), new Color(0.4f, 0.8f, 1f), new Color(0.2f, 0.45f, 1f));
+            // Crackling lightning: a different tangle of it in every flicker
+            var lightning = Mat(Greybox.ParticleAdditive, Sheet("Vfx_Lightning_2x2"));
+            fx._electric = Make(t, "Electric", lightning, Color.white, 0.06f, 0.14f, 0.2f, 1f, 0.5f, 0.85f, 0f);
+            Frames(fx._electric, 2, 2);
+            var electricMain = fx._electric.main;
+            electricMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            Fade(fx._electric, new Color(0.85f, 0.95f, 1f), new Color(0.45f, 0.8f, 1f), new Color(0.25f, 0.5f, 1f), holdUntil: 0.3f);
+
+            // The same lightning lying on a live floor (the Substation's grids and coil)
+            fx._crackle = Make(t, "Crackle", TwoSided(Mat(Greybox.ParticleAdditive, Sheet("Vfx_Lightning_2x2"))), Color.white, 0.08f, 0.16f, 0f, 0f, 1.5f, 2f, 0f);
+            Flat(fx._crackle);
+            Frames(fx._crackle, 2, 2);
+            Fade(fx._crackle, new Color(0.85f, 0.95f, 1f), new Color(0.45f, 0.8f, 1f), new Color(0.25f, 0.5f, 1f), holdUntil: 0.4f);
+
+            // The crescent a saw or blade cuts through the air as it bites
+            fx._slash = Make(t, "Slash", Mat(Greybox.ParticleAdditive, Sheet("Vfx_Slash")), Color.white, 0.1f, 0.14f, 0f, 0f, 1.4f, 1.8f, 0f);
+            Grow(fx._slash, 0.75f, 1.25f);
+            Fade(fx._slash, Color.white, new Color(1f, 0.85f, 0.55f), new Color(1f, 0.55f, 0.2f), holdUntil: 0.35f);
+            var slashMain = fx._slash.main;
+            slashMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
 
             fx._fire = Make(t, "Fire", Mat(Greybox.ParticleAdditive, Sheet("Vfx_Fireball_8x8")), Color.white, 0.35f, 0.65f, 0.3f, 1.2f, 0.5f, 0.8f, -0.3f);
             Flipbook(fx._fire, 8, 8, randomStart: true);
@@ -117,11 +137,25 @@ namespace IronClash.Client
             fx.Bounce(fx._debris, 0.3f);
 
             // Scorch and impact marks left on the floor for a few seconds
-            fx._scorch = Make(t, "Scorch", TwoSided(Mat(Greybox.ParticleSmoke, Blot)), new Color(0.04f, 0.035f, 0.03f, 0.75f), 5f, 6f, 0f, 0f, 1.2f, 1.8f, 0f);
+            fx._scorch = Make(t, "Scorch", TwoSided(Mat(Greybox.ParticleSmoke, Sheet("Vfx_Scorch_2x2"))), new Color(0.04f, 0.035f, 0.03f, 0.75f), 5f, 6f, 0f, 0f, 1.2f, 1.8f, 0f);
             Flat(fx._scorch);
+            Frames(fx._scorch, 2, 2);
             Fade(fx._scorch, Color.white, Color.white, Color.white, holdUntil: 0.7f);
             var scorchShape = fx._scorch.shape;
             scorchShape.enabled = false;
+
+            // Flair trails (Appendix A, 7c): glowing dots, puffs and flames left behind a robot driving fast
+            fx._trailGlow = Make(t, "TrailGlow", glow, Color.white, 0.4f, 0.6f, 0f, 0f, 0.2f, 0.3f, 0f);
+            Fade(fx._trailGlow, Color.white, Color.white, Color.white, holdUntil: 0.3f);
+            Grow(fx._trailGlow, 1f, 0.3f);
+            fx._trailPuff = Make(t, "TrailPuff", smoke, Color.white, 0.6f, 0.9f, 0f, 0f, 0.4f, 0.6f, -0.05f);
+            Flipbook(fx._trailPuff, 8, 8, randomStart: true);
+            Grow(fx._trailPuff, 0.6f, 1.8f);
+            Spin(fx._trailPuff);
+            fx._trailFire = Make(t, "TrailFire", Mat(Greybox.ParticleAdditive, Sheet("Vfx_Fireball_8x8")), Color.white, 0.25f, 0.4f, 0f, 0f, 0.35f, 0.5f, -0.2f);
+            Flipbook(fx._trailFire, 8, 8, randomStart: true);
+            Fade(fx._trailFire, new Color(1f, 0.8f, 0.4f), new Color(1f, 0.45f, 0.12f), new Color(0.6f, 0.1f, 0.03f));
+            Grow(fx._trailFire, 1f, 0.4f);
 
             fx._arcMaterial = Mat(Greybox.ParticleAdditive, Band);
             fx.Limit();
@@ -152,7 +186,13 @@ namespace IronClash.Client
             Set(_embers, 6);
             Set(_ring, 4);
             Set(_scorch, 4);
+            Set(_crackle, 8);
+            Set(_slash, 4);
             Set(_explosion, 4);
+            // Trails: up to six robots at once leave them
+            Set(_trailGlow, 90);
+            Set(_trailPuff, 30);
+            Set(_trailFire, 30);
             _arcsAllowed = GameSettings.GraphicsQuality == GameSettings.Quality.Low ? 3 : ArcPool;
             _lightsAllowed = GameSettings.GraphicsQuality != GameSettings.Quality.Low;
         }
@@ -273,6 +313,20 @@ namespace IronClash.Client
             if (randomStart) sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, columns * rows - 1f);
         }
 
+        /// <summary>One frame of a sheet, picked at random, for each particle's whole life.</summary>
+        static void Frames(ParticleSystem ps, int columns, int rows)
+        {
+            var sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Grid;
+            sheet.numTilesX = columns;
+            sheet.numTilesY = rows;
+            sheet.animation = ParticleSystemAnimationType.WholeSheet;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+            sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, columns * rows - 0.01f);
+            sheet.cycleCount = 1;
+        }
+
         /// <summary>Bounces off the arena floor (a plane, cheap enough for phones).</summary>
         void Bounce(ParticleSystem ps, float bounce)
         {
@@ -307,28 +361,13 @@ namespace IronClash.Client
             return tex != null ? tex : Greybox.SoftDot;
         }
 
-        static Texture2D _glow, _band, _starTex, _ringTex, _blot;
+        static Texture2D _glow, _band, _ringTex;
 
         /// <summary>A white-hot core in a soft halo: sparks, flashes and electric glow.</summary>
         static Texture2D Glow => _glow != null ? _glow : _glow = Radial(64, r => Mathf.Clamp01(Mathf.Exp(-r * r * 9f) * 1.1f + Mathf.Exp(-r * r * 60f)));
 
         /// <summary>A thin bright ring with a soft inner glow (shockwaves).</summary>
         static Texture2D Ring => _ringTex != null ? _ringTex : _ringTex = Radial(128, r => Mathf.Exp(-(r - 0.78f) * (r - 0.78f) * 260f) + 0.25f * Mathf.Exp(-(r - 0.7f) * (r - 0.7f) * 30f));
-
-        /// <summary>A soft dark blot with a ragged edge (scorch marks).</summary>
-        static Texture2D Blot => _blot != null ? _blot : _blot = Pattern(64, (r, a) => Mathf.Clamp01((1f - r / (0.75f + 0.12f * Mathf.Sin(a * 5f) + 0.07f * Mathf.Sin(a * 11f + 1f))) * 2.2f));
-
-        /// <summary>A bright core with six thin rays: the glint at the instant of a hit.</summary>
-        static Texture2D Star => _starTex != null ? _starTex : _starTex = Pattern(128, (r, a) =>
-        {
-            float rays = 0f;
-            for (int k = 0; k < 3; k++)
-            {
-                float d = r * Mathf.Abs(Mathf.Sin(a - k * Mathf.PI / 3f)); // distance from the ray's line
-                rays = Mathf.Max(rays, Mathf.Exp(-d * d * 900f) * (k == 0 ? 1f : 0.65f));
-            }
-            return Mathf.Exp(-r * r * 30f) + rays * Mathf.Pow(1f - r, 1.5f) + 0.25f * Mathf.Exp(-r * r * 5f);
-        });
 
         /// <summary>Bright along the middle and soft at the edges, for the lightning arcs (a line's width runs along v).</summary>
         static Texture2D Band
@@ -539,12 +578,67 @@ namespace IronClash.Client
             ps.Emit(new ParticleSystem.EmitParams { position = pos, applyShapeToPosition = false, startSize = size, startColor = color, velocity = velocity }, 1);
         }
 
+        /// <summary>Trail puffs left since autoplay last looked (its check that trails show).</summary>
+        public static int TrailPuffs;
+
+        /// <summary>
+        /// One puff of a flair trail (Appendix A, 7c) at <paramref name="pos"/> behind a robot heading away along
+        /// <paramref name="back"/>'s opposite; <paramref name="size"/> scales it with the robot (a Titan's is bigger).
+        /// </summary>
+        public void Trail(string kind, Vector3 pos, Vector3 back, Color colour, float size = 1f)
+        {
+            TrailPuffs++;
+            var p = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            void Dot(ParticleSystem ps, Vector3 at, Vector3 vel, float sz, float life, Color c)
+            {
+                p.position = at;
+                p.velocity = vel;
+                p.startSize = sz * size;
+                p.startLifetime = life;
+                p.startColor = c;
+                ps.Emit(p, 1);
+            }
+            switch (kind)
+            {
+                case "dust":
+                    Dot(_trailPuff, pos, back * 0.6f + Vector3.up * 0.3f, Random.Range(0.55f, 0.8f), Random.Range(0.6f, 0.9f), new Color(0.72f, 0.64f, 0.5f, 0.7f));
+                    break;
+                case "steam":
+                    Dot(_trailPuff, pos + Vector3.up * 0.15f, back * 0.4f + Vector3.up * 0.8f, Random.Range(0.4f, 0.55f), Random.Range(0.6f, 0.8f), new Color(0.9f, 0.92f, 0.95f, 0.5f));
+                    break;
+                case "sparks":
+                    for (int i = 0; i < 2; i++)
+                        Dot(_trailGlow, pos, (back + Random.insideUnitSphere * 0.6f + Vector3.up * 0.4f).normalized * Random.Range(2f, 4.5f),
+                            Random.Range(0.07f, 0.11f), Random.Range(0.18f, 0.3f), new Color(1f, Random.Range(0.6f, 0.9f), 0.35f));
+                    break;
+                case "neon":
+                    Dot(_trailGlow, pos + Vector3.up * 0.08f, back * 0.2f, 0.42f, 0.55f, colour);
+                    break;
+                case "embers":
+                    Dot(_trailGlow, pos + Vector3.up * 0.1f, back * 0.4f + Vector3.up * Random.Range(0.5f, 1.4f) + Random.insideUnitSphere * 0.3f,
+                        Random.Range(0.07f, 0.12f), Random.Range(0.7f, 1.1f), new Color(1f, Random.Range(0.45f, 0.75f), 0.12f));
+                    break;
+                case "stardust":
+                    Dot(_trailGlow, pos + Vector3.up * Random.Range(0.05f, 0.4f) + Random.insideUnitSphere * 0.15f, back * 0.3f + Vector3.up * 0.25f,
+                        Random.Range(0.12f, 0.2f), Random.Range(0.6f, 0.9f), colour);
+                    if (Random.value < 0.25f) One(_flare, pos + Vector3.up * 0.3f, 0.45f * size, colour);
+                    break;
+                case "flames":
+                    Dot(_trailFire, pos + Vector3.up * 0.12f, back * 0.8f + Vector3.up * 0.5f, Random.Range(0.4f, 0.55f), Random.Range(0.25f, 0.4f), Color.white);
+                    break;
+            }
+        }
+
         /// <summary>The glint at the instant of a hit.</summary>
         public void Flare(Vector3 pos, float size = 1.8f, Color? color = null) => One(_flare, pos, size, color ?? Color.white);
 
         /// <summary>A ring racing out over the floor from <paramref name="pos"/>.</summary>
         public void Shockwave(Vector3 pos, float size = 4f, Color? color = null) =>
             One(_ring, new Vector3(pos.x, 0.06f, pos.z), size, color ?? Warm);
+
+        /// <summary>Lightning crawling over a live floor at <paramref name="pos"/>, <paramref name="size"/> across.</summary>
+        public void Crackle(Vector3 pos, float size = 1.8f) =>
+            One(_crackle, new Vector3(pos.x, 0.05f + Random.value * 0.01f, pos.z), size * Random.Range(0.85f, 1.15f), Color.white);
 
         /// <summary>A dark mark on the floor that fades after a few seconds.</summary>
         public void Scorch(Vector3 pos, float size = 1.5f) =>
@@ -652,7 +746,7 @@ namespace IronClash.Client
                     Bolt(pos - dir * 0.3f + side, pos + Random.insideUnitSphere * 0.15f, 0.16f);
                     Bolt(pos - dir * 0.3f - side, pos + Random.insideUnitSphere * 0.15f, 0.16f);
                     Fan(_blueSparks, pos, (int)(14 * more), 3f, 9f, 0.8f);
-                    Emit(_electric, pos, 6);
+                    Emit(_electric, pos, 3);
                     Cone(_sparks, pos, dir, 60f, 5, 4f, 8f);
                     LightFlash(pos, Blue, 4f * more);
                     break;
@@ -666,7 +760,8 @@ namespace IronClash.Client
                         Bolt(pos, pos + d * Random.Range(0.8f, 1.6f), Random.Range(0.12f, 0.22f));
                     }
                     Fan(_blueSparks, pos, (int)(22 * more), 4f, 11f, 1f);
-                    Emit(_electric, pos, 8);
+                    Emit(_electric, pos, 4);
+                    Crackle(pos, 2.2f * more);
                     Shockwave(pos, 3.2f * more, Blue);
                     Smoke(pos, 1);
                     LightFlash(pos, Blue, 5f * more);
@@ -678,6 +773,7 @@ namespace IronClash.Client
                 default: // the saws and blades bite rather than strike
                     WeaponGrind(weapon, pos, dir, true);
                     Flare(pos, 1.3f * more);
+                    One(_slash, pos + Vector3.up * 0.15f, 1.5f * more, Color.white);
                     break;
             }
             if (rear) // the weak spot: a second burst from inside the armour

@@ -103,11 +103,12 @@ namespace IronClash.Core.Matchmaking
         /// <summary>Seconds until the next challenge (the next UTC midnight).</summary>
         public static long SecondsLeft(long nowUnix) => (DailyRewards.Day(nowUnix) + 1) * 86400L - nowUnix;
 
-        /// <summary>The arena with its hazards coming round twice as often (same warning and active time, half the wait).</summary>
+        /// <summary>The arena with its hazards coming round twice as often (same warning and active time, half the wait). The
+        /// Cage's pit opens once, at its usual time.</summary>
         public static ArenaDef Storm(ArenaDef a) => new ArenaDef
         {
-            Id = a.Id, Name = a.Name, HalfSize = a.HalfSize,
-            Hazards = a.Hazards.Select(h => new HazardDef
+            Id = a.Id, Name = a.Name, HalfSize = a.HalfSize, Octagon = a.Octagon,
+            Hazards = a.Hazards.Select(h => h.Type == HazardType.Pit ? h : new HazardDef
             {
                 Id = h.Id, Type = h.Type, Shape = h.Shape, Center = h.Center, HalfExtents = h.HalfExtents, Radius = h.Radius,
                 DamagePerSecond = h.DamagePerSecond, Push = h.Push, WarningSeconds = h.WarningSeconds, ActiveSeconds = h.ActiveSeconds,
