@@ -37,6 +37,7 @@ namespace IronClash.Client
         }
         public static bool Haptics { get => GetB("haptics", true); set => SetB("haptics", value); }
         /// <summary>Accessibility: screen shake at a quarter strength.</summary>
+        public static bool CourseGhost { get => GetB("courseGhost", true); set => SetB("courseGhost", value); } // a ghost to race on the dodge courses
         public static bool ReduceShake { get => GetB("reduceShake", false); set => SetB("reduceShake", value); }
         /// <summary>Accessibility: menus do not slide, spring or press down; screens and pop-ups only fade in (UiMotion).</summary>
         public static bool ReduceMotion { get => GetB("reduceMotion", false); set => SetB("reduceMotion", value); }

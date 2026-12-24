@@ -274,6 +274,8 @@ namespace IronClash.Core.Net
             View.Phase = _auth.Phase;
             View.Winner = MirrorSlot(_auth.Winner);
             View.Reason = _auth.Reason;
+            // The snapshot does not carry the loser: in a duel destroyed (or into the pit) it is the other robot
+            View.Loser = View.Winner >= 0 && _auth.Reason == WinReason.Destroyed ? 1 - View.Winner : -1;
             View.FinalBlow = _auth.FinalBlow;
             bool same = _predicted.Phase == _auth.Phase;
             View.PhaseTimer = same ? _predicted.PhaseTimer : _auth.PhaseTimer;
@@ -286,6 +288,7 @@ namespace IronClash.Core.Net
             var truth = _auth.Robots[Slot];
             me.Health = truth.Health;
             me.Disabled = truth.Disabled;
+            me.Fell = truth.Fell;
             me.DamageDealt = truth.DamageDealt;
             me.DamageTaken = truth.DamageTaken;
             for (int i = 0; i < me.Shields.Length; i++) me.Shields[i].Health = truth.Shields[i].Health;
@@ -312,6 +315,7 @@ namespace IronClash.Core.Net
             var latest = _auth.Robots[1 - Slot];
             foe.Health = latest.Health;
             foe.Disabled = latest.Disabled;
+            foe.Fell = latest.Fell;
             foe.DamageDealt = latest.DamageDealt;
             foe.DamageTaken = latest.DamageTaken;
             for (int i = 0; i < foe.Shields.Length; i++) foe.Shields[i].Health = latest.Shields[i].Health;
@@ -326,7 +330,7 @@ namespace IronClash.Core.Net
             to.BurnTimer = from.BurnTimer; to.BurnDps = from.BurnDps; to.BurnFromHazard = from.BurnFromHazard;
             to.ExposedTimer = from.ExposedTimer; to.UnbalanceTimer = from.UnbalanceTimer;
             to.WallSlamTimer = from.WallSlamTimer; to.WallSlamDamage = from.WallSlamDamage;
-            to.BoostCooldown = from.BoostCooldown; to.Disabled = from.Disabled;
+            to.BoostCooldown = from.BoostCooldown; to.Disabled = from.Disabled; to.Fell = from.Fell;
             to.PrevButtons = from.PrevButtons; to.HazardEventTimer = from.HazardEventTimer;
             to.DamageDealt = from.DamageDealt; to.DamageTaken = from.DamageTaken;
             to.EnvironmentDamageTaken = from.EnvironmentDamageTaken; to.PressureTime = from.PressureTime;

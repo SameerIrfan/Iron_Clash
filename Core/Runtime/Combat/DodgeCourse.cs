@@ -1,23 +1,36 @@
 using System;
+using System.Collections.Generic;
 using IronClash.Core.Numerics;
 
 namespace IronClash.Core.Combat
 {
     /// <summary>
-    /// The dodge course (README 7j, the fourth skill trial): gates on the Scrap Yard's floor to drive through one after another,
-    /// round and round, against the clock. The loop crosses both floor-blade strips and passes three times through the reach
-    /// of the sparring dummy bolted at the north end, so getting round fast means timing the blades and slipping past its
-    /// strikes (a hit knocks the robot off its line; a blade's push does too). The score is gates reached. Nothing here is
-    /// random: the same driving passes the same gates.
+    /// The dodge courses (README 7j, skill trials): gates on an arena's floor to drive through one after another, round and
+    /// round, against the clock. Each loop crosses the arena's own hazards and passes through the reach of the sparring dummy
+    /// bolted at the north end, so getting round fast means timing the hazards and slipping past its strikes (a hit knocks
+    /// the robot off its line; a blade's or a grid's push does too). The score is gates reached. Nothing here is random: the
+    /// same driving passes the same gates.
     /// </summary>
     public sealed class DodgeCourse
     {
+        /// <summary>The arenas with a course, each with its gates in order. The dummy stands at (0, 6); the player starts at (0, -6).</summary>
+        static readonly Dictionary<string, Vec2[]> Routes = new Dictionary<string, Vec2[]>
+        {
+            [Arenas.ScrapYard.Id] = ScrapYard(),
+            [Arenas.FurnacePit.Id] = FurnacePit(),
+            [Arenas.Substation.Id] = Substation(),
+            [Arenas.Cage.Id] = Cage(),
+        };
+
+        public static bool Has(string arena) => Routes.ContainsKey(arena);
+        /// <summary>An arena's gates in order (not to be changed).</summary>
+        public static Vec2[] GatesIn(ArenaDef arena) => Routes[arena.Id];
+
         /// <summary>
-        /// The gates in order, for the Scrap Yard with the dummy at its start spot (0, 6) and the player starting at (0, -6).
-        /// The loop runs anticlockwise: the south-west corner, over the west blades, past the dummy's left, in front of it, past
-        /// its right, over the east blades, the south-east corner and back by the south wall. About 36 m a lap.
+        /// Anticlockwise: the south-west corner, over the west blades, past the dummy's left, in front of it, past its right,
+        /// over the east blades, the south-east corner and back by the south wall. About 36 m a lap.
         /// </summary>
-        public static readonly Vec2[] Gates =
+        static Vec2[] ScrapYard() => new[]
         {
             new Vec2(-6.0f, -5.6f),
             new Vec2(-4.5f, -0.5f),
@@ -29,15 +42,65 @@ namespace IronClash.Core.Combat
             new Vec2(0f, -8.2f),
         };
 
+        /// <summary>
+        /// Clockwise over all four flame vents, which fire one after another two seconds apart, with the west and east walls
+        /// (spikes), the dummy's face and the middle between them. About 43 m a lap.
+        /// </summary>
+        static Vec2[] FurnacePit() => new[]
+        {
+            new Vec2(-4.5f, -4.5f),
+            new Vec2(-8.2f, 0f),
+            new Vec2(-4.5f, 4.5f),
+            new Vec2(0f, 3.4f),
+            new Vec2(4.5f, 4.5f),
+            new Vec2(8.2f, 0f),
+            new Vec2(4.5f, -4.5f),
+            new Vec2(0f, -1.5f),
+        };
+
+        /// <summary>
+        /// Clockwise over the four floor grids, which go live in diagonal pairs, and in from the north to the coil in the middle.
+        /// All the gates but the coil's stand on safe floor, with a grid between each pair, so there is somewhere to wait for the
+        /// floor to go dead. About 57 m a lap, half of it long straights beside the west and east spikes.
+        /// </summary>
+        static Vec2[] Substation() => new[]
+        {
+            new Vec2(-2.2f, -5f),
+            new Vec2(-7.7f, -5f),
+            new Vec2(-7.7f, 5f),
+            new Vec2(-2.2f, 4.6f),
+            new Vec2(0f, 0f),
+            new Vec2(2.2f, 4.6f),
+            new Vec2(7.7f, 5f),
+            new Vec2(7.7f, -5f),
+            new Vec2(2.2f, -5f),
+        };
+
+        /// <summary>
+        /// A figure of eight through both hammers, crossing in the middle over the pit's doors (shut until the 45 seconds are
+        /// up), with the dummy's two sides at the top. The hammers slam in turn, so the lobe that is safe now is the other one
+        /// 3.4 seconds later. There is safe floor before and after each hammer. About 48 m a lap.
+        /// </summary>
+        static Vec2[] Cage() => new[]
+        {
+            new Vec2(-5f, -4.5f),
+            new Vec2(-6f, 0f),
+            new Vec2(-5.5f, 4.2f),
+            new Vec2(-2.1f, 4.6f),
+            new Vec2(0f, 0f),
+            new Vec2(5f, -4.5f),
+            new Vec2(6f, 0f),
+            new Vec2(5.5f, 4.2f),
+            new Vec2(2.1f, 4.6f),
+            new Vec2(0f, 0f),
+        };
+
         /// <summary>A gate is passed when the robot's middle comes this close to its centre.</summary>
         public const float GateRadius = 1.0f;
 
-        /// <summary>The gates in the dummy's face (it strikes at whoever comes near): 2, 3 and 4.</summary>
-        public static bool NearDummy(int gate) => gate >= 2 && gate <= 4;
-
         float _hazardFree;
 
-        /// <summary>Seconds taken off the clock for each hit: a dummy strike landing, or a blade or spike catching the robot.</summary>
+        /// <summary>Seconds taken off the clock for each hit: a dummy strike landing, or a hazard catching the robot.</summary>
         public const float HitPenalty = 3f;
         /// <summary>One contact with a hazard costs one penalty, however long the robot stays on it (it is hurt every tick).</summary>
         const float HazardGap = 1f;
@@ -51,15 +114,18 @@ namespace IronClash.Core.Combat
 
         readonly int _player;
 
+        /// <summary>This course's gates in order.</summary>
+        public readonly Vec2[] Gates;
+
         /// <summary>Gates reached so far (the score).</summary>
         public int Passed;
 
         /// <summary>Called with the new count as each gate is reached.</summary>
         public Action<int> OnGate;
 
-        public DodgeCourse(int player = 0) { _player = player; }
+        public DodgeCourse(ArenaDef arena, int player = 0) { Gates = GatesIn(arena); _player = player; }
 
-        /// <summary>The gate to reach next (0..7) and its centre; then the one after it.</summary>
+        /// <summary>The gate to reach next and its centre; then the one after it.</summary>
         public int NextIndex => Passed % Gates.Length;
         public Vec2 Next => Gates[NextIndex];
         public Vec2 After => Gates[(Passed + 1) % Gates.Length];
@@ -93,12 +159,15 @@ namespace IronClash.Core.Combat
             OnHit?.Invoke(dummy);
         }
 
+        /// <summary>The clock used so far: the time fought plus the seconds the hits cost. What a ghost is timed by.</summary>
+        public float Clock(MatchState s) => s.FightTime + Penalty;
+
         /// <summary>The course is over when the trial's time, less the penalties, has run out.</summary>
         public float TimeLeft(MatchState s, float seconds) => MathF.Max(0f, seconds - s.FightTime - Penalty);
 
         /// <summary>
         /// A plain driver, for the medal targets and for autoplay: full speed at the next gate, boosting on the long straight
-        /// runs, never waiting for the blades or the dummy. A player who times them gets round faster.
+        /// runs, never waiting for the hazards or the dummy. A player who times them gets round faster.
         /// </summary>
         public InputCmd Drive(MatchState s)
         {

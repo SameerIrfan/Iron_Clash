@@ -91,7 +91,7 @@ namespace IronClash.Core.Tests
 
         /// <summary>Hard bots: robot 0 fights with <paramref name="style"/>, robot 1 plainly; every pairing of robots is played
         /// both ways round. Counts robot 0's wins, its time driving at the opponent and its side and rear damage.</summary>
-        static StyleRun Run(BotStyle style, int matches = 96)
+        static StyleRun Run(BotStyle style, int matches = 288)
         {
             var robots = new[] { "brawler_bolt", "jugg_anvil", "brawler_riveter", "ripper_roborage", "striker_dart", "vanguard_ironcrusher" };
             var run = new StyleRun { Matches = matches };
@@ -130,10 +130,9 @@ namespace IronClash.Core.Tests
         [Test]
         public void Each_style_fights_its_own_way_and_stays_fair()
         {
-            var plain = Run(BotStyle.Balanced);
-            var rusher = Run(BotStyle.Rusher);
-            var flanker = Run(BotStyle.Flanker);
-            var turtle = Run(BotStyle.Turtle);
+            // 288 fights each, the four side by side: over 96 the share of side and rear hits still swung by a tenth
+            var runs = new[] { BotStyle.Balanced, BotStyle.Rusher, BotStyle.Flanker, BotStyle.Turtle }.AsParallel().AsOrdered().Select(x => Run(x)).ToArray();
+            StyleRun plain = runs[0], rusher = runs[1], flanker = runs[2], turtle = runs[3];
             foreach (var (name, r) in new[] { ("balanced", plain), ("rusher", rusher), ("flanker", flanker), ("turtle", turtle) })
                 TestContext.WriteLine($"{name}: wins {r.Wins}/{r.Matches}, pressing {r.PressShare:P1}, still {r.StillShare:P1}, boosts {r.BoostsPerMinute:0.0}/min, side and rear damage {r.FlankShare:P1} ({r.Flank:0}/{r.Dealt:0})");
 

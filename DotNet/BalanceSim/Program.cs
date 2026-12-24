@@ -24,6 +24,8 @@ namespace IronClash.BalanceSim
     ///
     ///   BalanceSim 20                       20 matches per side, arena and pairing
     ///   BalanceSim 20 --tuning my.txt out   try the balance numbers in a file; the report goes to the folder "out"
+    ///   BalanceSim 4 --pairs                every pair of add-ons on the same robot against every other pair: pairs-report.md
+    ///   BalanceSim 40 --power               is a Quick Match fair whatever is fitted: power-report.md
     ///   BalanceSim --numbers                list every number a tuning file can change
     /// </summary>
     public static class Program
@@ -71,7 +73,6 @@ namespace IronClash.BalanceSim
             public int WinsA, WinsB, Draws, Knockouts, Matches;
             public double FightSeconds, WinnerHealth, Front, Side, Rear, Soaked;
             public int Combos, Counters;
-            public double WinRateA => Matches == 0 ? 0 : (WinsA + 0.5 * Draws) / Matches;
         }
 
         static string Key(RobotLoadout l) => l.Robot.Id + "+" + string.Join("+", l.AddOns.Select(x => x.Id));
@@ -97,7 +98,9 @@ namespace IronClash.BalanceSim
             return ps;
         }
 
-        static uint Fnv1a(string text)
+        internal static int Winner(RobotLoadout a, RobotLoadout b, ArenaDef arena, uint seed, BotDifficulty d0, BotDifficulty d1) => Play(a, b, arena, seed, d0, d1).Winner;
+
+        internal static uint Fnv1a(string text)
         {
             uint h = 2166136261;
             foreach (char c in text) { h ^= c; h *= 16777619; }
@@ -120,6 +123,51 @@ namespace IronClash.BalanceSim
             }
         }
 
+        /// <summary>
+        /// Two add-ons at a time: each robot fights itself with every pair it can carry against every other. A pair far below
+        /// the rest is a trap for a player who likes the look of it; one far above is a must-have.
+        /// </summary>
+        static int Pairs(int perSide, string outDir)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var addOns = GameData.AllAddOns().ToList();
+            var jobs = new List<(RobotDef robot, AddOnDef[] a, AddOnDef[] b)>();
+            foreach (var robot in GameData.Robots)
+            {
+                var can = addOns.Where(robot.CanMount).ToList();
+                var sets = new List<AddOnDef[]>();
+                for (int i = 0; i < can.Count; i++)
+                    for (int j = i + 1; j < can.Count; j++) sets.Add(new[] { can[i], can[j] });
+                for (int i = 0; i < sets.Count; i++)
+                    for (int j = i + 1; j < sets.Count; j++) jobs.Add((robot, sets[i], sets[j]));
+            }
+            string Name(AddOnDef[] set) => string.Join(" + ", set.Select(x => x.Name));
+            var played = new ConcurrentBag<(string robot, PairStats ps)>();
+            Parallel.ForEach(jobs, j => played.Add((j.robot.Name, RunPair(Name(j.a), Name(j.b), RobotLoadout.For(j.robot, j.a), RobotLoadout.For(j.robot, j.b), perSide))));
+            var rates = new Dictionary<(string robot, string pair), (double wins, int games)>();
+            foreach (var (robot, ps) in played)
+                foreach (var (pair, wins) in new[] { (ps.A, ps.WinsA + ps.Draws * 0.5), (ps.B, ps.WinsB + ps.Draws * 0.5) })
+                {
+                    rates.TryGetValue((robot, pair), out var t);
+                    rates[(robot, pair)] = (t.wins + wins, t.games + ps.Matches);
+                }
+            var names = GameData.Robots.Select(r => r.Name).ToList();
+            var md = new StringBuilder("# Add-on pairs\n\n");
+            md.Append($"Generated {DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm", inv)} UTC by `DotNet/BalanceSim --pairs` from {played.Sum(p => p.ps.Matches).ToString("N0", inv)} AI matches: ");
+            md.Append("each robot against itself, every pair of add-ons it can carry against every other pair. Win rates; a dash is a pair the robot cannot carry.\n\n");
+            md.Append("| Pair | " + string.Join(" | ", names) + " | All |\n| --- |" + string.Concat(Enumerable.Repeat(" --- |", names.Count + 1)) + "\n");
+            var rows = rates.GroupBy(r => r.Key.pair).Select(g => (pair: g.Key, all: g.Sum(x => x.Value.wins) / g.Sum(x => x.Value.games))).OrderByDescending(r => r.all);
+            foreach (var (pair, all) in rows)
+            {
+                md.Append("| " + pair + " |");
+                foreach (var n in names) md.Append(rates.TryGetValue((n, pair), out var t) ? $" {(t.wins / t.games * 100).ToString("0", inv)} % |" : " – |");
+                md.Append($" **{(all * 100).ToString("0", inv)} %** |\n");
+            }
+            File.WriteAllText(Path.Combine(outDir, "pairs-report.md"), md.ToString());
+            Console.Write(md);
+            return 0;
+        }
+
         public static int Main(string[] args)
         {
             int perSide = args.Length > 0 && int.TryParse(args[0], out var n) ? n : 10;
@@ -135,6 +183,8 @@ namespace IronClash.BalanceSim
             }
             Directory.CreateDirectory(outDir);
             if (args.Contains("--rumble")) return RumbleSim.Run(perSide, outDir);
+            if (args.Contains("--power")) return args.Contains("--fit") ? PowerSim.Fit(perSide, args.Contains("hard") ? BotDifficulty.Hard : args.Contains("normal") ? BotDifficulty.Normal : (BotDifficulty?)null) : PowerSim.Run(perSide, outDir);
+            if (args.Contains("--pairs")) return Pairs(perSide, outDir);
             var started = DateTime.UtcNow;
             var robots = GameData.Robots.ToList();
             var addOns = GameData.AllAddOns().ToList();

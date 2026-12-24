@@ -8,6 +8,54 @@ namespace IronClash.Client
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
+        /// <summary>The robot shader's shared textures, kept loaded (see Awake).</summary>
+        static Texture _wearMap, _swatches, _swatchNormal, _robotView;
+
+        /// <summary>
+        /// The robots look as in the owner's Blender files: the robot shader fills their light up to his studio's and shows the
+        /// result through his view transform, from a table (ArtSource/blender/bake_robot_view.py). Without it their sides got a
+        /// fifth of the light they have there, and the colours came out dark and dull (23 Dec 2026).
+        /// </summary>
+        static void StudioLook()
+        {
+            const int steps = 32;
+            var table = Resources.Load<TextAsset>("Textures/RobotView");
+            if (table == null || table.bytes.Length != steps * steps * steps * 3 || !SystemInfo.supports3DTextures) return;
+            if (_robotView == null)
+            {
+                var bytes = table.bytes;
+                var px = new Color32[steps * steps * steps];
+                for (int i = 0; i < px.Length; i++) px[i] = new Color32(bytes[i * 3], bytes[i * 3 + 1], bytes[i * 3 + 2], 255);
+                var view = new Texture3D(steps, steps, steps, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm, UnityEngine.Experimental.Rendering.TextureCreationFlags.None)
+                {
+                    name = "Robot view", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave,
+                };
+                view.SetPixels32(px);
+                view.Apply(false, true);
+                _robotView = view;
+            }
+            Shader.SetGlobalTexture("_IC_RobotView", _robotView);
+            Shader.SetGlobalFloat("_IC_StudioOn", 1f);
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= TurnStudio;
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += TurnStudio;
+        }
+
+        /// <summary>
+        /// The studio stands round every camera as it does round the owner's. His looks down on the robots from 31 degrees; a
+        /// lower one (the garage, the home screen, victory poses) sees mostly their sides, which get little light in his studio,
+        /// so it brings a soft light of its own, the more the lower it is.
+        /// </summary>
+        static void TurnStudio(UnityEngine.Rendering.ScriptableRenderContext context, Camera cam)
+        {
+            const float ownerPitch = 31f, fill = 0.9f;
+            var ahead = cam.transform.forward;
+            float pitch = Mathf.Asin(Mathf.Clamp(-ahead.y, -1f, 1f)) * Mathf.Rad2Deg;
+            var flat = new Vector2(ahead.x, ahead.z);
+            if (flat.sqrMagnitude < 1e-4f) { var up = cam.transform.up; flat = new Vector2(up.x, up.z); } // straight down
+            flat.Normalize();
+            Shader.SetGlobalVector("_IC_StudioCam", new Vector4(flat.x, flat.y, fill * Mathf.Clamp01((ownerPitch - pitch) / 25f), 0f));
+        }
+
         /// <summary>
         /// A small made-up surrounding for metal to reflect: a dark floor, dim walls, a brighter roof with a strip of work
         /// lights. Mipmapped, so rough metal sees it blurred and polished metal sharp.
@@ -68,11 +116,17 @@ namespace IronClash.Client
                 RenderSettings.customReflectionTexture = Workshop();
             }
 
-            // Wear masks for the robot shader (ArtSource/tools/make_wear_textures.py)
-            Shader.SetGlobalTexture("_IC_WearMap", Resources.Load<Texture2D>("Textures/T_Wear"));
-            // The robots' surfaces (ArtImporter.Swatches)
-            Shader.SetGlobalTexture("_IC_Swatches", Resources.Load<Texture2DArray>("Textures/T_Swatches"));
-            Shader.SetGlobalTexture("_IC_SwatchNormal", Resources.Load<Texture2D>("Textures/T_SwatchNormal"));
+            // Wear masks for the robot shader (ArtSource/tools/make_wear_textures.py) and the robots' surfaces (ArtImporter.Swatches).
+            // Held here as well: a shader's global texture is not a reference, so freeing memory after a fight
+            // (Resources.UnloadUnusedAssets) threw them away and every later fight drew the robots untextured, with white
+            // tyres, plain steel and no wear (21 Dec 2026)
+            _wearMap = Resources.Load<Texture2D>("Textures/T_Wear");
+            _swatches = Resources.Load<Texture2DArray>("Textures/T_Swatches");
+            _swatchNormal = Resources.Load<Texture2D>("Textures/T_SwatchNormal");
+            Shader.SetGlobalTexture("_IC_WearMap", _wearMap);
+            Shader.SetGlobalTexture("_IC_Swatches", _swatches);
+            Shader.SetGlobalTexture("_IC_SwatchNormal", _swatchNormal);
+            StudioLook();
 
             var sun = new GameObject("Key Light").AddComponent<Light>();
             sun.type = LightType.Directional;

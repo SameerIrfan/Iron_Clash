@@ -101,6 +101,24 @@ namespace IronClash.Core.Combat
             return Octagon ? MathF.Max(d, (ax + ay) * Diagonal) : d;
         }
         public List<HazardDef> Hazards = new List<HazardDef>();
+
+        /// <summary>
+        /// Where a duel's first robot starts, on the red pad painted on the floor; the second starts straight across, on the
+        /// blue one. Without pads (unset): six tenths of the way to the south wall.
+        /// </summary>
+        public Vec2? Pad;
+
+        public Vec2 StartOf(int slot)
+        {
+            var p = Pad ?? Post;
+            return slot == 0 ? p : -p;
+        }
+
+        /// <summary>
+        /// Where the player starts in training and trials, with the dummy straight across: clear of the walls all round, and
+        /// where the dodge courses are laid out for.
+        /// </summary>
+        public Vec2 Post => new Vec2(0f, -HalfSize * 0.6f);
     }
 
     public static class Arenas
@@ -111,10 +129,13 @@ namespace IronClash.Core.Combat
             DamagePerSecond = 120f, Push = 18f, IdleSeconds = 4f, WarningSeconds = 1f, ActiveSeconds = 1.5f, OffsetSeconds = offset
         };
 
+        /// <summary>The middle of the red pad on the west side of the owner's two octagons (the blue one is on the east side).</summary>
+        static readonly Vec2 SidePad = new Vec2(-7.28f, 0f);
+
         /// <summary>Scrap Yard: basic arena. Edge spikes plus two floor-blade strips.</summary>
         public static readonly ArenaDef ScrapYard = new ArenaDef
         {
-            Id = "scrap_yard", Name = "Scrap Yard", HalfSize = 10f, Octagon = true,
+            Id = "scrap_yard", Name = "Scrap Yard", HalfSize = 10f, Octagon = true, Pad = SidePad,
             Hazards =
             {
                 EdgeSpikes(0f),
@@ -136,7 +157,7 @@ namespace IronClash.Core.Combat
         /// <summary>Furnace Pit: edge spikes plus four flame vents firing in sequence.</summary>
         public static readonly ArenaDef FurnacePit = new ArenaDef
         {
-            Id = "furnace_pit", Name = "Furnace Pit", HalfSize = 10f, Octagon = true,
+            Id = "furnace_pit", Name = "Furnace Pit", HalfSize = 10f, Octagon = true, Pad = SidePad,
             Hazards =
             {
                 EdgeSpikes(3f),
@@ -188,8 +209,8 @@ namespace IronClash.Core.Combat
 
         /// <summary>The Cage's pit opens this long into the fight (after a warning of <see cref="PitWarning"/>) and stays open.</summary>
         public const float PitOpensAt = 45f, PitWarning = 3f;
-        /// <summary>The pit's radius: a robot whose middle is over the hole falls in.</summary>
-        public const float PitRadius = 2.2f;
+        /// <summary>The pit is square, as the owner's hatch is: this far from its middle to each side. A robot whose middle is over the hole falls in.</summary>
+        public const float PitHalf = 2.2f;
         /// <summary>The daze a hammer blow gives, once a slam (stun seconds).</summary>
         public const float HammerJolt = 0.5f;
 
@@ -200,14 +221,14 @@ namespace IronClash.Core.Combat
         /// </summary>
         public static readonly ArenaDef Cage = new ArenaDef
         {
-            Id = "cage", Name = "Championship Cage", HalfSize = 10f,
+            Id = "cage", Name = "Championship Cage", HalfSize = 10f, Pad = new Vec2(0f, -8f),
             Hazards =
             {
                 Hammer("hammer_west", -6f, 0f, 0f),
                 Hammer("hammer_east",  6f, 0f, 3.4f),
                 new HazardDef
                 {
-                    Id = "pit", Type = HazardType.Pit, Shape = HazardShape.Circle, Center = new Vec2(0f, 0f), Radius = PitRadius,
+                    Id = "pit", Type = HazardType.Pit, Shape = HazardShape.Rect, Center = new Vec2(0f, 0f), HalfExtents = new Vec2(PitHalf, PitHalf),
                     DamagePerSecond = 0f, Push = 0f, IdleSeconds = PitOpensAt - PitWarning, WarningSeconds = PitWarning,
                     ActiveSeconds = 1e6f, // open for the rest of the fight
                 },
@@ -224,7 +245,7 @@ namespace IronClash.Core.Combat
         public static bool OverOpenPit(ArenaDef arena, float fightTime, Vec2 pos)
         {
             foreach (var h in arena.Hazards)
-                if (h.Type == HazardType.Pit && h.PhaseAt(fightTime) == HazardPhase.Active && Vec2.Distance(pos, h.Center) < h.Radius)
+                if (h.Type == HazardType.Pit && h.PhaseAt(fightTime) == HazardPhase.Active && h.Contains(pos, 0f, arena))
                     return true;
             return false;
         }

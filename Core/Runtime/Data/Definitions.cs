@@ -91,12 +91,17 @@ namespace IronClash.Core.Data
         public HullBox Nose;
         /// <summary>How far the robot reaches forward from its centre: where its weapons' reach is measured from.</summary>
         public float Front => Nose.HalfWidth > 0f && Nose.Front > Body.Front ? Nose.Front : Body.Front;
+        /// <summary>From its centre to the end a weapon strikes from: its front, or its back.</summary>
+        public float Edge(bool rear) => rear ? -Body.Back : Front;
         /// <summary>Mass in kg, used for collision response.</summary>
         public float Mass;
         /// <summary>The weapon built into the chassis (as in the robot's art). Fires with the Primary button.</summary>
         public WeaponType BaseWeapon;
         /// <summary>Damage taken by zone. Rear is the weak spot; wedge and plough fronts shrug hits off.</summary>
         public ZoneDamage Zones = ZoneDamage.Standard;
+        /// <summary>Scrap Rumble only: the share of every hit it takes. A crowd suits some robots far better than a duel does: a
+        /// saw has to stay on its target while everyone else hits it, and a wedge throws them all off. This evens that out.</summary>
+        public float CrowdDamage = 1f;
 
         /// <summary>Add-on slots: each takes one add-on weapon or one shield.</summary>
         public const int AddOnSlots = 2;
@@ -119,8 +124,10 @@ namespace IronClash.Core.Data
             return d;
         }
 
-        public bool CanMount(WeaponDef weapon) => weapon != null && weapon.Class <= Stats.WeaponCapacity;
-        public bool CanMount(AddOnDef addOn) => addOn != null && addOn.Class <= Stats.WeaponCapacity;
+        /// <summary>The robot can carry it: not too heavy, and there is a model of it made for this robot (<see cref="Fittings"/>).</summary>
+        public bool CanMount(WeaponDef weapon) => weapon != null && !TooHeavy(weapon.Class) && Fittings.Has(this, weapon.Id);
+        public bool CanMount(AddOnDef addOn) => addOn != null && !TooHeavy(addOn.Class) && Fittings.Has(this, addOn.Id);
+        public bool TooHeavy(WeaponClass c) => c > Stats.WeaponCapacity;
     }
 
     /// <summary>A box in the robot's own space (metres, forward positive): half its width, and its back and front edges.</summary>
@@ -212,5 +219,16 @@ namespace IronClash.Core.Data
         public float EffectStrength;
         /// <summary>Extra damage multiplier against armour (drill-style weapons).</summary>
         public float ArmourPierce;
+        /// <summary>Mounted at the back of the robot carrying it: it strikes behind, its Range past the robot's rear.</summary>
+        public bool Rear;
+
+        /// <summary>The same weapon as one robot carries it (<see cref="Fittings.Mounted"/>).</summary>
+        public WeaponDef On(float range, bool rear)
+        {
+            var w = (WeaponDef)MemberwiseClone();
+            w.Range = range;
+            w.Rear = rear;
+            return w;
+        }
     }
 }

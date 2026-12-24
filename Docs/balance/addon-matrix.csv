@@ -1,8 +1,8 @@
 row_vs_col,Sledge Hammer,Flamethrower,Chainsaw,Electric Shocker,Spinning Blade,Front Shield,Wrap Armour
-Sledge Hammer,,0.355,0.435,0.475,0.430,0.505,0.550
-Flamethrower,0.645,,0.536,0.444,0.525,0.600,0.645
-Chainsaw,0.565,0.464,,0.397,0.394,0.463,0.600
-Electric Shocker,0.525,0.556,0.603,,0.506,0.564,0.672
-Spinning Blade,0.570,0.475,0.606,0.494,,0.513,0.656
-Front Shield,0.495,0.400,0.538,0.436,0.488,,0.566
-Wrap Armour,0.450,0.355,0.400,0.328,0.344,0.434,
+Sledge Hammer,,0.324,0.293,0.550,0.335,0.613,0.553
+Flamethrower,0.676,,0.493,0.529,0.520,0.534,0.662
+Chainsaw,0.707,0.508,,0.650,0.514,0.600,0.654
+Electric Shocker,0.450,0.471,0.350,,0.325,0.661,0.611
+Spinning Blade,0.665,0.480,0.486,0.675,,0.591,0.644
+Front Shield,0.387,0.466,0.400,0.339,0.409,,0.611
+Wrap Armour,0.448,0.338,0.346,0.389,0.356,0.389,

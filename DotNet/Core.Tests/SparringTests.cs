@@ -14,9 +14,8 @@ namespace IronClash.Core.Tests
 
         static MatchState Sparring(RobotLoadout me = null)
         {
-            var s = Simulation.CreateMatch(Arenas.ScrapYard, me ?? TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer),
+            var s = Simulation.CreateTraining(Arenas.ScrapYard, me ?? TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer),
                 TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer), 42);
-            s.Training = true;
             s.Sparring = true;
             while (s.Phase == MatchPhase.Countdown) Simulation.Step(s, InputCmd.Idle, InputCmd.Idle);
             return s;

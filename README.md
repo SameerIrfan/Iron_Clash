@@ -116,7 +116,8 @@ app when Android asks. Or, with the phone on USB debugging:
 ```
 
 Both APKs use the same package name (`com.ironclash.game`) and are signed with Unity's debug key, so one replaces the other
-and the profile on the phone is kept. Uninstalling removes the profile.
+and the profile on the phone is kept. Uninstalling removes the profile. The debug key belongs to the
+PC: an APK built before the project moved (6 Dec 2026 and earlier) must be uninstalled first, or the phone refuses the new one.
 
 **What friends can do:** everything against bots (the First Fight, Quick Match against the 12 named rivals, Scrap Rumble,
 Practice and the training dummy, the Daily Challenge, test drives, the whole garage, workshop, shop, market, rewards and
@@ -211,7 +212,7 @@ at 600 lines; and when Android says memory is short the game frees what it can.
 
 ```
 Iron_Clash/
-├── README.md                 this file, the only document
+├── README.md                 this file, the main document
 ├── IronClash/                THE UNITY PROJECT (open this folder in Unity 6000.3.7f1)
 │   ├── Assets/
 │   │   ├── _Game/
@@ -221,12 +222,12 @@ Iron_Clash/
 │   │   │   │   │   ├── UI/           menu kit (UiKit), screen router, every menu screen (UI/Screens), name tags, damage numbers
 │   │   │   │   │   └── *.cs          battle: robots, camera, HUD, effects, Final Blow film, arenas, input, audio, autoplay
 │   │   │   │   └── Editor/       Unity editor tools: builds (BuildScript), project setup, art importer, reports
-│   │   │   ├── Art/              imported 3D models: Robots, Weapons, Shields, Arenas, Branding, AppIcon
+│   │   │   ├── Art/              imported 3D models: Robots, AddOns, AppIcon (the venues are in Resources/Venues)
 │   │   │   ├── Resources/        everything loaded at run time: prefabs, UI and HUD art, audio, fonts, localisation (en.json),
 │   │   │   │                     paint art, VFX sheets, shaders, legal texts (credits)
 │   │   │   ├── Scenes/Main.unity the only scene; everything else is built from code
 │   │   │   ├── Settings/         render pipeline settings for Low, Medium and High
-│   │   │   └── Shaders/          robot wear-and-damage shader and others
+│   │   │   └── Shaders/          the robot wear-and-damage shader
 │   │   └── (URP global settings)
 │   ├── Packages/             Unity packages; Core is linked as a local package (com.ironclash.core)
 │   ├── ProjectSettings/      Unity project settings (Android, quality, input)
@@ -246,7 +247,7 @@ Iron_Clash/
 │       └── Numerics/             deterministic maths
 ├── DotNet/                   .NET PROGRAMS THAT USE Core OUTSIDE UNITY
 │   ├── IronClash.Core/           builds Core as a .NET library
-│   ├── Core.Tests/               448 automated tests of the rules
+│   ├── Core.Tests/               593 automated tests of the rules
 │   ├── GameServer/               the dedicated match server (development only)
 │   ├── SoakTest/                 thousands of random bot matches looking for crashes and impossible states
 │   ├── BalanceSim/               plays AI fights to measure balance; writes Docs/balance/
@@ -256,17 +257,22 @@ Iron_Clash/
 │   ├── OwnerArtPacks/            the owner's art packs, exactly as supplied (never edited)
 │   │   ├── Iron-Clash-Broadcast-Art-Pack/    HUD frames, arenas, store graphics, launcher icon art
 │   │   ├── Iron-Clash-Expansion-Pack/        robot and weapon model sheets, portraits, banners, menu kit, effects, supplement
-│   │   ├── EditableRobots/maps/              the textures packed in the owner's robot files (Editable_Robots/)
-│   │   └── Industrial/maps/                  the textures packed in the owner's arena files (Industrial/)
+│   │   ├── Robots/models/                    THE ROBOTS: <Name>/<Name>_Red.blend and _Blue.blend (import_owner_robots.py)
+│   │   ├── Robots/maps/                      the textures packed in those files
+│   │   ├── Arenas/models/                    THE VENUES AND PROPS: <Name>/<Name>.blend for all seven venues (import_owner_arenas.py)
+│   │   │                                     and PR_Podium, PR_FlagMast, PR_TitanKit (import_owner_props.py)
+│   │   ├── Arenas/maps/, Arenas/notes/       the textures packed in those files; the pack's own notes and materials patch
+│   │   └── Weapons/                          THE WEAPONS AND SHIELDS (22 Dec 2026): FBX, Layouts and Textures are what the game reads;
+│   │                                         Blender/ is the editable masters, Assembled/ the robots with each part on,
+│   │                                         Arrangements/ the parts laid out on both colours of every robot (not read by the game; kept for refitting)
 │   ├── AppIcon/                  the current app icon masters (6 Dec 2026)
-│   ├── blender/                  Blender scripts that build every robot, weapon, shield and arena piece
+│   ├── blender/                  Blender scripts that bring the owner's models into the game, and make the effects (make_vfx_*)
 │   ├── tools/                    Python scripts: import the art packs, textures, paint art, store pictures, credits
 │   ├── audio/                    sound and music build scripts; raw/ holds the downloaded recordings (not in git)
-│   ├── vfx/sheets/               effect flipbook sheets (Unity Labs, CC0)
+│   ├── vfx/                      the scorch marks' sprites (Kenney, CC0)
 │   └── legal/                    licence texts and AudioCredits.md (read by the credits and audio scripts)
-├── Editable_Robots/          THE OWNER'S ROBOT MODELS: <Name>/<Name>_Red.blend and _Blue.blend (import_owner_robots.py)
-├── Industrial/               THE OWNER'S ARENAS: Industrial/ScrapYard and FurnacePit, .blend with plan pictures (import_owner_arenas.py)
-├── Docs/                     GENERATED REPORTS AND STORE MATERIAL (no hand-written documents)
+├── Docs/                     GENERATED REPORTS AND STORE MATERIAL
+│   ├── ArtNeeded.md              the art list: what is in, what is a stand-in, what is still to come
 │   ├── balance/                  balance and Scrap Rumble reports, win-rate matrices (from BalanceSim)
 │   ├── economy/                  economy spreadsheet and repair simulation (from EconomySim)
 │   ├── screen-flow/index.html    clickable picture of the screen map
@@ -275,6 +281,8 @@ Iron_Clash/
     ├── play_check.py             checks the App Bundle against Google Play's technical rules
     ├── colour_check.py           the robots' corner colours as colour-blind players see them (7l)
     ├── net_check.sh              plays a whole online match unattended (server and two clients)
+    ├── login_check.py            plays every case of Facebook login against a stand-in account service (Appendix A 11)
+    ├── ads_check.py              plays every ad case with a stand-in ad (Appendix A 12)
     ├── economy/                  builds the economy spreadsheet
     └── logs/, shots/             output of builds and automated runs (not in git; safe to delete)
 ```
@@ -297,9 +305,10 @@ Where to look for a feature:
 | Menu motion | `Client/UI/UiMotion.cs` (used by `UiRouter` and `UiKit`) |
 | Collection book | `Core/Runtime/Progression/Collection.cs`, `Client/UI/Screens/CollectionScreen.cs` |
 | Robot horns | `Core/Runtime/Progression/Flair.cs` (`Flair.Horns`), `ArtSource/audio/make_horns.py`, `Resources/Audio/horn_*.wav` |
-| Skill trials | `Core/Runtime/Progression/Trials.cs` (rules, medals, the bot's par), `Core/Runtime/Combat/DodgeCourse.cs` (the dodge course), `Client/TrialRun.cs` (the clock and score), `Client/CourseView.cs` (the gates on the floor), `Client/UI/Screens/TrialsScreen.cs` |
+| Skill trials | `Core/Runtime/Progression/Trials.cs` (rules, medals, the bot's par), `Core/Runtime/Combat/DodgeCourse.cs` (the dodge courses), `Core/Runtime/Combat/CourseGhost.cs` and `Client/GhostView.cs` (the ghost raced on them), `Client/UI/CoursePlan.cs` (their plans), `Client/TrialRun.cs` (the clock and score), `Client/CourseView.cs` (the gates on the floor), `Client/UI/Screens/TrialsScreen.cs` |
 | Controller in the menus | `Client/UI/GamepadNav.cs` (attached by `UiRouter`) |
 | Inbox | `Core/Runtime/Progression/Inbox.cs`, `Client/UI/Screens/InboxScreen.cs`; icon `ArtSource/tools/make_menu_icons.py` |
+| Team Brawl | `Core/Runtime/Combat/TeamBrawl.cs`, `BotBrain.GoRescue`, the rings in `Client/ArenaView.cs` (`Rescue`), the board in `Client/Hud.cs` |
 | Events calendar, spotlight brawl | `Core/Runtime/Matchmaking/EventCalendar.cs`, `Client/UI/Screens/CalendarScreen.cs`; icon `ArtSource/tools/make_menu_icons.py` |
 | Effects and sounds | `Client/Fx.cs`, `Client/WeaponFeel.cs`, `Client/GameAudio.cs` |
 | Builds | `IronClash/Assets/_Game/Code/Editor/BuildScript.cs` |
@@ -332,13 +341,14 @@ Everything below runs on Windows and on Android phones (tested on a Galaxy S25 U
 - Four arenas for duels (Scrap Yard, Furnace Pit, Substation with its electric floor, the Championship Cage with its hammers and pit) plus the Scrapheap, the Plate and the Foundry for the crowd modes; graphics levels Low, Medium and High.
 
 **Modes:** the First Fight (forced tutorial with a coach), Quick Match (against bots until servers exist), **Scrap Rumble**
-(six robots, drop-ins every 12 s, pits open late, paid by place, a kill feed), **the Gauntlet** (seven rivals in a row, damage
+(six robots, drop-ins every 9 s, pits open late, paid by place, a kill feed), **the Gauntlet** (seven rivals in a row, damage
 carried between fights, one pit stop, weekly best and prizes; Appendix A, 10d), **King of the Hill** (four robots fight over a ring that
 moves, first to 30 seconds holding it alone wins, wrecks drop back in; Appendix A, 6i), **the Circuit** (a career ladder of 24
 hand-made fights in four leagues, three stars each, every star paid once; Appendix A, 10e), **Push Out** (four robots on a
 platform with a drop all round, nothing hurts, first to six ring-outs; Appendix A, 6j), **Meltdown** (six robots in the
 Foundry, the floor melts tile by tile, last robot standing; Appendix A, 6k), **Boss Brawl** (the player and two allies
-against this week's Titan, a giant robot that slams the floor; a trophy for each Titan beaten; Appendix A, 6l), **Best of three** (a rival back for a rematch makes it a grudge match, and Practice can
+against this week's Titan, a giant robot that slams the floor; a trophy for each Titan beaten; Appendix A, 6l), **Team Brawl** (three
+against three; a wrecked robot is down until a team-mate gets it running again; Appendix A, 6o), **Best of three** (a rival back for a rematch makes it a grudge match, and Practice can
 play one; Appendix A, 10f), Practice (pick opponent, arena, difficulty, one fight or best of three), the training
 dummy, the Daily Challenge (six odd rules, one a day), test drives from the shop. Ranked is a locked line in Mode select. Online matches,
 friendly rooms by code and reconnection work through the match server on the home network (friends, admin and
@@ -365,7 +375,7 @@ the HUD, menus, portraits, banners and icons, script-built 3D robots and arenas 
 wear-and-damage shader, effect flipbooks, the owner's app icon (new art 6 Dec 2026).
 
 **Behind the scenes:** a deterministic simulation shared by phone and server, a .NET match server with prediction, lag
-compensation and reconnection, 439 automated tests, a soak test, balance and economy simulators, balance numbers that can
+compensation and reconnection, 593 automated tests, a soak test, balance and economy simulators, balance numbers that can
 change without an update (`Tuning`), analytics events (kept on the device in development builds only), an autoplay mode that
 plays and photographs the whole game unattended, a check of the release bundle against Google Play's rules.
 
@@ -393,6 +403,34 @@ Daily Challenge, training dummy, test drive with the pause menu, Perfect Final B
 - No menu button answered a real tap (the game had no EventSystem; automated runs press buttons from code, so they never
   noticed). Found by the owner on Name your robot team; fixed in `GameBootstrap`.
 
+**Second look, 24 December 2026** (the owner's pictures from the Admin build), fixed:
+- A worn robot had flat, see-through brown patches: the primer was let only half through on red paint. Chips are now solid, smaller, with a
+  crisp edge, and cover half as much at the worst. Scorch is soot that darkens the paint under it, no longer a flat brown patch.
+- Fight sparks and smoke drifted across the garage picture: a robot standing in a menu (`RobotView.Parked`) shows its wear only on its paint.
+- Crafting did not show what had just been bought in the Shop: every menu that shows what the player owns is now rebuilt when the
+  screen above it closes (`UiScreen.OnShown`). A new screen that shows owned things must do the same.
+- The price on a held yellow button was dark on dark: the yellow button stays yellow and only shrinks.
+- Shop badges sat on the card's frame, the inventory's room count ran into its button, and the Sledge Hammer's picture showed
+  its cut-out square (`ArtSource/tools/clean_picture_film.py`).
+- The Cage's pit had a round rim, and a round rule, over the owner's square hatch: both are square now, so what looks open is open.
+- Duels start on the pads painted in the arena models (`ArenaDef.Pad`): left and right in Scrap Yard and Furnace Pit, near and far
+  in the Cage. Before, every fight started near and far, beside the pads. Win rates did not move (each robot within 2 points).
+- A big coloured glow round a rival looked like a power-up. It was the underglow, which is only paint: bots no longer wear one, and
+  it is now a thin rim of light round the hull. Garage says "Just for looks: no effect in a fight".
+- The sparks of a damaged robot were a few fat orange dots. Sparks are now thin white-hot streaks that curve, bounce and cool to
+  red, and every other weak effect was made again: explosion, fire, flames, smoke, dust, steam, lightning, shockwave, hit glint,
+  blade slash and flying metal (Appendix G, "Our own effect sheets"). Furnace Pit with two add-ons each, 119 live
+  particles on average on Low and 242 on High, holding 30 and 60 frames a second on the PC.
+
+**Clean-up, 24 December 2026.** Every file, picture, sound and text was checked for use, and every mode, arena and screen was run:
+- Removed: the unused effect downloads, four avatar pictures nothing shows, a 25 MB file the smoke simulation had left in the top
+  folder (`make_vfx_sims.py` now cleans up after itself), old test profiles, logs and pictures, and an unused bit of code.
+- Dying flames turned into grey ghosts for a moment: their colour now goes dark in step with them (`Fx.BurnOut`).
+- An explosion could fill the lens in the Final Blow's close-up: pictures now move at most a quarter of the way to the camera.
+- Labels given their text while the battle display was hidden were lettered at the wrong size and looked soft: they are drawn
+  again whenever it is shown (`RedrawOnRescale`).
+- A long result line ("Best of three: lost 0-2 · on points when time ran out") wrapped out of its box: it shrinks to one line.
+
 **Not yet checked on a phone** (section 7): a cheap phone, a 30-minute session for heat and battery, real people's thumbs
 (aim help, combos, moved buttons, how the breakdowns feel), online play at real network latency.
 
@@ -405,18 +443,18 @@ None of these stops the game from being played; they are what to look at next.
 **Phones**
 - Small text: some labels are about 1.5 mm tall on a 6.9-inch phone. Settings > Accessibility has a text size up to 130%;
   consider a larger default on phones after friends have played.
-- Six robots on screen use up to 274 draw calls (the budget, set for a cheap phone, is 120). Fine on a flagship; check a cheap
-  phone and lower the rumble's cost if needed.
+- On Low, every duel and Scrap Rumble average under the budget of 120 draw calls since 23 Dec 2026 (Appendix B, Performance, `VenueJoiner`); Push Out
+  and Meltdown average 123 and 124, with a worst frame of 178. Measured on a computer: check a cheap phone.
 - Not yet tried: a cheap phone, the 30-minute heat test, how the Final Blow film feels at 60 fps in hand.
 
 **Balance** (from the bot simulators; human play decides the final numbers)
-- Scrap Rumble: the two robots that start win 13-14% instead of a fair 20%; Bulwark (1.42 of its share) and IronCrusher (1.32)
-  are strong in a crowd, RoboRage (0.58) and Yard Dog (0.60) weak; eight-robot rumbles run out of time 39% of the time (the
-  game uses six: 11%).
-- Wrap Armour wins 38% of bot fights, below the 40-60% band.
-- The power rating overrates shields: two shields have the highest rating but come last in bot fights, so a player with two
-  shields meets a stronger bot in Quick Match. Recalibrate `PowerRating` against fight results.
-- Anvil against Riveter is the hardest matchup at 25%.
+- The other brawls (King of the Hill, Team Brawl, Meltdown, Push Out) have no crowd numbers: how each robot does there has not been measured.
+- Eight-robot rumbles often run out of time (the game uses six).
+- Wrap Armour alone wins 37% of bot fights, below the 40-60% band, but it is in the strongest pairs (up to 80%): it covers what
+  another add-on leaves open. Raising it alone would make those pairs must-haves.
+- Pairs that send a weapon to the back stay weakest (Flamethrower + Chainsaw 25%): bots hardly ever land a hit with it. Quick
+  Match allows for it (section 10 of Appendix A), so a player with such a pair meets opponents they can beat.
+- The hardest matchups: Bulwark against Anvil, Anvil against RoboRage and Anvil against Bolt, 31% each.
 - Wall Slam is rare in bot fights; watch it with players.
 
 **Rough edges**
@@ -433,10 +471,11 @@ styles apart, whether jams and stalls read as damage rather than lag, moved butt
 
 | What | Why | Needs the owner |
 | --- | --- | --- |
-| Accounts and sign-in (Google Play Games, Facebook, guest) | Cloud saves, matchmaking, friends and purchases all need them | Unity Gaming Services (or another backend), Play Console, Facebook developer app |
+| Switching Facebook login on (built and tested against a stand-in, Appendix A 11); Google Play Games sign-in | Cloud saves, matchmaking, friends and purchases all need accounts | A Unity Cloud project, a Facebook developer app, Facebook's kit in the build; Play Console |
 | Server decides rewards, repairs and timers | Today the phone and its clock are trusted; an edited save or changed clock can cheat | Backend account |
 | Encryption and sign-in on the match server | Must come before any server faces the internet | Hosting choice |
 | Match server hosting and a real matchmaker | Real Quick Match, Ranked and every online mode; today Quick Match finds only bots | Hosting provider (for example Edgegap) and budget |
+| Switching ads on (built and tested with a stand-in, Appendix A 12) | Income; today no real ad can show | An ad network account and its ids, consent and children's settings, the network's kit in the build |
 | Privacy policy, support address, data deletion | Google Play requires them; Settings > About shows "coming" | Two addresses, policy text |
 | Upload key, permanent package name, approved store texts, store screenshots from a phone | Needed to publish; the package name `com.ironclash.game` is a placeholder and can never change after the first upload | Approval; keep the key safe |
 | Crash reports | A crash on a player's phone is invisible today | Unity or Firebase account |
@@ -453,10 +492,10 @@ styles apart, whether jams and stalls read as damage rather than lag, moved butt
 Ordered by what would help most. Size: S up to a day, M a few days, L a week or two, XL a month or more.
 
 1. **Friends and phones first:** watch friends play the friends build; fix what they trip over.
-2. **More modes against bots** (no servers needed): more drills beyond the sparring dummy and the dodge course (7j), such
-   as courses in the other arenas (the Furnace's flame vents, the Substation's live floor).
+2. **More modes against bots** (no servers needed): more drills beyond the sparring dummy and the four dodge courses
+   (7j), and friends' ghosts to race once accounts exist.
 3. **Online for real** once accounts and servers exist: Quick Match against people with bots filling slow queues, Tag Team 2v2
-   and Team Brawl 3v3 (the simulation's teams are ready), parties of friends, friendly rooms in store builds, online Scrap
+   and Team Brawl 3v3 with friends (Team Brawl is against bots for now, Appendix A 6o), parties of friends, friendly rooms in store builds, online Scrap
    Rumble (network snapshots and the server for more than two robots), replays of online fights and watching friends (a fight
    replays exactly from its inputs, as the offline knockout replay already does, Appendix A 6m), an online market.
 4. **Social:** lobby chat with Region, Club, Friends and Party tabs; quick chat in fights (fixed safe phrases); safety tools
@@ -479,7 +518,7 @@ Ordered by what would help most. Size: S up to a day, M a few days, L a week or 
 - **Base weapon for each robot:** confirm the mapping in Appendix A, section 4 (for example Bolt's glowing claws are Shock
   Claws, IronCrusher's ramp is a Flip Wedge).
 - **Android backup:** the phone may copy the profile to the player's Google backup and bring back an old one later. Keep it?
-- **Robot abilities, comeback energy, season pass contents and prices, ads or none, the age of players and what chat they get,
+- **Robot abilities, comeback energy, season pass contents and prices, the age of players and what chat they get,
   which robots and arenas come next, the permanent package name.**
 
 Already decided: art direction Industrial Street (25 Nov 2026); 50% of fight damage persists and the starter's free repair is
@@ -565,12 +604,12 @@ The roster follows the owner's expansion art pack.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bolt | Brawler | Common | Wheels | Shock Claws | 2,700 | 5.8 | 45 | 100 | 110 | Heavy |
 | Dart | Striker | Common | Wheels | Spike Lance | 2,400 | 7.6 | 40 | 95 | 70 | Medium |
-| Yard Dog | Trickster | Common | Wheels | Lifter Forks | 2,500 | 6.3 | 46 | 130 | 130 | Medium |
-| Anvil | Juggernaut | Uncommon | Heavy tyres | Sledge Hammer | 2,950 | 4.4 | 52 | 150 | 160 | Heavy |
-| IronCrusher | Vanguard | Uncommon | Wheels | Flip Wedge | 2,500 | 5.6 | 50 | 150 | 150 | Heavy |
+| Yard Dog | Trickster | Common | Wheels | Lifter Forks | 2,550 | 6.3 | 46 | 130 | 130 | Medium |
+| Anvil | Juggernaut | Uncommon | Heavy tyres | Sledge Hammer | 2,750 | 4.4 | 47 | 150 | 160 | Heavy |
+| IronCrusher | Vanguard | Uncommon | Wheels | Flip Wedge | 2,700 | 5.6 | 50 | 150 | 150 | Heavy |
 | Riveter | Brawler | Rare | Heavy tyres | Piston Ram | 2,750 | 5.6 | 52 | 120 | 120 | Heavy |
 | RoboRage | Ripper | Rare | Wheels | Buzz Saw | 2,750 | 6.4 | 48 | 110 | 110 | Medium |
-| Bulwark | Juggernaut | Epic | Heavy tyres | Flip Wedge | 3,350 | 4.6 | 60 | 160 | 160 | Heavy |
+| Bulwark | Juggernaut | Epic | Heavy tyres | Flip Wedge | 3,150 | 4.6 | 60 | 160 | 160 | Heavy |
 
 Damage taken = raw damage x zone multiplier (section 4b), less any shield's share, then x 100 / (100 + armour).
 Upgrades add 4% health, armour and strength per level (speed 1.5%, acceleration 2%, stability and energy 3%).
@@ -592,26 +631,31 @@ can back out or turn aside in the wind-up and the weapon visibly misses.
 
 | Weapon | Robot | Damage | Rhythm | Reach past the front (m) | Arc | Trait |
 | --- | --- | --- | --- | --- | --- | --- |
-| Shock Claws | Bolt | 128 per hit | 0.15 s wind-up, 1.4 s cycle, 14 energy | 0.45 | 40° | **Drain:** each hit takes 20 energy from the target; the attacker gets two thirds |
-| Spike Lance | Dart | 92 per hit | 0.12 s wind-up, 1.2 s cycle | 0.5 | 16° | Ignores 35% of armour. **Charge:** x0.9 from a standstill up to x1.5 driving straight in at full speed |
-| Lifter Forks | Yard Dog | 70 per hit | 0.2 s wind-up, 1.5 s cycle | 0.1 | 40° | Knockback 8. **Unbalance:** the target turns at half speed for 2 s |
+| Shock Claws | Bolt | 120 per hit | 0.15 s wind-up, 1.4 s cycle, 14 energy | 0.45 | 40° | **Drain:** each hit takes 20 energy from the target; the attacker gets two thirds |
+| Spike Lance | Dart | 86 per hit | 0.12 s wind-up, 1.2 s cycle | 0.5 | 16° | Ignores 35% of armour. **Charge:** x0.9 from a standstill up to x1.5 driving straight in at full speed |
+| Lifter Forks | Yard Dog | 98 per hit | 0.2 s wind-up, 1.5 s cycle | 0.1 | 40° | Knockback 8. **Unbalance:** the target turns at half speed for 2 s |
 | Sledge Hammer | Anvil | 102 per hit | 0.45 s wind-up, 1.8 s cycle | 0.45 | 36° | Knockback 7. **Interrupt:** cancels the target's wind-up (its cooldown still runs) and stops a boost under way |
-| Flip Wedge | IronCrusher, Bulwark | 64 per hit | 0.1 s wind-up, 1.6 s cycle | 0.08 | 70° | Knockback 9. **Expose:** for 1.5 s the target's next weapon hit lands as a rear hit (cutting and flames count as rear the whole time) |
-| Piston Ram | Riveter | 58 per hit | 0.2 s wind-up, 1.6 s cycle | 0.5 | 30° | Knockback 8. **Wall Slam:** a target that meets a wall at 1.2 m/s or more within 0.9 s takes 25% of the hit again |
-| Buzz Saw | RoboRage | 76 per second | Continuous, no energy | 0.08 | 30° | **Bite:** damage rises the longer it stays on the same robot, up to +40% after 1.5 s; any break starts over |
+| Flip Wedge | IronCrusher, Bulwark | 44 per hit | 0.1 s wind-up, 1.6 s cycle | 0.15 | 70° | Knockback 9. **Expose:** for 1.5 s the target's next weapon hit lands as a rear hit (cutting and flames count as rear the whole time) |
+| Piston Ram | Riveter | 60 per hit | 0.2 s wind-up, 1.6 s cycle | 0.5 | 30° | Knockback 8. **Wall Slam:** a target that meets a wall at 1.2 m/s or more within 0.9 s takes 25% of the hit again |
+| Buzz Saw | RoboRage | 51 per second | Continuous, no energy | 0.08 | 30° | **Bite:** damage rises the longer it stays on the same robot, up to +30% after 1.5 s; any break starts over |
 
 #### Add-on weapons (Secondary button)
 
-An add-on weapon is a smaller, auxiliary version: **42% of the weapon's damage and effect strength**, and it costs
-top speed by weight (Light 2%, Medium 4%, Heavy 6%). With two add-on weapons fitted, Secondary fires both.
+An add-on weapon is a smaller, auxiliary version: **35% of the weapon's damage and effect strength**, and it costs
+top speed by weight (Light 2%, Medium 4%, Heavy 6%). With two add-on weapons fitted, Secondary fires both
+(with one at each end, the end facing the opponent, section 7n).
+An add-on never uses the last of the energy a base weapon needs for its next strike (`Simulation.KeptBack`; only Bolt's claws use
+energy). Before this rule a flamethrower drank everything the claws live on, and Bolt lost most fights with one fitted.
+The reach below is the least a weapon has: on a robot whose model reaches further, it hits as far as the model does, and a
+weapon carried at the back hits behind the robot (section 7n).
 
 | Weapon | Class | Full damage | Rhythm | Reach past the front (m) | Arc | Effect (full) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Sledge Hammer | Heavy | 102 per hit | 0.45 s wind-up, 1.8 s cycle | 0.45 | 36° | Knockback 7. **Interrupt** (as the base hammer) |
-| Flamethrower | Medium | 58 per second | 18 energy/s (regen 15/s) | 2.0 | 30° | Burn 10/s for 2 s; ignores 20% of armour |
-| Chainsaw | Medium | 59 per second | No energy | 0.15 | 40° | Slows 30% (the only slowing weapon) |
-| Electric Shocker | Light | 78 per hit | 0.15 s wind-up, 2.0 s cycle, 25 energy | 0.4 | 40° | Stun 1.0 s (the only stunning weapon) |
-| Spinning Blade | Medium | 67 per second | No energy | 0.15 | 140° (the disc's front edge) | Repeated small knockback. **Gyro:** the carrier takes 40% less weapon knockback but turns 20% slower (not scaled down as an add-on) |
+| Flamethrower | Medium | 45 per second | 18 energy/s (regen 15/s) | 2.0 | 30° | Burn 10/s for 2 s; ignores 20% of armour |
+| Chainsaw | Medium | 37 per second | No energy | 0.15 | 40° | Slows 25% (the only slowing weapon) |
+| Electric Shocker | Light | 72 per hit | 0.15 s wind-up, 2.0 s cycle, 25 energy | 0.4 | 40° | Stun 1.0 s (the only stunning weapon) |
+| Spinning Blade | Medium | 48 per second | No energy | 0.15 | 140° (the disc's front edge) | Repeated small knockback. **Gyro:** the carrier takes 40% less weapon knockback but turns 20% slower (not scaled down as an add-on) |
 
 **Traits:** every weapon has one (`WeaponEffect`, strength in `WeaponDef.EffectStrength`, fixed parts in `SimConstants`).
 Each one names itself with a call-out when it goes off (WALL SLAM!, DRAINED!, EXPOSED!, ...), gold when it is yours and
@@ -649,27 +693,43 @@ reaches its health; then it breaks and falls off for the rest of the match.
 | Shield | Class | Covers | Soaks | Breaks after | Speed |
 | --- | --- | --- | --- | --- | --- |
 | Front Shield | Medium | Front | 65% | 1,300 | -4% |
-| Wrap Armour | Medium | Both sides and rear | 85% | 2,200 | -1% |
+| Wrap Armour | Medium | Both sides and rear | 95% | 2,600 | -1% |
 
 So a robot with a Front Shield hit from behind takes x1.5 damage with nothing soaked, while the same hit on its
 shielded front does x1.0 with 65% soaked: about four times less.
 
 **Add-on rules** (`GameData.ValidateAddOns`, checked by the server): at most 2; each within the robot's add-on capacity
-(Light < Medium < Heavy); no add-on twice. Any mix is allowed: two weapons, two shields, or one of each.
+(Light < Medium < Heavy) and with a model made for that robot (section 7n); no add-on twice. Any mix is allowed: two weapons, two shields, or one of each.
 
 **AI:** Normal and Hard bots sometimes go round to the target's side or rear (more often when it has a Front Shield).
 
-Balance targets and results (`Docs/balance/balance-report.md`, 213,600 AI fights, Normal and Hard AI in an even rotation):
-- Every add-on wins 45-57% against the others on the same robot (target 40-60%; no must-have).
-- Average fight lasts 68 s (target 60-120 s); every fight ends by knockout.
-- Roster win rates rise with tier but no tier is a guaranteed win: Common 45%, Uncommon 45-53%, Rare 52-56%, Epic 59% (before the December 2026 pass: 31-77%).
-- Robots of the same tier beat each other 40-60% of the time; no pairing of any tiers is outside 25-75%.
-- Damage lands 70% on fronts, 26% on sides and 4% on rears in AI play; human players should flank more.
+Balance targets and results (`Docs/balance/balance-report.md`, 30,400 AI fights on 23 Dec 2026, Normal and Hard AI in an even rotation):
+- **Robots without add-ons win between 48% and 53% against the roster** (target 40-60%). Each was tuned mostly through its own
+  weapon. The most lopsided pairings are Bulwark against Anvil
+  and RoboRage, Anvil and Bolt (31% each).
+- **The Flip Wedge was retuned on 23 Dec 2026.** Bulwark beat Anvil only 14% of the time: the hammer reaches 0.45 m and throws, the
+  wedge reached 0.08 m, so Bulwark landed 8 of its 17 swings a minute. It now reaches 0.15 m and hits for 44 instead of 64.
+  Tried and left out: a steadier Bulwark (it then beat everyone else), and bots saving the flip for the hammer's wind-up.
+- **Saws and blades were retuned on 23 Dec 2026.** Bots used to press their attack button afresh at every decision, letting go now
+  and then, and each time RoboRage's saw lost its bite. That hid how strong it was: with the button simply held, as any player
+  would, RoboRage won 89% of its fights even at three quarters of its damage. Bots past Easy now keep a saw or a blade running from just before it touches, and hold it while
+  it bites; the Buzz Saw went from 96 to 54 (now 51) per second (its bite from +40% to +30%), the Spinning Blade from 60 to 48 and the
+  Chainsaw from 43 to 40 (now 37).
+- Add-ons against the others on the same robot (target 40-60%, no must-have): Chainsaw 60%, Spinning Blade 58%, Flamethrower 57%,
+  Electric Shocker 50%, Sledge Hammer 44%, Front Shield 44%, Wrap Armour 37% (alone; see the pairs).
+- **Pairs** (`Docs/balance/pairs-report.md`, `BalanceSim 2 --pairs`): Wrap Armour is in the three strongest. The weakest are those that
+  send a weapon to the robot's back: bots hardly ever land a hit with it. More damage for rear weapons was tried, up to double,
+  and changed nothing, so there is no such rule.
+- Average fight lasts 73 s (target 60-120 s); every fight ends by knockout.
+- Damage lands 72% on fronts, 18% on sides and 9% on rears in AI play; human players should flank more.
 
-**Known limits:** AI fights are close to damage races, so small number changes swing single matchups (Anvil against
-Riveter stays the hardest at 25%). Human playtests in Phase 2 decide final numbers.
+**Known limits:** AI fights are close to damage races, so small number changes swing single matchups. Human playtests in Phase 2 decide final numbers.
 
 ### 5. Arenas and hazards
+
+**Where robots start.** A duel starts on the painted pads, player on red, rival straight across on blue: 7.28 m either side of the
+middle (west and east) in Scrap Yard and Furnace Pit, 8 m (south and north) in the Cage; Substation has no pads, 6 m south and
+north. Training and trials keep the dummy at its post 6 m north, with room all round it: the dodge courses are laid out for it.
 
 | Arena | Hazards | Cycle (idle / warning / active) | Damage |
 | --- | --- | --- | --- |
@@ -681,7 +741,7 @@ Riveter stays the hardest at 25%). Human playtests in Phase 2 decide final numbe
 | | Four floor grids (3.2 m square) in the corners, live in diagonal pairs (north-east with south-west, 4 s later the other two) | 5.5 s / 1.2 s / 1.3 s | 100 per second, a throw off the grid and a jolt |
 | | The coil, a round plate 3 m across in the middle | 9 s / 1.5 s / 1 s | 110 per second, a harder throw and a jolt |
 | Championship Cage | Two hammers on swing arms over round plates (3 m across) by the east and west walls, slamming in turn about 3.4 s apart | 5.3 s / 1.2 s / 0.35 s | 220 per second (about 75 a slam), a throw off the plate and a 0.5 s daze |
-| | The pit, 4.4 m across in the middle: shut, then opens 45 s into the fight (3 s warning) and stays open | once | A robot that falls in is out at once |
+| | The pit, 4.4 m square in the middle: shut, then opens 45 s into the fight (3 s warning) and stays open | once | A robot that falls in is out at once |
 
 **Electric floor (Substation, 13 Dec 2026).** A live grid or the coil hurts, throws the robot off it and jolts it still for
 0.6 s, once a discharge: after a jolt the robot cannot be stunned again (by the floor or a weapon) until the discharge is
@@ -711,32 +771,24 @@ walls, and bots measure their distance to the nearest of the eight. Wreck pieces
 sound follow the same walls. The Substation and the Cage stay square. `OctagonTests`.
 
 **The owner's venues (16 Dec 2026).** Scrap Yard and Furnace Pit are now the owner's finished arenas
-(`Industrial/Industrial/<Name>/<Name>.blend`): floor, octagon walls, stands, crowd, floodlights and the logo, with the owner's
+(`ArtSource/OwnerArtPacks/Arenas/models/<Name>/<Name>.blend`): floor, octagon walls, stands, crowd, floodlights and the logo, with the owner's
 own textures and materials. The owner built them to the game's hazard layout, so the game drives their moving parts: the edge
 spikes (sunk in the floor as modelled) peek out in the warning and stab up when live, Scrap Yard's six saws rise out of their
 slots and spin, and Furnace Pit's grates rattle in the warning and swing open on their hinges while the flames come up
-through them. The hazard glow is drawn over the floor as before (along the eight walls for the spikes). The kit below still
-builds the Substation, the Cage and the brawl arenas, and Scrap Yard and Furnace Pit if their venue is ever missing.
+through them. The hazard glow is drawn over the floor as before (along the eight walls for the spikes). Since 21 Dec 2026
+all seven arenas are the owner's (Appendix H); the arena kit that stood in for them was removed on 22 Dec 2026.
 
-**Look (from the owner's arena pictures).** Each other arena is assembled in game from the arena kit around this exact hazard layout, so the art always matches the rules:
+| Arena | Light |
+| --- | --- |
+| Scrap Yard | Cool night light with blue fill |
+| Furnace Pit, the Foundry | Warm light with orange furnace glow |
+| Substation | Cold teal night with cyan light at the pylons; arcs jump between their terminals every few seconds, and down into the coil when it fires |
+| Championship Cage | Dark arena with blue light; four flame jets on the far wall (a sweep every 9-15 s, all at once as the pit opens and on a pit knockout) |
 
-| Arena | Based on | Perimeter and props | Light |
-| --- | --- | --- | --- |
-| Scrap Yard | Freight Night | Chain-link barriers with a red top rail and blue LED strip, stacked shipping containers, floodlight towers | Cool night light with blue fill |
-| Furnace Pit | Foundry | Yellow-and-black hazard walls with red post lights, two glowing furnaces, floodlight towers | Warm light with orange furnace glow |
-| Substation | Freight Night's kit | Power pylons in the far corners with glowing terminals (arcs jump between them every few seconds, and down into the coil when it fires), transformers by the side walls, floodlight towers | Cold teal night with cyan pylon light |
-| Championship Cage | The championship picture | Truss towers with red bases at the corners and on the far wall, blue spotlights with light beams, four flame jets on the far wall (a sweep every 9-15 s, all at once as the pit opens and on a pit knockout), red and blue corner squares | Dark arena with blue light |
-
-All share a worn steel floor (5 m tiles), the logo painted at the centre (not in the Substation or the Cage, where the coil and the pit are) and stands with the crowd from the pictures.
-The Substation's grids are copper bars on dark steel in a yellow-and-black frame, and the coil is copper rings round a boss in a
-striped rim: in the warning their bars crackle on and off with stray sparks, live they blaze white-cyan with arcs jumping across
-them, a flash of light and a zap.
-Hazards read the same everywhere: the striped floor flashes yellow during the 1 s warning and glows red while active.
-Edge spikes rise from a ring of spike blocks, floor blades are saws that rise out of three pits per strip and spin, and
-flame vents are grates that glow and pour fire. The Cage's hammers are steel heads on yellow swing arms hinged at the side
-walls: in the warning the arm winds back and shakes, then it slams onto the striped plate (shockwave, dust, sparks, a camera
-shake). The pit is a hole in the floor with a striped rim, covered by two steel doors that slide apart under the floor; open,
-it shows a deep shaft with a red light ring.
+Hazards read the same everywhere: the floor flashes yellow during the 1 s warning and glows red while active. The
+Substation's grids and coil crackle on and off with stray sparks in the warning; live, they blaze white-cyan with arcs jumping
+across them, a flash of light and a zap. The Cage's hammers wind back and shake in the warning, then slam onto their plates
+(shockwave, dust, sparks, a camera shake), and its pit is covered by two steel doors that slide apart.
 
 ### 6. Persistent damage and repair
 
@@ -839,7 +891,7 @@ several robots, since only one robot fights at a time.
 strongest copy owned (highest tier, then level); an empty slot gets a weapon when the robot carries no add-on weapon, otherwise a
 shield when it has none, otherwise another weapon. Only what the robot can carry, never two of a kind, and never a second shield
 of its own choosing. It does not go by power rating. In bot fights between add-on sets of the same robot (5 Dec 2026; every pair against
-a panel of five sets, both corners, eight seeds), the two shields together, which have the highest power rating on every robot,
+a panel of five sets, both corners, eight seeds), the two shields together, which then had the highest power rating on every robot,
 came last of all pairs on six of the eight robots (20-29% won) while the best pair won 78-98%; and the best weapon changes
 from robot to robot. So which kinds to carry stays the player's choice.
 
@@ -888,7 +940,10 @@ rising tone. The tally counts combos and the best chain (Fight stats). Numbers a
 
 **Victory poses** (`Cosmetics.Poses`, the paint shop's Victory tab): salute (three flourishes of the base weapon), spin (two
 turns on the spot), hop (two hops) and rear up (nose in the air, then a slam). The winner plays theirs for 2.4 s before the
-results (a tap skips it) and then stands high on the screen above the results panel. Not after a forfeit or in training.
+results (a tap skips it) and then stands high on the screen above the results panel. The camera picks a side with no
+other robot in the way, and looks higher when a weapon is held up, so nothing stands behind VICTORY or DEFEAT. The Scrap Yard and
+the Furnace Pit have no stands behind the fight camera (towards -z), so the pose, the finishing moves and the showdown are
+filmed away from that side where they can be (`ArenaView.Bare`). Not after a forfeit or in training.
 Poses cross the wire with the paint; each rival style has its own.
 
 **Move the buttons** (Settings > Controls). The fight's attack, add-on and boost buttons can be dragged where the thumbs
@@ -906,8 +961,8 @@ every other bot a step easier when that would be Hard.
 **The Scrapheap**, the rumble's own arena: 28 × 28 m (the duel arenas are 20 × 20), two spinning-blade strips and two flame
 vents on the diagonals, no robot ever starting or landing on a hazard.
 
-**Drop-ins.** The player and the first rival start at the centre line. The other four come in one every **12 s** (0:12, 0:24,
-0:36, 0:48), each at the free spot furthest from everyone and clear of hazards and pits, shown on the floor 3 s before it
+**Drop-ins.** The player and the first rival start at the centre line. The other four come in one every **9 s** (0:09, 0:18,
+0:27, 0:36), each at the free spot furthest from everyone and clear of hazards and pits, shown on the floor 3 s before it
 lands. With one robot or none left in the arena, the next one comes within 3 s.
 
 **Out.** A robot is out when destroyed or when it is driven over a pit. The pits open along every wall from **80 s** (never
@@ -916,6 +971,7 @@ leaving a floor of 14.4 × 14.4 m with every hazard still on solid ground (wider
 going out is the knockout of the last robot that hurt it in the 6 s before (fire and wall slams count).
 
 **Keeping it fair to the robots that started early** (without these the late arrivals won far more than their share):
+- the two that open the rumble start with **15%** more health (the mode's card says so);
 - a knockout repairs its scorer by **50%** of its full health;
 - each drop-in repairs every robot already fighting by **30%**;
 - a robot unhurt for 3 s patches itself up by 1.5% a second, up to 80%, until the pits open;
@@ -954,11 +1010,13 @@ screen are stacked downward from below the HUD's frames.
 A drop-in landing out of the picture gets an arrow at the screen's edge pointing the way to it, in the robot's corner colour
 ("DROP-IN", or "YOU LAND" for the player's own), as long as the spot is shown (`NameTags.Pointers`).
 
-**Balance** (`DotNet/BalanceSim N --rumble`, Docs/balance/rumble-report.md, 1,200 bot rumbles of 3 to 8 robots): six-robot
-rumbles last 166 s on average and 89% end by knockout. Still open (Backlog): the starting pair wins 13–14% against a fair 20%
-and the last ones in a little more than their share; Bulwark (1.42 of its share) and IronCrusher (1.32) are strong and
-RoboRage (0.58) and Yard Dog (0.60) weak in a crowd; eight-robot rumbles run out of time 39% of the time. The player always
-starts, so for them the order matters least.
+**Balance** (`DotNet/BalanceSim N --rumble`, Docs/balance/rumble-report.md, 6,000 bot rumbles of 3 to 8 robots, 23 Dec 2026):
+six-robot rumbles last 173 s on average and 84% end by knockout. The starting pair, which the player is always in, wins 20% and 19%
+against a fair 20% (13 to 14% before drop-ins came every 9 s instead of 12 and the openers got their 15%). The last ones in still win a little more than their
+share. **Crowd numbers** (`RobotDef.CrowdDamage`, Scrap Rumble only): the share of every hit a robot takes, because a crowd suits some
+far better than a duel. RoboRage 77%, Yard Dog 90%, Riveter 97%, Bulwark and IronCrusher 120%, the others 100%. With them every robot
+wins 0.97 to 1.09 of its fair share; before, RoboRage won 0.46 and IronCrusher 1.32. The mode's card tells the player
+that crowd specialists take bigger hits, and `RumbleTests` plays 480 rumbles to keep it so.
 
 ### 6i. King of the Hill
 
@@ -1140,6 +1198,44 @@ No randomness: the same moves get the same strikes (`SparringTests`: the tell co
 a hit back punishes, a front shield blocks, it turns slower than a robot, a drill replays the same). The still dummy behaves
 exactly as before. Analytics: the mode is `Sparring`.
 
+### 6o. Team Brawl
+
+Built 22 Dec 2026, against bots (Mode select ▸ Brawls ▸ Team Brawl). **Three against three** in the Scrapheap: the player and two
+named rivals in warm colours (red, orange, yellow) against three others in cold ones (blue, cyan, violet), all built to the
+player's power, starting side by side at each end. The rules are in the shared simulation (`Combat.TeamBrawl`, `TeamRules`),
+built on the rumble's rules with no drop-ins, no pits and no repairs from resting, so a fight replays exactly. Nobody can hurt a team-mate.
+
+**Down, not out.** A wrecked robot lies where it fell, smoking and solid, and does nothing. A team-mate within **3.2 m** gets it
+running again in **3 seconds** (2 with both of them there), at **half health** with its shields half mended. While an opponent is
+inside the ring too the work stands still; with nobody there it is lost at half the speed it was done. Each robot can be rescued
+**twice**; the wreck after that is for good. A knockout still mends 15% of the robot that scored it.
+
+**The result.** A team with nobody running has lost at once, with the Final Blow if the player's team did it and the player is
+running. At **3:00** the team with more robots running wins, then the one with more health left, then more damage done.
+A player who is out for good spectates (their own team first); leaving then counts as a loss.
+
+**Bots** send the nearest free team-mate to a wreck while the others fight, drive an opponent out of the ring first, finish a
+rescue that is nearly done whatever happens, and go for opponents standing by a wreck. Easy ones only go when nobody is close.
+The player's team-mates are never Easy.
+
+**In the fight:** a ring in its colour round each robot that is down, a gold band filling it as the rescue goes on, flashing red
+while it is fought over; both teams on a board under the clock (health, DOWN or OUT) and how many run on each side; an arrow
+marked RESCUE to a team-mate out of the picture; a line in the middle while the player rescues or waits to be rescued.
+**Results:** how it went, knockouts and rescues, and both teams with theirs beside the banner.
+
+The victory pose is struck by the player if running, else by the best team-mate still running. In every mode the pose's and
+finishing moves' cameras stay inside the arena's walls, going up instead of out (`CameraRig.Cinematic`, `room`).
+
+**Rewards** (tuning keys `team.win_coins`, `loss_coins`, `knockout_coins`, `rescue_coins`, `fight_seconds`): a win pays **65** coins, a
+loss 20, plus **5** a knockout (up to 5) and **8** a rescue (up to 3). XP as Quick Match, **no lasting damage**, no first-win
+doubling, no streak. Missions, mastery, the weekend events and the spotlight brawl (7g) count it, a win counts as a brawl won
+for flair, and the save keeps Team Brawls played and won and team-mates rescued.
+
+`TeamBrawlTests`: the line-up, going down and being rescued, a contested and an abandoned rescue, two rescuers, the last wreck,
+winning, losing, time-up, leaving and the pay; and bots against bots, 80 fights a skill: the player's end won 46, 47 and 41
+(Easy, Normal, Hard), fights averaged 2:25, 1:53 and 1:28, about two robots were rescued a fight, and about 30 to 45 of the
+80 were won by a team that had been behind.
+
 ### 7. Upgrades
 
 | Tier | Max level | Level 1 cost (coins) | Cost to max (coins) | Time to max for an engaged player |
@@ -1203,8 +1299,8 @@ the backend checks ranks against the save, an altered client could show a badge 
 ### 7c. Flair: underglows, trails and flags
 
 Built 13 Dec 2026 (`Progression.Flair`; Garage ▸ Paint ▸ Flair). Two more parts of a robot's paint job, seen by everyone in
-every fight, online too (they cross the wire with the paint; protocol version 11): an **underglow**, a soft oblong of
-coloured light on the floor under the robot that breathes a little and goes out when it is wrecked, and a **trail**, left
+every fight, online too (they cross the wire with the paint; protocol version 11): an **underglow**, a thin soft rim of
+coloured light on the floor round the robot that breathes a little and goes out when it is wrecked, and a **trail**, left
 behind only while the robot drives at more than about half its top speed. Like all the paint they change nothing in a fight.
 Unlike the rest of the paint they are **earned, never sold**: two are free and each of the others has a goal, so there is
 always a next one to work toward.
@@ -1215,14 +1311,15 @@ always a next one to work toward.
 | Lime | level 3 | Sparks | level 5 |
 | Violet | 10 wins | Steam | 25 wins |
 | Magenta | 5 achievements | Neon (in the underglow's colour, else gold) | mastery rank 5 with any robot |
-| Ember | 1st in 3 brawls (Rumble, Hill, Push Out, Meltdown) | Embers | 1st in 8 brawls |
+| Ember | 1st in 3 brawls (Rumble, Hill, Team, Push Out, Meltdown) | Embers | 1st in 8 brawls |
 | Ice White | mastery rank 3 with any robot | Stardust | 10 achievements |
 | Teal | 12 Circuit stars | Flames | 3 Titans beaten in Boss Brawl |
 | Gold | 1 Titan beaten in Boss Brawl | | |
 
 Corner red and blue are not underglows: they tell the robots apart. Every colour is drawn about as bright as the next, so a
 pale one does not wash out the floor. A newly earned piece is announced in the menus ("New flair: Violet underglow!"), once.
-About one bot in three wears an underglow and one in three a trail, so players see what can be earned. Trails have their own
+About one bot in three wears a trail, so players see what can be earned; bots never wear an underglow (since 24 Dec 2026), as
+round a rival it was taken for a power-up. Trails have their own
 particles (up to 150, fewer on Low and Medium), so they never take a hit's sparks away. Verified by `FlairTests`.
 
 **Flags** (14 Dec 2026; Garage ▸ Paint ▸ Flag; protocol version 14). A third piece of flair: a flag on a short steel mast
@@ -1343,13 +1440,13 @@ Today's column is lit and plays: **Challenge** and **Brawl** (the spotlight braw
 the calendar's rules along the bottom. The calendar's own icon (`Icon_calendar`) is drawn by `make_menu_icons.py` in the
 style of the other icons (bolted steel, hazard stripes, grime).
 
-**The spotlight brawl:** each UTC day one of the four brawls (Scrap Rumble, King of the Hill, Push Out, Meltdown) is in
-the spotlight and pays **half again** its coins (`calendar.spotlight_percent`, 50): each of the four once every four days in
+**The spotlight brawl:** each UTC day one of the five brawls (Scrap Rumble, King of the Hill, Push Out, Meltdown, Team Brawl) is in
+the spotlight and pays **half again** its coins (`calendar.spotlight_percent`, 50): each of the five once every five days in
 a shuffled order, never the same two days running. Only a bonus: nothing is lost by missing a day, and every brawl pays
 as usual. Choose a mode's Brawls card names today's spotlight; on the Brawls page the spotlight brawl's card says so; the
 results show "Spotlight +27" among the extras.
 
-`CalendarTests`: the spotlight is always a brawl and never the same two days running, each brawl once in every four days,
+`CalendarTests`: the spotlight is always a brawl and never the same two days running, each brawl once in every five days,
 the bonus (half again, rounded, nothing on nothing), weeks starting on Monday together with the Gauntlet and a new Titan,
 and the seven days ahead.
 
@@ -1402,9 +1499,10 @@ and back, Choose a mode, a dialog, the inbox's long list scrolling, and Start pa
 
 ### 7j. Skill trials
 
-Built 14 Dec 2026 (`Core.Progression.Trials`, `TrialRun`, `UI.Screens.TrialsScreen`); the dodge course added 17 Dec 2026.
+Built 14 Dec 2026 (`Core.Progression.Trials`, `TrialRun`, `UI.Screens.TrialsScreen`); the dodge course added 17 Dec 2026, two
+more on 23 Dec 2026.
 Short drills against the training dummy, each teaching one thing the fights reward, with something to aim for: a score, a
-personal best, and bronze, silver and gold. Reached from **Choose a mode** (top left, "Trials n/4", across from the
+personal best, and bronze, silver and gold. Reached from **Choose a mode** (top left, "Trials n/7", across from the
 Calendar) and from **Practice** ("Skill trials", under the opponents).
 
 | Trial | Time | The dummy | Counts | Bronze / silver / gold |
@@ -1412,17 +1510,17 @@ Calendar) and from **Practice** ("Skill trials", under the opponents).
 | Dodge | 45 s | strikes back | strikes that miss (a shield taking one is no dodge) | 5 / 10 / 14 |
 | Hit back | 45 s | strikes back | hits within 1.2 s of a dodge (the sparring dummy's punish) | 2 / 4 / 6 |
 | Damage race | 30 s | stands still | damage dealt | half, three quarters, and 95% of the Hard bot's |
-| Dodge course | 45 s, less 3 s a hit | strikes back | gates reached | half, three quarters and all of a plain driver's |
+| Dodge courses (Scrap Yard, Furnace, Substation) | 45 s, less 3 s a hit | strikes back | gates reached | half, three quarters and all of a plain driver's |
 
 - **Fair targets.** The dummy, the arena and the rules are the same for everyone (the first robot, bare, in the Scrap
-  Yard). The Dodge and Hit back targets come from a scripted perfect player: the dummy throws 18 or 19 strikes in 45 s and
+  Yard; the Furnace and Substation courses in theirs). The Dodge and Hit back targets come from a scripted perfect player: the dummy throws 18 or 19 strikes in 45 s and
   all can be dodged with any robot; hitting back after each managed 6 to 19 depending on the robot, so gold (6) is in
   reach of all of them. A trial where the robot decided the result (getting behind the dummy: 0 for the Juggernauts, 19
   for Dart) was tried and dropped.
 - **The damage race is set for your robot.** Its targets come from the Hard bot driving the player's own robot, as fitted,
   against the same dummy for the same 30 s in the simulation alone, averaged over 5 runs (one run varies a lot: Bulwark
   540 to 1,440). Worked out once for each robot build and kept. A worn robot gets the same targets as a repaired one.
-- **The dodge course** (`Combat.DodgeCourse`, `CourseView`). Eight gates on the Scrap Yard floor, driven through in
+- **The dodge courses** (`Combat.DodgeCourse`, `CourseView`). The first, in the Scrap Yard: eight gates on the Scrap Yard floor, driven through in
   turn, lap after lap: the south-west corner (in the edge spikes' band), over the west floor blades, then three gates in
   the dummy's face (past its left, straight in front, past its right), over the east blades, the south-east corner and the
   south wall (both in the spike band). About 36 m a lap. Each gate is a hazard-yellow ring with four notches; the next one
@@ -1434,13 +1532,27 @@ Calendar) and from **Practice** ("Skill trials", under the opponents).
   readies, so the skill is reading them: wait a moment or go round. The panel shows "Gates: 23 · hits 2 (-6 s)" ("no hits" until the first); the
   reach fan and the dummy's hit zones are hidden here. **Targets** are set for the player's robot as fitted, from a plain
   driver (`DodgeCourse.Drive`: full speed at the next gate, boosting on the straights, never waiting) in the simulation
-  alone, one run (nothing is random): from 29 gates (Anvil) to 45 (Dart) bare. Gold is that driver's score; a driver who
-  waits for the blades and spikes gets 10 to 30% further with most robots (`CourseTests`), so gold is in reach of a
-  careful player with any robot. Built because the sparring dummy alone barely threatens a robot that keeps moving (its
+  alone, the average of six runs that set off 0.7 s apart: one run depended on luck, up to a third more or fewer gates for the
+  same robot. Gold is that driver's average; the same driver, waiting now and then for a hazard, gets 15 to 42% further on every course, with
+  a light robot or a heavy one (`CourseTests`), so gold is in reach of a careful player with any robot. Built because the sparring dummy alone barely threatens a robot that keeps moving (its
   weapons reach 1.3 to 1.9 m): tried first with pads to hold in its reach, which a plain driver beat by simply taking
   the hits, so the timing moved to the hazards, which warn and can always be waited out.
+- **The Furnace course** (eight gates, about 43 m a lap) runs clockwise over all four flame vents, which fire in turn, by the west and east walls, the dummy's face and the middle. **The Substation course** (nine gates, about 57 m) crosses the four floor grids and
+  the coil; every gate but the coil's stands on safe floor, so there is somewhere to stop until the floor is dead (with the
+  gates on the grids themselves, waiting only got the robot hurt).
+- **The screen** has two tabs, Drills (three cards) and Dodge courses (four), with how many golds are won on each. A course's card
+  shows its plan, drawn from the arena and the gates themselves (`UI.CoursePlan`): the floor, its hazards and the way round.
+- **The Cage course** (23 Dec 2026; ten gates, about 48 m) is a figure of eight through both hammers, crossing twice a lap over the pit's
+  doors, which stay shut for the 45 seconds a course can last. The hammers' blows are short, so timing them gains less than on the
+  other courses (about 8 to 10%) and gold asks for 95% of the plain driver's average instead of all of it.
+- **The ghost** (`Combat.CourseGhost`, `GhostView`, 23 Dec 2026). A see-through copy of the player's robot drives the course beside it: that
+  robot's best run (blue), or the gold pace (gold) until it has one, the slowest of the runs behind the targets that still wins gold. It touches nothing
+  and fades out close to the player's robot. It is timed by the clock used, hits counted, so being level with it is being
+  level on the score: a hit sends it three seconds ahead, and it waits where it was hit itself. Each gate says how far ahead or
+  behind the player is, and the panel says who is raced. The switch is under the course cards. Each robot has its own ghost on each course; the profile
+  keeps the last eight (about 2.5 KB each), and damaged ones are dropped on loading.
 - **Medals pay once each**, the first time they are won: bronze +50 coins, silver +100 coins, gold +2 Power Cells (a
-  jump straight to gold pays all three). 12 medals, 600 coins and 8 Power Cells in all. Nothing to buy, no energy, no
+  jump straight to gold pays all three). 21 medals, 1,050 coins and 14 Power Cells in all. Nothing to buy, no energy, no
   limit: a trial can be played again any time for a better best.
 - **In the fight**, the training panel becomes the trial's: time left, the score, the three medals lighting up as they
   are reached, and what to do. The fight clock counts down the trial's time. At zero ("Time!") the fight stops (a strike
@@ -1449,8 +1561,8 @@ Calendar) and from **Practice** ("Skill trials", under the opponents).
   **Home**. Leaving from the pause menu records nothing.
 - Saved in the profile (`Trials`: each trial's best score and best medal); analytics `trial_end` (trial, robot, score,
   medal, new medals).
-- Checked with `-trials` (autoplay plays each trial in turn with the Hard bot driving and logs the score, targets, medal
-  and pay) and in the screen tour (`screen_trials`, `screen_trials_some`, `screen_trial_result_gold`,
+- Checked with `-trials` or `-trial <id>` (autoplay plays each trial in turn, or that one; with `-samerobot` it keeps its robot and races its own ghost; with the Hard bot driving and logs the score, targets, medal
+  and pay) and in the screen tour (`screen_trials`, `screen_trials_courses`, `screen_trials_some`, `screen_trial_result_gold`,
   `screen_trial_result_none`, `screen_practice_trials`).
 
 ### 7k. Weekend events
@@ -1481,7 +1593,7 @@ to look forward to at the end of each week, played in whatever mode the player l
   flag).
 - **Trying it on a weekday:** the Developer tab's clock (Clock: skip a day, on the developer profile only), or autoplay's
   `-days n`, which runs the game's clock n days ahead for the whole run (`-quickmatch -days 2` on a Thursday plays
-  Saturday's event and shows the points on the results). The screen tour (`-screensshot`) moves the clock itself and
+  Saturday's event and shows the points on the results). The screen tour (`-screensshot`; `-only trial,mode_` takes just the pictures whose names contain one of those) moves the clock itself and
   photographs a Wednesday with the next event (`screen_weekend_soon`), a Saturday three goals in (`screen_home_weekend`,
   `screen_weekend_live`, `screen_calendar_weekend`) and a Sunday with every goal and the flag won (`screen_weekend_done`),
   then puts the clock back.
@@ -1504,6 +1616,8 @@ the robot bodies, name tags, King of the Hill bars, kill feed and results standi
 | You | red | red (unchanged: the HUD frame and the gate stay yours) |
 | Opponent, then the brawl's others | blue, yellow, green, purple, cyan, pink, light grey | blue, yellow, sky blue, reddish purple, bluish green, white, steel grey |
 | Boss Brawl crew (the Titan blue) | orange, yellow, pink | orange, yellow, reddish purple |
+| Team Brawl: your two team-mates | orange, yellow | orange, yellow |
+| Team Brawl: the other three | blue, cyan, violet | blue, sky blue, bluish green |
 
 The others are Okabe and Ito's colours, a set made for colour-blind readers. Orange, their eighth, came too near the
 player's red for a deutan and was swapped for steel grey. `Tools/colour_check.py` shows each set as a protan, a deutan and a
@@ -1516,6 +1630,9 @@ tritan sees it (Machado, Oliveira and Fernandes 2009, full strength) and measure
 | Deutan | 8.8 (cyan, pink) | 16.7 | 37.0 |
 | Tritan | 12.2 (green, cyan) | 16.1 | 64.5 |
 
+A Team Brawl's six on their own: at least 16.1 apart in the colour-blind set (4.3 in the standard one, blue and violet to a protan), and
+your red at least 22.1 from the rest.
+
 Beside the setting, a row of eight swatches shows the colours it gives, the player's first. Hazards already differ by shape
 as well as colour (Appendix C, section 3). Checked with autoplay's `-colourblind` (the setting on for that run only, the saved one
 untouched) in a Scrap Rumble, a Boss Brawl and the screen tour (`screen_settings_access`).
@@ -1524,7 +1641,7 @@ untouched) in a Scrap Rumble, a Boss Brawl and the screen tour (`screen_settings
 
 Built 17 Dec 2026 (`Flair.Horns`, `Customisation.HornId`; Garage ▸ Paint ▸ Victory). A fourth piece of flair, and the first
 that is heard: the robot's horn sounds when it wins (0.45 s into its victory pose, once the arena's own horn has died away;
-on the Rumble podium, the winner's) and at each knockout it scores in a brawl (Scrap Rumble, Hill, Push Out, Meltdown, Boss
+on the Rumble podium, the winner's) and at each knockout it scores in a brawl (Scrap Rumble, Hill, Team Brawl, Push Out, Meltdown, Boss
 Brawl; panned to where it happened, and never two at once, so a busy brawl does not turn into a traffic jam). Opponents hear
 it, online too: it crosses the wire with the paint (protocol version 16). Every robot has the klaxon from the start, old saves
 included; "None" keeps the robot quiet.
@@ -1557,6 +1674,48 @@ recordings. Run it to remake `Resources/Audio/horn_<id>.wav`; it prints each hor
 tail) and level.
 `FlairTests` cover the horns' needs, the klaxon for everyone, the wire (a horn past the list is refused) and the bots' horns;
 `CollectionTests` the seventh set.
+
+### 7n. The owner's weapon and shield models
+
+Since 22 Dec 2026 every add-on in the game is a model the owner made for one robot (51 models,
+`ArtSource/OwnerArtPacks/Weapons`), used exactly as supplied. **A robot can only carry an add-on it has a model for.**
+
+| Robot | Hammer | Flamethrower | Chainsaw | Shocker | Blade | Front Shield | Wrap Armour |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bulwark, IronCrusher, Riveter | yes | yes | yes | yes | yes | yes | yes |
+| Bolt | yes | yes | yes | **no** | yes | yes | yes |
+| Dart, Yard Dog | **no** | yes | yes | yes | yes | yes | yes |
+| Anvil | **no** | yes | **no** | yes | yes | yes | yes |
+| RoboRage | **no** | yes | **no** | yes | **no** | yes | yes |
+
+- **The rule** is `RobotDef.CanMount` (`Fittings.Has`), so it holds in the garage, for bots, Equip best, the market and online.
+  An add-on an old save has on such a robot comes off and stays in the inventory.
+- **Five combinations do not exist, by the owner's choice** (22 Dec 2026): Anvil's Chainsaw and Sledge Hammer, Bolt's Electric Shocker,
+  RoboRage's Chainsaw and Spinning Blade. The add-on picker leaves them out. The hammer is too heavy for Dart, RoboRage and
+  Yard Dog; the picker shows it and says so.
+- **Where each goes** follows the owner's layouts, alone and in every pair (`Core/Runtime/Data/FittingTable.cs`, written by
+  `ArtSource/tools/make_fittings.py`; never edit it by hand).
+- **Weapons at the back hit behind the robot,** and are add-ons like any other: a slot, a tier, the Secondary button. The garage
+  says "Rear: hits behind" and turns the robot to show it when it is fitted, aim help leaves them alone and practice draws their reach behind.
+- **One at each end:** Secondary fires the end the nearest opponent is at (both, if both have somebody in reach), so the other
+  does not spend energy on thin air.
+- **Bots** keep their tail on an opponent that has got behind them, or that comes after them when they break off. They do not
+  turn round just to use the weapon: hits from behind do 50% more, and in trials that lost them most fights.
+- **Reach:** a weapon hits at least as far as its model reaches; a flamethrower keeps its own range.
+- **Two flamethrowers:** Anvil and RoboRage carry the front one alone or with Wrap Armour, otherwise the rear one. Yard Dog has
+  a second one for use with the chainsaw.
+- **Anvil** swings the longer hammer supplied with its add-ons whenever it has one on. **Bolt's** claws are hidden behind its
+  Front Shield and come back if the shield breaks.
+- **Looks:** the models take the robot's paint and wear. The tier shows in the menus only, no longer on the model.
+- **Knocked out means no power** (`RobotView._life`): a raised hammer sinks onto whatever is under it, discs coast to a stop. A
+  team-mate's rescue brings them back.
+- **The chainsaw's chain runs round its bar:** ticking over all the time (0.6 m/s) and fast while it cuts (1.6 m/s). It runs down and
+  stops when the robot is knocked out, stunned or without power. Every link travels, so the teeth turn over the nose of the
+  bar. `saw_chain.py` numbers the owner's links without reshaping them, `Robot.shader` (`_CHAIN`) carries them round and
+  `SawChain.cs` sets the speed.
+
+`FittingTests` cover the table, the reach, the rear weapons and old saves. Check sheets: `-autoplay -fitshot <robot id>`,
+and `-autoplay -sawshot` for the running chains (`-sawshot far`: as seen from far away) (Appendix H).
 
 ### 8. Rewards and economy
 
@@ -1634,11 +1793,21 @@ Every transaction has a unique id, and applying the same id twice does nothing (
 
 ### 9. Fusion (MVP)
 
+The Crafting screen lists every add-on owned (ready to fuse, copies still needed, or at the max tier) and shows all six tiers in a
+row, Common to Mythic, with where the add-on is, what the next fusion gives and which tier is the last. A Mythic says it is finished;
+the inventory marks it "Max" too.
+
 Deterministic: two identical items plus materials give one item of the next tier. The confirm screen lists exactly what is consumed and produced. Equipped or locked items cannot be consumed. Chance-based fusion is post-launch and switchable by region.
 
 ### 10. Matchmaking
 
-- Power rating from robot stats, condition, armour and weapon damage per second (a damaged robot rates lower).
+- **Power rating** (`PowerRating`): counted in robot levels, 95 points each, from 2,700 for a bare robot at level 1. What wear, each
+  add-on, its tier, pairs of add-ons and each robot are worth was fitted from 120,000 bot fights between random loadouts
+  (`BalanceSim 120 --power --fit`, 23 Dec 2026); run it again after a balance change. It used to add up health and damage on
+  paper, which counted steady damage and shields far too much: against the bots Quick Match built for them, RoboRage won 7% and
+  Dart 79%. Now every robot wins 50% to 58%. Each of the 21 pairs of add-ons has its own worth together (flames and a chainsaw
+  4.5 levels less than one and one, a hammer and a front shield nothing less): pairs win 46% to 65%, where a
+  common allowance for any two weapons left 34% to 78% (`BalanceSim 50 --power`, Docs/balance/power-report.md; `MetaTests` keeps both so).
 - Skill rating: Elo (K = 32) for now; Glicko-2 before Ranked mode.
 - Allowed gaps widen with waiting: skill 100 + 25 per second, power 10% + 2% per second.
 - Same region first; any region after 12 s.
@@ -1782,14 +1951,84 @@ First Fight, test drives and the crowd modes are single fights.
 | Friend limit | 200; up to 50 pending outgoing requests |
 | Request privacy | Everyone / Friends of friends (Facebook and Play Games links also count) / Nobody |
 | Blocking | Ends friendship and pending requests both ways; blocked players see only "not allowed" |
-| Account links | Google Play Games and Facebook; the last remaining sign-in cannot be unlinked |
-| Link conflict | Player chooses which account's progress to keep; the other account keeps its other sign-ins |
+| Account | Facebook login or guest (below); Google Play Games later |
+| Two different saves | The player sees both and chooses which to keep; nothing is replaced without a confirmation |
 | Room code | 6 characters with no I, O, 0 or 1; invites expire after 60 s |
 | Friendly Match | No rank change, no persistent damage, 20 coins for the first 5 a day |
 
 Verified by `SocialTests` (tags, room codes, friend graph, account linking, the Facebook import flow).
 
-### 12. Decisions for the owner
+**Facebook login** (the owner's request, 22 Dec 2026). Playing as a guest stays possible and complete.
+
+- **Where:** a new player's first screen (Continue with Facebook, or Play as a guest) and Settings > Account. Both show the login only
+  when it can work; until then new players go straight to the First Fight and Settings shows the row greyed out.
+- **What it does:** the progress is saved in the account: at login, at most once a minute while something changed, and when the
+  game goes to the background. At the start the game looks for newer progress from another phone before it opens Home.
+- **Both changed:** a new phone, or one only opened and not played, takes the account's progress. When both were played on, the
+  player chooses. A save from a newer version of the game is left alone (`LocalPlayer.SaveFormat`).
+- **Logging out** saves first (without a connection it is refused, so nothing is lost) and leaves the phone with a new player, so two
+  people can share a phone and neither gets the other's robots. **Delete account** deletes the account, its save and the phone's.
+- **How:** the rules are Core's `PlayerAccount` (`PlayerAccountTests`); `Flow/CloudAccounts.cs` speaks to Unity Authentication and
+  Unity Cloud Save over their web addresses, without extra packages; `Flow/Account.cs` ties it to the screens. Store, friends, admin
+  and development builds each save under their own name, so a test build's riches never reach a real save. The login is
+  kept in `account-<profile>.json` beside the save. Only Facebook's `public_profile` is asked for: the name and an id.
+- **Not covered:** the phone is still trusted for what it saves, as before (section 8: the server decides). Facebook friends in the Friends
+  screen need the friends service, and Facebook's review for `user_friends`.
+- **Checked** with `python Tools/login_check.py` (about a minute, Windows build): every case above in the real game, against a
+  stand-in service on this computer. Neither Facebook nor Unity's live service has been reached yet.
+
+To switch it on:
+
+1. Unity Cloud (cloud.unity.com): make a project, and link the game to it (Unity: Edit > Project Settings > Services).
+2. Facebook (developers.facebook.com): make an app with Facebook Login. Its Android settings need the package name `com.ironclash.game`
+   and the key hash of the key each build is signed with (Google Play signs with its own). It also needs a
+   privacy policy address and data deletion instructions before the public can log in.
+3. Unity's dashboard, Authentication: add Facebook as an identity provider with the app's id and secret. The secret goes there only,
+   never into the game or this repository.
+4. The game: import Facebook's official SDK for Unity, enter the app id and client token in its settings, and set `Account.Facebook` to
+   an `ISocialSignIn` that wraps its login. Add Facebook's official "f" logo to the button, and list what the kit adds to the
+   app in `Tools/play_check.py` and in Google Play's data safety form.
+
+### 12. Ads
+
+The owner's request, 22 Dec 2026: ads that earn spins and other prizes, and one after a match, but never so many that people leave.
+There are only these two kinds: no banners, none in a fight or before one, none when the game opens.
+
+**Ads the player asks for.** The button says what it pays, and turns off with the reason when no ad is loaded or the day's are used up.
+
+| Where | Prize | A day |
+| --- | --- | --- |
+| Daily Rewards | An extra spin with the same published odds, after the free one | 2 |
+| Results | The match's own coins once more, up to 150; bonuses are not doubled | 2 |
+| Workshop | 15 minutes off a repair, or a third of it when that is more; offered from 3 minutes left | 3 |
+| Shop, Featured | Free supplies, shown beforehand: 60 coins, then 5 Metal Scraps | 2 |
+
+**The ad after a match** comes only when the player leaves the results for Home, the Garage or the Workshop, with "Quick ad break" shown first.
+Play Again never brings one: Google Play forbids full-screen ads at the start of a level. It comes only when all of these hold:
+
+- the player has finished at least 10 matches, and this is not the first match since the game was opened;
+- at least 3 matches and 8 minutes have passed since the last ad of either kind, so watching for a prize also puts it off;
+- fewer than 6 came today, and one is already loaded: nobody waits for an ad to load.
+
+Practice, trials, test drives and friendly matches do not count. A usual day of 15 matches brings 4 at most.
+
+- **When an ad goes wrong** the game always comes back: an ad that does not come up within 6 seconds is given up. A prize that was earned is
+  paid once, even when the network reports it late. An ad closed early pays nothing and does not use up one of the day's.
+- **How:** the rules are Core's `AdRules` and `AdDesk` (`AdTests`), the numbers are `ads.*` in `Tuning`; `Flow/Ads.cs` ties them to the screens,
+  `UI/AdButton.cs` is the button. Test builds show a card marked TEST AD (`Flow/TestAds.cs`); the store build shows no ads and no ad
+  buttons until a real kit is in it.
+- **Checked** with `python Tools/ads_check.py` (about two minutes, Windows build): every case above in the real game. No real ad has been shown yet.
+
+To switch real ads on:
+
+1. An account with an ad network; Unity LevelPlay fits this project. Make the app there with one rewarded and one interstitial ad unit.
+2. Decide the players' ages. If children may play, the ads must be set as child-directed, and Google Play's Families rules apply.
+3. The game: add the network's kit and set `Ads.Kit` to an `IAdKit` that wraps it. Ask for consent where the law requires it (Europe, for
+   example) before the kit starts, with a way to change the answer in Settings.
+4. The network's dashboard: ads that can be closed after a few seconds, and no gambling or adult categories.
+5. Declare ads and what the kit collects in Google Play, and add its permissions to `Tools/play_check.py`.
+
+### 13. Decisions for the owner
 
 1. ~~Persistent damage~~: decided on 26 Nov 2026: 50% of fight damage persists (`Persistence.Share` in Core). The starter's free repair stays capped at the GDD's 2 minutes (`Repair.StarterMaxSeconds`), also the owner's choice on 26 Nov 2026 over the 10-minute cap the economy model suggested.
 2. ~~Art direction~~: decided on 25 Nov 2026: Industrial Street (realistic industrial machinery with street-art branding). See Appendix C.
@@ -1864,7 +2103,7 @@ Phones send only input: joystick X and Y plus a button byte, 50 times a second.
   Anyone who learns a token could take that seat: to be closed by encryption and sign-in.
 - Paint jobs cross the wire as indices into fixed lists (`Cosmetics`: colours, finishes, patterns, stickers) and a race number
   of up to three digits, so no player-made text or picture reaches another player.
-- Protocol version 16 (horns with the paint since 17 Dec 2026; 15 added mastery rank and finishes): phones and server must be from builds of the same version; an older one gets no answer.
+- Protocol version 18 (robots start on the painted pads and the pit is square since 24 Dec 2026; 17: weapons follow the owner's models; 16 added horns with the paint; 15 added mastery rank and finishes): phones and server must be from builds of the same version; an older one gets no answer.
 - Players join from Play > Local match (`JoinScreen`), which only development builds show.
 - Until the backend exists the server plays every robot at level 1 and full condition, and nothing is paid or damaged.
 
@@ -1941,9 +2180,13 @@ every phone list the same items; the market's values and price band are in `Econ
 
 - Robot models arrive with one material per paint zone. Before Phase 9 they move to one material and one 1024 px texture set per robot (paint zones in a mask texture), for draw calls within budget.
 - Effects use the Particle System (not VFX Graph, which needs compute shaders) and share one live-particle budget of 300.
-  Explosion, fire, flame and smoke play filmed flipbook sheets (Unity Labs, CC0; `Resources/Vfx`, sources in `ArtSource/vfx`);
-  lightning crackle, scorch marks, the hit glint and the blade slash are Kenney's Particle Pack sprites (CC0, Appendix G);
-  sparks, flashes, electric arcs and debris are drawn in code (`Fx`).
+  Explosion, fire, flame and smoke are our own gas simulations, rendered in Blender to flipbook sheets (`Resources/Vfx/Sim_*`,
+  Appendix G); the lightning, hit glint, shockwave and blade slash are drawn as light by a script, and the metal chips, bolts, nuts
+  and torn plate that fly off are modelled. Sparks are bright points that draw their own path behind them (`Fx.Trail`), so they
+  bend as they fall, bounce off the floor and cool from white through orange to red, each burst with a fine spray round it;
+  scorch marks are Kenney's (CC0); the owner's twelve effect pictures (Appendix E) add
+  hit flashes, spark bursts, shorts, dust rings, floor cracks, wreck marks and smoke, and the boost, tyre-dust and flame-jet
+  pictures that are turned to point the way they go (`Fx.Pointed`).
   Each weapon's hit and grind is its own mix of these (`Fx.WeaponHit`, `WeaponFeel`); at most two short point-light
   flashes at a time, none on Low.
 - Weapon traits (`WeaponEffect`) are rules in the shared simulation, so the server referees them like damage. Their
@@ -1980,6 +2223,22 @@ been measured on one. Worst frame of a match:
 - **ZoneBaker.** The models have a material per paint zone, each a draw call. At match start the zones of a robot part are merged
   into one mesh whose vertices carry colour, shine, glow and wear (`_ZONES` in Robot.shader); the still arena becomes one mesh a
   side, the spikes one. Models are imported readable for this. Patterned body paint and the hulk of a wreck keep their materials.
+- **VenueJoiner** (editor, 23 Dec 2026) joins an owner's arena into two meshes as it is imported, so each material is drawn once
+  instead of once a piece: one for everything still, one skinned mesh for everything that moves, with each piece as its own bone. The
+  game still moves the pieces by name; one is hidden by scaling it to nothing. Draw calls at 1280 x 720, mean / worst:
+
+| | Low before | Low now | Medium now | High now |
+| --- | --- | --- | --- | --- |
+| Scrap Yard, duel | 146 / 168 | 114 / 128 | 143 / 158 | 163 / 177 |
+| Furnace Pit, duel | 159 / 176 | 111 / 126 | 138 / 160 | 171 / 185 |
+| Substation, duel | 140 / 158 | 101 / 115 | | |
+| Championship Cage, duel | 154 / 165 | 109 / 117 | | |
+| Scrap Rumble | 162 / 188 | 102 / 129 | 135 / 161 | 163 / 200 |
+| Push Out | 191 / 239 | 123 / 158 | | |
+| Meltdown | 345 / 416 | 124 / 178 | 236 / 369 | 223 / 272 |
+
+  What is left is mostly the robots (about 20 draws each in a duel: wheels, plates and weapons move on their own) and the HUD. `-perf -perfparts`
+  logs what each part of the picture costs by hiding it for a moment (a rough figure: the fight goes on meanwhile).
 - **Graphics levels** (`ProjectSetup.Graphics` makes the assets; `GameSettings.Apply` uses them):
 
 | | Low | Medium | High |
@@ -2074,7 +2333,7 @@ player's Google account (it does now, by default; the live accounts replace it).
 
 ## Appendix C: Art direction
 
-Status: art direction chosen by the owner on 25 Nov 2026: **Industrial Street**, revised the same day (v2: more realism, a stadium arena, a sharper logo and HUD; v3: deeper colours, denser wear, a 3D crowd, a grimier arena, chrome-edged HUD). Every asset is generated by a script in `ArtSource/`; this document is the brief those scripts follow.
+Status: art direction chosen by the owner on 25 Nov 2026: **Industrial Street**, revised the same day (v2: more realism, a stadium arena, a sharper logo and HUD; v3: deeper colours, denser wear, a 3D crowd, a grimier arena, chrome-edged HUD). The game's models are the owner's; the art drawn by script in `ArtSource/tools` follows this brief.
 
 ### 0. Target: the owner's concept art
 
@@ -2082,24 +2341,20 @@ On 25 Nov 2026 the owner supplied concept art and asked for the game to look lik
 
 Later the same day the owner supplied the broadcast art pack (`ArtSource/OwnerArtPacks/Iron-Clash-Broadcast-Art-Pack/`, concept at `concept/Iron-Clash-Broadcast-Concept.jpg`). Its art is used wherever it covers a need: the battle HUD already uses its frames. Appendix E lists what it covers and what is still to be supplied.
 
-Recreated with our own scripted assets in `ArtSource/blender/style_reference.py` and `ArtSource/tools/hud_reference.py`. Output: `ArtSource/out/StyleReference/hud_reference.png`.
-
-| Element | In the concept | Our asset |
+| Element | In the concept | In the game |
 | --- | --- | --- |
-| Red robot | Long, low saw-bot, faceted armour, exposed wheels, flame graphics | RoboRage (`build_robot_roborage.py`) |
-| Blue robot | Low wedge-bot, layered steel ramp, exposed wheels, blue LEDs | IronCrusher (`build_robot_ironcrusher.py`) |
-| Logo | Graffiti IRON CLASH with a gold crown and a paint burst, sprayed on the floor | `make_logo_v2` with `crown()` in `graffiti.py` |
-| Arena | Scuffed steel floor, red and blue painted lines, round saw pits in hazard frames, chevron barriers with red posts, railings, flames on one wall, a dark crowd and lighting rigs | `style_reference.py` |
-| HUD | Hexagonal chrome portraits, names on dark plates, long green health bars, chrome timer with a round label | `hud_reference.py` |
-| Camera | Elevated view from a corner across the arena diagonal, robots large in the foreground | `style_reference.py`; the in-game camera follows this framing |
+| Red robot | Long, low saw-bot, faceted armour, exposed wheels, flame graphics | RoboRage |
+| Blue robot | Low wedge-bot, layered steel ramp, exposed wheels, blue LEDs | IronCrusher |
+| Logo | Graffiti IRON CLASH with a gold crown and a paint burst, sprayed on the floor | The owner's logo (`UI/Logo`) |
+| Arena | Scuffed steel floor, red and blue painted lines, saws in hazard frames, a dark crowd and lighting rigs | The owner's venues |
+| HUD | Hexagonal chrome portraits, names on dark plates, long green health bars, chrome timer with a round label | The broadcast pack's frames |
+| Camera | Elevated view from a corner across the arena diagonal, robots large in the foreground | The in-game camera follows this framing |
 
 The Industrial Street rules below still apply to all new assets.
 
 ### 1. Direction: Industrial Street
 
 **Realistic industrial machinery, street-art branding.** Robots and arenas are grounded and mechanically believable: worn paint over steel, bare metal on edges, bolts, hydraulics, scuffed steel floor plates, hazard stripes, rigging. Graffiti, bold colours and energetic effects (sparks, fire, glow) give the game its own personality.
-
-Reference renders: `ArtSource/out/StyleIndustrial/` (`arena.png` gameplay camera, `hero.png` close-up, `hud_mock.png` battle HUD). Regenerate with `blender -b --factory-startup -P ArtSource/blender/style_industrial.py -- --out .` then `python ArtSource/tools/hud_mock.py`.
 
 | Layer | Grounded (realistic industrial) | Street (branding and energy) |
 | --- | --- | --- |
@@ -2113,24 +2368,24 @@ Reference renders: `ArtSource/out/StyleIndustrial/` (`arena.png` gameplay camera
 - **Wear exposes dark primer, not silver.** Chipped patches show dark primer; only the sharpest edges and thin scratches show bright steel. Silver mixed into red paint averages to pink, so heavy silver wear destroys the red team read.
 - **No large light-coloured graphics on top surfaces.** Flames and tags go on the sides and skirts. A big pale decal on a robot's top reads as a pale robot from the gameplay camera.
 - **Soft sheen, not mirror gloss.** A mirror clear coat reflects the overhead light panels and washes the paint out. Use coat roughness around 0.3.
-- **Tone mapping:** AgX with the Punchy look at -0.5 exposure keeps team colours saturated under stadium lighting. The in-game URP colour grading should target the same result.
+- **Tone mapping:** AgX with the Punchy look at -0.5 exposure keeps team colours saturated under stadium lighting. The game itself has no colour grading; the robots carry the look of the owner's Blender files in their own shader (Appendix H, *The robots' colours*).
 
 #### Logo and lettering
 
-- **Logo:** chiselled block letters with sharp mitred corners and arrowhead spikes, chrome fill on IRON and hot-metal fill on CLASH, a deep extrusion, a black, white and colour triple outline, light grunge, and an explosive magenta, cyan and yellow paint burst behind. The cog-and-lightning emblem tops it. Generated by `make_logo_v2` in `ArtSource/tools/graffiti.py`; the first version is kept as `logo_v1.png`.
+- **Logo:** chiselled block letters with sharp mitred corners and arrowhead spikes, chrome fill on IRON and hot-metal fill on CLASH, a deep extrusion, a black, white and colour triple outline, light grunge, and an explosive magenta, cyan and yellow paint burst behind. The cog-and-lightning emblem tops it. The game uses the owner's (`UI/Logo`).
 - **UI lettering:** the same hand-built alphabet without spikes or grunge, in white with a dark outline, for names, timers and labels. The in-game body text will use an open-licence font.
 - **Battle lettering:** call-outs and damage numbers echo the banners: slanted brush capitals (the open-licence font
   Bangers), a yellow-to-orange ramp for good news, warm white for plain hits, red for damage taken, steel blue for
   shield hits, all with a thick near-black outline and a drop shadow. A call-out sits on a bolted gunmetal plate with
   hazard-stripe ends over a magenta and cyan paint burst (`ArtSource/tools/make_callout_plate.py`).
-- **Robot paint graphics:** hot-rod flames (`flames_blue.png`, `flames_red.png`) run from the nose backwards; tags and slashes for variety.
+- **Robot paint graphics:** hot-rod flames run from the nose backwards; tags and slashes for variety.
 
 #### Originality rules
 
 Robot combat as a genre (robots fighting in a hazard arena) is the inspiration. Nothing identifiable from any existing show or game is used:
 
-- Robot silhouettes, weapon designs and names are our own (`ArtSource/blender/`).
-- The IRON CLASH logo, its letterforms and the cog-and-lightning emblem are drawn from scratch by `ArtSource/tools/graffiti.py`. No fonts, logos or marks from anyone else.
+- Robot silhouettes, weapon designs and names are our own.
+- The IRON CLASH logo, its letterforms and the cog-and-lightning emblem are our own. No fonts, logos or marks from anyone else.
 - Arena layout, hazards (saw pits, edge spikes, flame jets) and presentation are designed for IRON CLASH's rules.
 - No real show names, presenter likenesses, trophies or slogans anywhere in the game or store listing.
 
@@ -2168,7 +2423,6 @@ Robot size always matches the simulation radius in `Core/Runtime/Data/GameData.c
 | VFX: electric | Cyan `#59D9FF` | Shocker, stun, electric zones |
 | VFX: sparks | White core, orange tail | Every metal-on-metal hit |
 | Health bars | Green above 60%, yellow above 30%, red below | Health reads by state, the same for both robots; team colour stays on the plates and frames around the bar |
-| Weapon tier trim | Common hazard yellow, Uncommon white paint, Rare brushed steel with white lights, Epic black chrome with yellow lights | Add-on weapons only. Each tier also adds hardware (`TIER_1` to `TIER_3` in the model), so it reads by shape; never the rarity or corner colours. Built by `WeaponLook.cs`; check sheet `-autoplay -tiershot` |
 | Rarity frames | Common grey, Uncommon green, Rare blue, Epic purple, Legendary orange, Mythic red | UI only, never on the robots |
 
 Team colour must dominate each robot's top surfaces, because the gameplay camera mostly sees robots from above. Hazards differ by shape as well as colour, for colour-blind players.
@@ -2217,11 +2471,11 @@ Driven by one shader value from the robot's condition, plus geometry changes:
 | Critical (below 25%) | Heavy wear, both plates gone, smoke from FX_Smoke sockets |
 
 **Built (27 Nov 2026).** The shader is `IronClash/Robot` (`Assets/_Game/Shaders/Robot.shader`), applied on import to every
-paint-zone material on robots, weapons, shields and the arena kit. It reads one tileable mask texture (`T_Wear`, made by
+paint-zone material on robots, weapons and shields. It reads one tileable mask texture (`T_Wear`, made by
 `ArtSource/tools/make_wear_textures.py`: chips, scratches, grime, scorch) projected from three sides in object space, so the
-models need no UVs. `_Wear` is the everyday wear (robots 0.3, shields 0.4, arena kit 0.55); `_Damage` is set per robot from
+models need no UVs. `_Wear` is the everyday wear (0.12 on the owner's textures, which carry their own); `_Damage` is set per robot from
 health (which starts at the robot's condition), so the garage shows a robot's condition and the wear grows during a fight.
-Chips show dark primer and only on paint (dark steel parts barely chip), scratches show bright steel, grime darkens and gathers
+Chips show dark primer (solid, on any paint colour, up to about a sixth of the surface) and only on paint (dark steel parts barely chip), scratches show bright steel, grime darkens and gathers
 low, scorch spreads past 25% damage. Glow strips never wear and rubber only a little. Check sheet:
 `IronClash.exe -autoplay -wearshot <robot id>`.
 
@@ -2237,8 +2491,7 @@ Patterns, race numbers and stickers are drawn by the same shader (`_PAINTJOB`), 
 - Check sheet: `IronClash.exe -autoplay -paintshot`.
 
 **Side plates (27 Nov 2026).** Every robot has a bolt-on armour plate over each side's wheels (`Plate_L`, `Plate_R`,
-made by `robot_kit.side_plates`: team colour with hazard stripes and bolts; Bulwark's are dark steel, Dart's cover its
-rear deck). Below 50% health one plate is thrown off (either side) and lands in the arena; below 25% the other goes too.
+cut from the owner's models by `import_owner_robots.py`). Below 50% health one plate is thrown off (either side) and lands in the arena; below 25% the other goes too.
 Underneath stay the mount brackets with torn bolt stubs, and they spark every half second or so. Smoke comes from the
 `FX_Smoke` sockets. A robot whose condition is already below the line shows up without the plate in the garage.
 
@@ -2248,16 +2501,16 @@ Underneath stay the mount brackets with torn bolt stubs, and they spark every ha
 | --- | --- | --- |
 | Robot with weapons, close-up detail | 10,000 triangles | The owner's robots: about 16,000 each (over: see below); add-ons 464 to 820 |
 | Robot from far away | 4,000 triangles | The owner's robots: about 4,000 each; add-ons 464 to 820, shields 216 to 240 |
-| Robot textures | One 1024 px set, ASTC | One shared sheet for all robots: 8 swatches of 1024 px and one normal map (`T_Swatches`) |
-| Visible arena | 80,000 triangles | Kit arenas (Substation) 84,500 on screen with both robots; the owner's venues 102,000 (Scrap Yard) and 140,000 (Furnace Pit) |
-| Draw calls in battle | 120 | Medium (no shadows): Substation 99, Scrap Yard 118, Furnace Pit 117. High adds the shadow pass: 153, 260, 262 |
+| Robot textures | One 1024 px set, ASTC | One shared sheet for all robots: 9 swatches of 1024 px and one normal map (`T_Swatches`) |
+| Visible arena | 80,000 triangles | The owner's venues: 102,000 (Scrap Yard) and 140,000 (Furnace Pit) on screen with both robots |
+| Draw calls in battle | 120 | Low: 101 to 114 in duels on average, 124 at most in brawls (see VenueJoiner under Performance). Medium 143, High 171 |
 
-Measured 16 Dec 2026 with `-perf` on the development PC, which holds 60 frames a second in all three. The owner's robots
+Measured 16 Dec 2026 with `-perf` on the development PC, which holds 60 frames a second in both. The owner's robots
 and venues are over the triangle budgets as supplied; they were thinned only where it cannot be seen (bevels under 1 cm on
 robots and 2 cm on venues dropped, the rest one segment, tyres first). Check them on a low-end phone before release.
 
-The far-away robot is not a separate model: `robot_common.py` runs the same build again with `P.DISTANT` on (no small bevels,
-fewer facets, the same parts and colours) and puts the meshes in the same FBX as `X_LOW`. Never add those by hand.
+The far-away robot is not a separate model: the import scripts thin a copy of each part and put it in the same FBX as `X_LOW`.
+Never add those by hand.
 
 ### 7. Modelling conventions
 
@@ -2269,7 +2522,7 @@ fewer facets, the same parts and colours) and puts the meshes in the same FBX as
   directly under the root with its origin on its pivot or axle. Never a mesh under an empty: Unity imports those turned over
   (until 28 Nov 2026 every base weapon sat a metre under the floor in game because of this).
 - Sockets are empties: `SOCKET_Primary`, `SOCKET_Secondary`, `SOCKET_Utility`, `FX_Smoke*`, `DECAL_Plate`. Weapons, effects and decals attach to them.
-- Hard-surface parts only, from `ArtSource/blender/parts.py`. No faces, cloth or hand-sculpted detail; the crowd is silhouettes.
+- Hard-surface parts only. No faces, cloth or hand-sculpted detail; the crowd is silhouettes.
 
 #### Weapons must reach (3 Dec 2026)
 
@@ -2283,8 +2536,8 @@ A weapon's strike in game has to land on a robot standing at its reach, so playe
   scrapes sparks and dust, a power cut crackles. Parts change no model: their look is a painted plate with the area's icon.
 - Jab weapons (claws, lance, ram, forks, add-on shocker) slide out on a rod or piston drawn behind them, so they never float
   free of the body.
-- Add-on weapons sit on a bracket and clamp at the robot's front, pitched so their strike lands at the height of an
-  average opponent; the flamethrower's nozzle is aimed at the target's centre.
+- Add-on weapons are the owner's models, each placed on its robot as the owner's layouts show; the rules take their reach from
+  the models, so a weapon at the back reaches behind (Appendix A, 7n).
 - After changing a robot model, run `ReachReport` and photograph `-reachshot` and `-reachshot addons`: every weapon
   must touch the Riveter it faces, and no robot may pass into another.
 
@@ -2295,17 +2548,6 @@ on `Bg_garage` it stands on the painted turntable, on `Bg_title` on the arena fl
 each painting's low eye level and scale (`Showcase.StageFor`: the ground point in the picture, a floor width there in
 metres, the camera tilt), a soft contact shadow (`Resources/Shaders/ContactShadow.shader`) grounds the robot, and red and
 blue rim lights match the painted corner lights. A new background with a floor needs one line in `StageFor`.
-
-### 7c. The combat box (28 Nov 2026)
-
-Both arenas wall the fight in the way real robot-combat arenas do (the genre, not any one show): 2 m wall modules
-(`AK_ArenaWall`) of a 0.62 m steel kick plate under two polycarbonate panels in a steel frame, 4 m high; the camera
-side uses `AK_ArenaWallLow` (one panel, 2 m) so it never hides a robot. Corner columns carry the corner colours:
-red at the player's end, blue at the far end. An entry gate halfway along the west (red) and east (blue) walls. The
-polycarbonate uses its own shader (`IronClash/Glass`): nearly clear, a Fresnel rim, a sharp highlight from the key
-light and scuffs from the shared wear mask, heavier near the floor. Hazards: saws rise through slotted floor plates,
-the edge spikes are chrome on bare steel blocks. Outside the box the venue dressing (containers, furnaces, stands,
-light towers) follows the owner's pictures as before.
 
 ### 8. Review checklist (every asset)
 
@@ -2331,8 +2573,8 @@ Splash, the forced First Fight (a coach teaches driving, attacking, rear hits, h
 robot, Home, Mode select, Searching, Practice setup, Versus intro, Battle, Pause, Results, Garage (add-on picker,
 upgrade, paint: trim, finish, pattern, stickers, race number, parts), Workshop, Inventory, Crafting, Parts garage, Market, Shop, Daily Rewards, Friends, Profile and
 Settings. In battle the body stays the corner's red or blue so the two robots are always easy to tell apart. Quick Match fights a bot at the player's level until the game servers are live. Features that need the live
-accounts, servers, billing or ads (friend requests, room codes, Facebook, real-money packs, rewarded ads) show greyed
-out with the reason.
+accounts, servers, billing or ads (friend requests, room codes, Facebook login and friends, real-money packs) show greyed
+out with the reason. Ad buttons appear only in a build that has ads (Appendix A 12).
 The player's profile is saved on the device (`Flow/LocalPlayer.cs`) until the live backend replaces it; for testing,
 a new profile owns every robot and add-on (`LocalPlayer.PrototypeGrantAll`, to switch off before release; Settings > Account >
 Start over in a test build gives the real new-player start).
@@ -2372,19 +2614,21 @@ loading veil, toast messages.
 | # | Screen | Purpose | Reached from | Leads to | MVP | Pack art |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Splash | Logo while the game loads (target under 10 s cold start) | Launch | First Fight or Home | Yes | Floor graffiti logo, title background |
+| 1b | Welcome | Continue with Facebook, or play as a guest; only once Facebook login is switched on (Appendix A 11) | First launch, after logging out | First Fight, or Home with the account's progress | Yes (owner requirement) | Title background, logo, buttons |
+| 1c | Which progress? | This phone's and the account's progress side by side; keep one, or neither for now | Login, Home | Home | Yes (owner requirement) | Crew room background, panels, buttons |
 | 2 | First Fight | Scripted 90 s tutorial: move, attack, dodge a hazard, Final Blow | First launch only | Name your robot | Yes | Battle HUD set |
 | 3 | Name your robot | Pick a player name (Name#1234 tag) and see your starter robot | After First Fight | Home, with the guided first steps | Yes | Panel, buttons, avatars |
 | 4 | **Home** | Hub: big PLAY button, the current robot in 3D, every other screen one tap away; the Inbox under the left column with the count of letters waiting | Everything returns here | All hub screens, Inbox | Yes | Title background, menu icons, notification dot, challenge rule icon, primary button, currencies |
 | 4b | Inbox | The letters, newest first (writer, title, when, unread dot, gift coin); the chosen letter with the writer's portrait, its words and its gift to claim | Home | – | Yes | Crew room background, rival portraits, mail and wrench icons, currency icons |
 | 5 | Mode select | Five cards: Quick Match, Daily Challenge (the day's rule, rival, arena, reward and time left), Brawls (the most 1st pays; opens 5c), Boss Brawl (this week's Titan, the weekly prize or the week's fastest win, trophies), the Gauntlet; the Circuit as a bar along the bottom (next fight, stars won), Practice as a button bottom left; Ranked as a locked line under the title; Local match (development builds only, bottom right); Calendar (top right, opens 5d); the Brawls card names today's spotlight brawl | Home ▸ Play | Searching, Versus intro (challenge), Practice setup, Calendar or Local match | Yes | Tabs, primary and disabled buttons, play and lock icons, challenge rule icon |
 | 5b | The Circuit | Four league tabs with their stars (a lock while shut), the league's six fights as cards (rival's face or the crowd fight's icon, rule, skill, three stars), the chosen fight's goals and star pay, the league's two prizes, Fight and Change robot | Mode select (Circuit bar), Results (after a Circuit fight) | Versus intro | Yes | Tab art as cards, primary and disabled buttons, rival portraits, challenge rule icons, a drawn star |
-| 5c | Brawls | Four cards: Scrap Rumble, King of the Hill, Push Out and Meltdown (what 1st and a knockout or ring-out pay) | Mode select (Brawls) | Versus intro | Yes | Panels, primary buttons |
+| 5c | Brawls | Five cards: Scrap Rumble, King of the Hill, Team Brawl, Push Out and Meltdown (what a win and a knockout, rescue or ring-out pay) | Mode select (Brawls) | Versus intro | Yes | Panels, primary buttons |
 | 5d | Events calendar | Today and the six days after: each day's challenge (rule, rival, robot, arena), spotlight brawl and what 1st pays with the bonus, the week's Titan or a New week plate, when it starts; today's column plays the challenge or the spotlight brawl | Mode select | Versus intro | Yes | Tab art as columns, challenge rule icons, Titan pictures, calendar and clock icons |
 | 6 | Searching | Matchmaking with a cancel button and a time estimate | Mode select | Versus intro | Yes | Panel |
 | 6b | Local match (friends, admin and development builds) | Type a match server's address, join, wait for an opponent, cancel | Mode select | Battle | Yes | Panel, tab as text field |
 | 6c | Back to your match (friends, admin and development builds) | The app was closed during an online match: rejoins it, or says it is over | App start, on reaching Home | Battle or Home | Yes | Panel |
 | 7 | Practice setup | Choose opponent robot, arena and AI difficulty, or a training dummy; rounds: one fight or best of three; with the dummy, instead of rounds: the dummy stands still or strikes back | Mode select | Battle | Yes | Selection pictures, arena plates |
-| 8 | Versus intro | Both robots and names, red vs blue, 2–3 s while the arena loads; in the daily challenge its rule across the top, and TEST DRIVE on a test drive; against a bot, the named rival with their style, your record against them (or the bounty) and a line they say, and REMATCH with GRUDGE MATCH · BEST OF THREE across the top when they come back (BEST OF THREE in a Practice series); in Scrap Rumble the player against the line-up of five rivals with their robots and when each drops in; in King of the Hill and Push Out the three rivals and in Meltdown the five, all starting with the player; in Boss Brawl BOSS BRAWL · THIS WEEK'S TITAN across the top, the Titan on the blue side and the player's crew under it | Searching, Mode select (Scrap Rumble, daily challenge), Practice setup, Friendly lobby, Shop (test drive) | Battle | Yes | Portraits, rival portrait, challenge rule icon, selection pictures |
+| 8 | Versus intro | Both robots and names, red vs blue, 2–3 s while the arena loads; in the daily challenge its rule across the top, and TEST DRIVE on a test drive; against a bot, the named rival with their style, your record against them (or the bounty) and a line they say, and REMATCH with GRUDGE MATCH · BEST OF THREE across the top when they come back (BEST OF THREE in a Practice series); in Scrap Rumble the player against the line-up of five rivals with their robots and when each drops in; in King of the Hill and Push Out the three rivals and in Meltdown the five, all starting with the player; in Boss Brawl BOSS BRAWL · THIS WEEK'S TITAN across the top, the Titan on the blue side and the player's crew under it; in Team Brawl the other team's three on the right and the player's team-mates under their name | Searching, Mode select (Scrap Rumble, daily challenge), Practice setup, Friendly lobby, Shop (test drive) | Battle | Yes | Portraits, rival portrait, challenge rule icon, selection pictures |
 | 9 | **Battle** | The fight (done: concept HUD, banners, controls). Training against the dummy shows the weapon's reach on the floor in front of the robot, brighter when it would land, and the dummy's hit zones as a ring (front grey, sides amber, rear red), with a key in the training panel | Versus intro | Results; Pause ▸ Settings / Quit | Yes | All battle art |
 | 10 | **Results** | After the winner's victory pose (a tap skips it): victory or defeat, stats, coins and XP counting up with the first win's and the streak's extra, level-up with a card of what the level paid, win streak, condition, repair, Final Blow rating; on points, the breakdown of both scores; after a test drive, a note that nothing was recorded and Shop in place of Garage; Fight stats (against the AI): damage by weapon, by side dealt and taken, and what the shields soaked, combos and the best chain; after a best of three, the series score, the rounds (W L W) and all rounds' time, and its bonus; after Scrap Rumble, the place ("3rd of 6"), knockouts and a standings card of all six; after a knockout in a duel against a bot, Replay KO (the last seconds again, then back to these results) | Battle | Play again, Workshop, Garage (Shop after a test drive), Home, Battle (Replay KO) | Yes | Banners, results background, currencies |
 | 11 | **Garage** | 3D robot to rotate and inspect; base weapon and 2 add-on slots; loadout 1, 2 or 3 (saved add-on sets) and Equip best; upgrade; paint; parts (the worst area's state); condition; switch robot; robots not owned shown dimmed with their price | Home, Results | Add-on picker, Upgrade, Paint, Workshop, Shop (a locked robot) | Yes | Garage background, selection pictures, rarity badges, add-on and shield pictures, trait icons, lock icon |
@@ -2398,7 +2642,7 @@ loading veil, toast messages.
 | 18 | **Crafting** | Fusion: pick two items, see result, tier and odds before confirming | Home, Inventory | Reward pop-up | Yes (basic) | Workshop background, panel, rarity badges |
 | 18b | **Parts garage** | Six items with new stock every 6 hours (countdown); the deal of the day when it is on, or when to come back; item detail and buy | Home, Parts | Item detail | Yes | Part plates, rarity badges, currencies |
 | 18c | **Market** | Tabs: New, Used, Sell, My listings; filters for parts, add-ons and robots; item detail (damage, level, tier, colour, stats, fits, seller) and buy; sell with a price, the fee and what comes back; take back a listing | Home, Parts, Inventory | Item detail | Yes | Part plates, rarity badges, coins |
-| 19 | **Daily Rewards** | 7-day login calendar, daily spin with odds shown, optional rewarded ad, today's three missions with progress, rewards and the time until new ones | Home (badge when ready) | Reward pop-up | Yes | Crew room background, currencies, panel |
+| 19 | **Daily Rewards** | 7-day login calendar, daily spin with odds shown, up to two more spins for ads, today's three missions with progress, rewards and the time until new ones | Home (badge when ready) | Reward pop-up | Yes | Crew room background, currencies, panel |
 | 20 | Friends | Friends list, requests, add by tag, Facebook friends, invite to a friendly match, room code | Home | Friendly lobby | Yes (owner requirement) | Crew room background, add friend and invite icons, avatars |
 | 21 | Friendly lobby | Both players ready up; no rank or damage at stake | Friends, invite link | Battle | Yes | Crew room background, panel, portraits |
 | 22 | **Profile** | Level, XP, rank, stats with the best winning streak, Battle stats (the Fight stats over every fight against the AI), collection, achievements with what each pays, linked accounts; buttons to the Collection book (with a marker when a prize waits), Rivals and Finishing moves | Home, top bar | Linked accounts, Collection, Rivals, Finishing moves | Yes | Crew room background, avatars, achievement badges |
@@ -2414,7 +2658,7 @@ loading veil, toast messages.
 Graphics quality (auto-detected, can be changed) · 30, 60, or 60 in fights and 30 in the menus (the battery saver, the default
 on phones) · Music and effects volume · Haptics on/off · Control size · Left-handed layout · Move the buttons (drag the attack, add-on and boost buttons where the thumbs rest; Reset) · Aim help (a light turn towards the
 opponent while attacking; on by default on phones) · Language (English at launch) · Text size · Reduce screen shake · Reduce menu motion · Colour-blind friendly colours · a line on using a controller (Controls) · Link Google Play Games ·
-Link Facebook · Privacy policy · Support contact · Delete account (Google Play requirement) · Credits and licences.
+Facebook (log in, log out, when the progress was last saved) · Privacy policy · Support contact · Delete account (Google Play requirement) · Credits and licences.
 
 Five tabs: Game, Controls, Accessibility, Account, About (version, privacy policy, support, credits). The privacy policy and the
 support address say they come with the store listing.
@@ -2450,7 +2694,7 @@ folders until the screens that use them are built.
 | Art | Pack | Where |
 | --- | --- | --- |
 | Red and blue player frames, timer frame, health fill | Broadcast | Battle HUD (`BattleHud.cs`). Live names, health, time and round go into the frames' dark fields, measured by the import script. |
-| Portraits, 8 robots in red and blue | Expansion | Battle HUD; the colour follows the corner. |
+| Robot pictures, 8 robots in red and blue, 384 px (battle HUD) and 768 px (menus) | The game's own robots | Battle HUD, garage bar, shop, versus intro and every other menu; the colour follows the corner. They replaced the expansion pack's portraits and selection pictures so that they match the robots in the arena. After a change to the robots or their look: `IronClash.exe -autoplay -matches 0 -portraits -shotdir <folder>`, then `python ArtSource/tools/make_robot_pictures.py <folder>`. |
 | Status icons: Burning, Stunned, Slowed | Expansion | Under each player's frame while the effect lasts, after the shield gauges. |
 | Banners: 3, 2, 1, FIGHT!, FINAL BLOW!, PERFECT, EXCELLENT, GOOD, HAZARD!, VICTORY, DEFEAT, DRAW | Expansion | `BattleOverlay.cs`: countdown, fight start, hazard warning, Final Blow, rating, then the result above the results panel. |
 | Energy bar frame and fill | Expansion | Above the attack button on phones, bottom centre on PC. |
@@ -2466,6 +2710,7 @@ folders until the screens that use them are built.
 | Achievement badges, 20 | Supplement | Profile (greyed until earned) and the toast when one is earned. |
 | Workshop / repair bay and crew room backgrounds | Supplement | Workshop: Workshop, Inventory, Crafting, Parts. Crew room: Daily Rewards, Friends, Profile, Rivals, Friendly match. |
 | Primary and disabled buttons (9-slice) | Supplement | Primary: main actions (PLAY, Find a match, Upgrade, Repair and others). Disabled: every button that cannot be pressed. |
+| Effects, 12 pictures (hit flash, collision sparks, electrical short, dust ring, hammer crack, scorch mark, metal debris, smoke, explosion, boost trail, tire dust, flame jet) | Both | The battle's effects (`Fx.cs`, `Resources/Vfx/Fx_*`, 21 Dec 2026): heavy blows, crashes, electric hits, slams and landings, cracks under hammers, wrecks, explosions, boosts and the flamethrower's jet. Photographed with `-autoplay -fxshot`. |
 
 ### Used next (no new art needed)
 
@@ -2474,10 +2719,8 @@ folders until the screens that use them are built.
 | Robot model sheets (front, side, back, top) | Expansion | Build the 8 robots' 3D models. |
 | Weapon model sheets and inventory pictures | Expansion | Build the 5 weapons' 3D models; loadout screen. |
 | Arena pictures and hazard close-ups | Both | Build the 3D arenas and hazards. |
-| Effects (sparks, electricity, dust, flame, boost trail, dust ring, explosion, smoke, debris, crack, scorch, hit flash) | Both | Particle effects and floor decals. |
-| Selection pictures, 8 robots in red and blue | Expansion | Robot selection screen. |
 | Garage, title, results and shop backgrounds | Both | Those screens. |
-| Menu kit: buttons, panel, tabs (9-slice), 13 icons, avatar frame and 5 avatars | Expansion | Menus (Phase 7). |
+| Menu kit: buttons, panel, tabs (9-slice), 13 icons, avatar frame and avatar (4 more avatars in the pack are not used yet) | Expansion | Menus (Phase 7). |
 | Currencies (6) and rarity badges (6) | Expansion | Economy screens. |
 | Control icons: steering, pause, wrench, trophy | Broadcast | Pause, repair, rank. |
 | Floor graffiti logo | Broadcast | Arena floor and title screen. |
@@ -2486,6 +2729,9 @@ folders until the screens that use them are built.
 ### Still needed
 
 Nothing from the requested list: the supplement of 5 Dec 2026 covered all of it, and every piece is on screen (above).
+The art the game still lacks (finished venues for the Substation, the Cage, the Scrapheap, the Plate and the Foundry,
+the podium, mode cards, backgrounds, trophies and badges) and every stand-in made meanwhile are described, with sizes,
+layouts and the names the game needs, in [Docs/ArtNeeded.md](Docs/ArtNeeded.md).
 
 Not used, on purpose:
 
@@ -2517,7 +2763,7 @@ against the code as it is. `DotNet/Core.Tests/PayToWinTests.cs` repeats the chec
 breaks the rule fails the tests.
 
 **Result: passes, for what is built.** Real money can buy nothing that changes a fight, because billing does not exist yet and
-Special Cash only shortens repairs. Purchases, ads and paid spins have to be checked again when they are added (last section).
+Special Cash only shortens repairs. Purchases and paid spins have to be checked again when they are added (last section).
 
 ### What changes a fight, and how a free player gets it
 
@@ -2575,7 +2821,8 @@ keeps the two apart.
 - **Starter bundle.** Keep it cosmetic, or to things everyone has within the first week.
 - **Premium spins.** The plan gives a guaranteed high-tier reward for Special Cash. If that reward is an add-on or material, it
   sells power by chance. Recommendation: cosmetics only.
-- **Rewarded ads.** Double coins and shorter repairs speed up everyone who watches; capped at 10 a day in the plan.
+- **Rewarded ads.** Checked on 22 Dec 2026: nine prizes a day at most, open to everyone, worth 630 coins with materials at shop prices,
+  less than the 690 a day of playing leaves (`AdTests` keeps it so). They pay coins, materials and time, never a robot or add-on.
 - **Repair speed-ups.** Special Cash lets a payer bring a damaged robot back sooner. The free starter repair (2 minutes at most)
   means nobody is kept out of a match, but a payer can play their best robot more often.
 
@@ -2684,15 +2931,26 @@ Downloaded 3 Dec 2026 from Unity Labs' "Free VFX image sequences and flipbooks"
 (https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks), released under CC0 1.0 by Unity Technologies.
 Credited in the game anyway (Resources/Legal/Credits.txt).
 
-| Download (unity3d.com/files/labs/downloads/vfx/assets01/...) | Sheet | In the game | Used for |
-| --- | --- | --- | --- |
-| Explosion02/Explosion02-flipbooks.zip | Explosion02_5x5.tga, 1024 px, 25 frames | Resources/Vfx/Vfx_Explosion_5x5.png | Explosions, robots blowing apart (alpha) |
-| FireBall01/FireBall01-flipbooks.zip | FireBall01_8x8.tga, 1024 px, 64 frames | Resources/Vfx/Vfx_Fireball_8x8.png | Flamethrower, fireballs (additive) |
-| Flame03/Flame03-flipbooks.zip | Flame03_16x4.tga, 1024 × 512 px, 64 frames | Resources/Vfx/Vfx_Flame_16x4.png | Flame vents (additive) |
-| WispySmoke01/WispySmoke01-flipbooks.zip | WispySmoke01_8x8.tga, 1024 px, 64 frames | Resources/Vfx/Vfx_Smoke_8x8.png | Smoke from damaged robots, dust (alpha, tinted) |
+Replaced on 24 Dec 2026 by our own sheets (below) and removed from the game and the project (they are in the Git history).
 
-`ArtSource/vfx/sheets/` has the TGA sheets as unpacked; the game's PNGs
-are the same images.
+### Our own effect sheets (24 Dec 2026)
+
+Made for this game, so there is nobody to credit. All in `Resources/Vfx`:
+
+| File | What it is | Made by |
+| --- | --- | --- |
+| Sim_Explosion_8x8 | 64 frames: a burst that boils orange, cracks red and rolls up into black smoke | `ArtSource/blender/make_vfx_sims.py` (Mantaflow gas, Cycles) |
+| Sim_Fireball_8x4 | 32 frames: a lick of flame that burns out (flamethrower, burning robots) | same |
+| Sim_Flame_8x8 | 64 frames that loop: a standing fire (vents) | same |
+| Sim_Smoke_8x8 | 64 frames: a pale puff, tinted for smoke, steam and dust | same |
+| Sim_Lightning_2x2, Sim_Glint_2x2, Sim_Ring, Sim_Slash | lightning, the glint of a hit, the shockwave, the arc of a blade | `ArtSource/blender/make_vfx_sprites.py` |
+| FxScraps.fbx | four chips and four scraps of metal (36 to 148 triangles each) | `ArtSource/blender/make_vfx_scraps.py` |
+
+- Each simulation takes 5 to 10 minutes; `--regrade` only puts the sheet together again from pictures already rendered (colours).
+- Phones have no bloom here, so the glow is in the pictures and the hottest effects are lit past white (`Fx.Hot`).
+- The two fire sheets hold their light already multiplied in and are blended with `Fx.Burning`; the rest blend normally.
+- Pictures that face the camera are moved toward it just enough to clear the floor (`Fx.Clear`), or the floor would slice them.
+- Check them with `-autoplay -fxsheet`: every effect beside a robot, five moments each, on six pictures.
 
 ### Effect sprites
 
@@ -2704,13 +2962,12 @@ The sprites are white on black; the game's copies are white with the brightness 
 
 | Sprites | In the game | Used for |
 | --- | --- | --- |
-| spark_01 to spark_04 | Resources/Vfx/Vfx_Lightning_2x2.png | Electric hits (`Fx.Electric`, shock claws, shocker) and the live floor of the Substation (`Fx.Crackle`) |
 | scorch_01 to scorch_03, scorch_02 mirrored | Resources/Vfx/Vfx_Scorch_2x2.png | Scorch marks on the floor (tinted dark) |
-| star_08 | Resources/Vfx/Vfx_Glint.png | The glint at the instant of a hit (`Fx.Flare`) |
-| slash_02 | Resources/Vfx/Vfx_Slash.png | The crescent a saw or blade cuts as it bites |
 
-`ArtSource/vfx/kenney_particle_pack/` keeps the original sprites used and the pack's licence.
-Sparks, hit flashes, shockwave rings and lightning arcs are drawn in code (Client/Fx.cs).
+The lightning, glint and slash sprites were replaced by our own on 24 Dec 2026.
+
+`ArtSource/vfx/kenney_particle_pack/` keeps the sprites still used and the pack's licence.
+The soft glow, the thread of a spark and the lightning arcs are drawn in code (Client/Fx.cs).
 
 
 ---
@@ -2719,7 +2976,7 @@ Sparks, hit flashes, shockwave rings and lightning arcs are drawn in code (Clien
 
 ### Everyday commands (run from the repository root)
 
-Run the game-logic tests (330 tests, about 35 seconds):
+Run the game-logic tests (593 tests, about 35 seconds):
 
 ```powershell
 dotnet run --project DotNet/Core.Tests -- --noresult
@@ -2764,13 +3021,14 @@ Unattended check: build the Windows player (`BuildScript.WindowsDev`), then run 
 IronClash/Builds/Windows/IronClash.exe -autoplay -matches 3 -shotdir Tools/shots
 ```
 
-Extra options: `-trials` plays the skill trials in turn, one a match, and logs each result (`trial_<id>_fight.png`, `trial_<id>_result.png`). `-padnav` drives the menus with a virtual controller before the fights and pauses the first fight with Start, photographing each step (`pad_*.png`) and logging what is selected. `-finishrating n` starts one hit from the knockout and plays every finishing move as that rating (1 Missed to 4 Perfect), with photographs of the slow-motion standoff (`3_standoff_*.png`) and the finish (`finish_*.png`); add `-finishweapon <WeaponType>` (for example `Flamethrower`) to see that weapon's finishing move and `-finishvariant 1` to see its second move (0 the first; the log names every move played, `[AutoPlay] Finisher: ...`), `-fightseconds n` cuts the clock short to see a points result, `-touchui` draws the phone controls on PC, `-tutorial` plays the First Fight and the name screen like a new player and then follows the guided first steps (`guide_*.png`), `-screensshot` photographs every menu screen before the matches (parts, parts garage, market, rivals and shop robot details included, and the garage's Equip best and second loadout), and the long lists when they are full (`full_*.png`), and `-uikitshot` photographs a specimen sheet of the menu kit (panels, buttons, tabs, icons), and `-wearshot <robot id>` photographs that robot at the four damage states (wear, scorch and side plates), and `-tiershot` photographs every add-on weapon at its four tier looks, and `-paintshot` photographs every robot with a pattern, a race number and stickers, and `-reachshot` photographs every robot facing a Riveter just inside its weapon's reach with the weapon held at the end of its strike (`reach_base.png`; `-reachshot addons` for the add-on weapons, `-reachshot base2` or `addon3` for one pair close up; add `-matches 0`). `-reflect probe|none|sky` picks what the robots' metal reflects (Appendix C, section 4; `sky` is the washed-out look before 17 Dec 2026). The editor command `IronClash.EditorTools.ReachReport.Run` writes each model's measured footprint and weapon reach to `Tools/logs/reach_report.txt`. `-worn` starts the player's robot with damaged and failing parts, to see the breakdowns. `-training` fights the training dummy for 45 seconds instead of a match; `-spar` fights the sparring dummy that strikes back instead, photographs its red warning (`spar_tell_*.png`) and logs its strikes (`[AutoPlay] Sparring: thrown=... dodged=... blocked=... hit=... punished=... best=...`). `-perf` logs each match against the performance budgets (draw calls, triangles, particles, memory, frame times; add `-uncapped` for frame times as fast as the machine can draw), `-quality 0..2` sets Low, Medium or High for the run, `-challenge` plays today's daily challenge, `-testdrive` takes robots from the shop for test drives and logs whether the profile stayed the same (`TestDrive: ... unchanged`), `-gauntlet` plays Gauntlet rounds, one a match, starting a new run when one ends (the result line adds the run's outcome, round, coins, score, health and mastery), `-circuit` plays the Circuit's next fight each match (`-circuitevent <id>`, for example `six_way_scrap`, plays that one, after winning every fight before it in full; the result line adds the goals met, new stars, coins and prizes), `-quickmatch` plays Quick Matches (opponent built to the player's power and driven by a named rival, paid, with lasting damage) instead of Practice, `-pause` opens the pause menu in each fight and resumes, `-newplayer` starts with what a released game gives (Bolt, two add-ons) and ends by photographing the robot given after the first match and one bought in the shop (`robot_*.png`); add `-tutorial` for the whole start. Each match's result line also counts the weapon traits that went off (`traits=me.WallSlam:2,...`), and the first four call-outs are photographed (`trait_*.png`). `-hill` plays King of the Hill and photographs the start, the fight on the hill, the hill moving and later moments (`h1_start.png` to `h6_late.png`), the player wrecked and back (`h7_wrecked.png`, `h8_back.png`), and logs every robot's points and place; `-push` plays Push Out and photographs the start, the shoving and later moments as the platform shrinks (`p1_start.png` to `p6_late.png`), the player pushed off and back (`p7_pushed_off.png`, `p8_back.png`), and logs every robot's ring-outs, falls, place and health (always full); `-bestof 3` plays each duel as a best of three and photographs each round's end (`s1_round_end.png`) and the next round's countdown (`s2_countdown.png`), logging each round (`[AutoPlay] Series: ...`) and the series score, rounds and bonus on the pay line; `-melt` plays Meltdowns and photographs the start, the first glow, the first melt and later as the floor closes in (`x1_start.png` to `x6_late.png`) and the player on the melt (`x7_on_the_melt.png`), and logs every robot's place, knockouts, damage from the melt and health; `-boss` plays Boss Brawls against this week's Titan and photographs the start and later moments (`b1_start.png` to `b4_late.png`), a slam winding up (`b5_slam.png`) and the Titan enraged (`b6_enraged.png`), and logs the outcome, the Titan's health taken and stage, and every robot's damage and share; with `-sitout` the allies carry the fight, to check the fair-share rule; `-rumble` plays Scrap Rumbles; once the player is out it photographs the spectating (`r9_spectating.png`), presses Next robot (`r9b_next.png`) and watches to the end, or with `-leaveout` leaves with two taps (`r9c_leave_sure.png`) to check that only the loss shows; `-arena <id>` fights the duels in that arena (for example `-arena substation` or `-arena cage`); `-pitdive` (with `-arena cage`) skips the fight to just before the pit opens and drives the player into it, to see the fall, the call-outs and the results without a Final Blow; `-devcode <code>` unlocks developer mode with the code and photographs the Developer tab, the phone report and the FPS line, then locks it again (`screen_dev_*.png`); `-lowend` pretends to be a 1.5 GB, Android 7.1, two-core phone and photographs the warning (`screen_device_warning.png`); `-sitout` leaves the player's robot standing still, for a sure knock-out. `-colourblind` turns on the colour-blind friendly corner colours for the run (section 7l). Every horn sounded is logged (`[Horn] <id> at <volume>`). `-days n` runs the game's clock n days ahead (or behind, with a minus) for the whole run, to play a weekend event (section 7k) on a weekday. `-replay` presses Replay KO on each result after a knockout, photographs the replay (`5_replay_*.png`) and the results after it (`5z_after_replay.png`), and logs whether it ended exactly as the fight did (`[AutoPlay] Replay: same end ...`); add `-replayskip` to skip it with a tap after 2.5 s. `-motionshot` photographs the menus' motion frame by frame before the matches: a screen opening (`motion_push_*.png`), a dialog springing open (`motion_pop_*.png`) and going back (`motion_back_*.png`); add `-reducemotion` to see it with Reduce menu motion on, for that run only. `-mastery n` masters the player's robot to rank n (nothing is paid for it) and puts on the best mastery finish it has earned, logging `[AutoPlay] Mastery: ...`; `-flair [n]` dresses the player's robot in each underglow, trail and flag in turn, one a match (starting n along), and logs which; every result line counts the trail puffs left in the match (`trailPuffs=`). The tour (`-screensshot`) also photographs the welcome-back pop-up after eight days away (`screen_welcome.png`), the weekly missions tab (`screen_daily_week.png`) and the Circuit, empty, with some stars, on another league and on a shut one (`screen_circuit*.png`), and Mode select again with the Circuit bar (`screen_mode_circuit.png`), and the Brawls page (`screen_mode_brawls.png`), and Practice with the dummy chosen (`screen_practice_dummy.png`), and the Accessibility settings (`screen_settings_access.png`), the events calendar (`screen_calendar.png`), Home with letters waiting and the inbox on five letters, one gift claimed (`screen_home_inbox.png`, `screen_inbox*.png`), and the Profile with its Collection button and the Collection book on five of its sets (horns too), one prize claimed (`screen_profile_collection.png`, `screen_collection*.png`), and the paint shop's Flair tab with the free underglow and trail on (`screen_paint5.png`) and its Flag tab with the free chequered flag on (`screen_paint6.png`), and the Colours tab with the robot mastered and chrome on, then back with the mastery finishes locked (`screen_paint0_mastered.png`, `screen_paint0_after.png`), and the Finishing moves screen, new and with two second moves earned (`screen_finishers*.png`), and the weekend event on a Wednesday, a Saturday and a Sunday with the clock moved for it (`screen_weekend_*.png`, `screen_home_weekend.png`, `screen_calendar_weekend.png`). `-tuning <file>` tries changed balance numbers, `-shotevery n` photographs the fight every n seconds, `-name X` sets the player's name. `-keepprofile` plays on with the autoplay profile as it lies on disk, to try damaged saves. Autoplay uses its own throwaway profile (`player-autoplay.json`), never the player's. Every screenshot autoplay takes also checks the text on screen (`TextAudit.cs`): a label that is cut off, spills out of its box or the plate behind it, leaves the screen, or lands on another label is logged as a `[TextAudit]` line naming the screenshot and the label; a clean screen logs `all N labels in place`. Search the log for `[TextAudit]` after a `-screensshot` run.
+Extra options: `-team` plays Team Brawls (pictures `t1_start` to `t11_contested`: robots down, rescues under way, a contested one; rescues and the result are logged), and `-weak` with it leaves the player one hit from a wreck every few seconds, to see them go down, be rescued and go out for good. `-trials` plays the skill trials in turn, one a match, and logs each result (`trial_<id>_fight.png`, `trial_<id>_result.png`). `-padnav` drives the menus with a virtual controller before the fights and pauses the first fight with Start, photographing each step (`pad_*.png`) and logging what is selected. `-finishrating n` starts one hit from the knockout and plays every finishing move as that rating (1 Missed to 4 Perfect), with photographs of the slow-motion standoff (`3_standoff_*.png`) and the finish (`finish_*.png`); add `-finishweapon <WeaponType>` (for example `Flamethrower`) to see that weapon's finishing move and `-finishvariant 1` to see its second move (0 the first; the log names every move played, `[AutoPlay] Finisher: ...`), `-fightseconds n` cuts the clock short to see a points result, `-touchui` draws the phone controls on PC, `-tutorial` plays the First Fight and the name screen like a new player and then follows the guided first steps (`guide_*.png`), `-screensshot` photographs every menu screen before the matches (parts, parts garage, market, rivals and shop robot details included, and the garage's Equip best and second loadout), and the long lists when they are full (`full_*.png`), and `-uikitshot` photographs a specimen sheet of the menu kit (panels, buttons, tabs, icons), and `-wearshot <robot id>` photographs that robot at the four damage states (wear, scorch and side plates), and `-fitshot <robot id>` photographs that robot with every add-on and every pair it can carry (add `-rear` to the id to see it from behind, or a number, `-12`, for one of them close up), and `-paintshot` photographs every robot with a pattern, a race number and stickers, and `-reachshot` photographs every robot facing a Riveter just inside its weapon's reach with the weapon held at the end of its strike (`reach_base.png`; `-reachshot addons` for the add-on weapons, `-reachshot base2` or `addon3` for one pair close up; add `-matches 0`). `-reflect probe|none|sky` picks what the robots' metal reflects (Appendix C, section 4; `sky` is the washed-out look before 17 Dec 2026). The editor command `IronClash.EditorTools.ReachReport.Run` writes each model's measured footprint and weapon reach to `Tools/logs/reach_report.txt`. `-worn` starts the player's robot with damaged and failing parts, to see the breakdowns. `-training` fights the training dummy for 45 seconds instead of a match; `-spar` fights the sparring dummy that strikes back instead, photographs its red warning (`spar_tell_*.png`) and logs its strikes (`[AutoPlay] Sparring: thrown=... dodged=... blocked=... hit=... punished=... best=...`). `-perf` logs each match against the performance budgets (draw calls, triangles, particles, memory, frame times; add `-uncapped` for frame times as fast as the machine can draw), `-quality 0..2` sets Low, Medium or High for the run, `-challenge` plays today's daily challenge, `-testdrive` takes robots from the shop for test drives and logs whether the profile stayed the same (`TestDrive: ... unchanged`), `-gauntlet` plays Gauntlet rounds, one a match, starting a new run when one ends (the result line adds the run's outcome, round, coins, score, health and mastery), `-circuit` plays the Circuit's next fight each match (`-circuitevent <id>`, for example `six_way_scrap`, plays that one, after winning every fight before it in full; the result line adds the goals met, new stars, coins and prizes), `-quickmatch` plays Quick Matches (opponent built to the player's power and driven by a named rival, paid, with lasting damage) instead of Practice, `-pause` opens the pause menu in each fight and resumes, `-newplayer` starts with what a released game gives (Bolt, two add-ons) and ends by photographing the robot given after the first match and one bought in the shop (`robot_*.png`); add `-tutorial` for the whole start. Each match's result line also counts the weapon traits that went off (`traits=me.WallSlam:2,...`), and the first four call-outs are photographed (`trait_*.png`). `-hill` plays King of the Hill and photographs the start, the fight on the hill, the hill moving and later moments (`h1_start.png` to `h6_late.png`), the player wrecked and back (`h7_wrecked.png`, `h8_back.png`), and logs every robot's points and place; `-push` plays Push Out and photographs the start, the shoving and later moments as the platform shrinks (`p1_start.png` to `p6_late.png`), the player pushed off and back (`p7_pushed_off.png`, `p8_back.png`), and logs every robot's ring-outs, falls, place and health (always full); `-bestof 3` plays each duel as a best of three and photographs each round's end (`s1_round_end.png`) and the next round's countdown (`s2_countdown.png`), logging each round (`[AutoPlay] Series: ...`) and the series score, rounds and bonus on the pay line; `-melt` plays Meltdowns and photographs the start, the first glow, the first melt and later as the floor closes in (`x1_start.png` to `x6_late.png`) and the player on the melt (`x7_on_the_melt.png`), and logs every robot's place, knockouts, damage from the melt and health; `-boss` plays Boss Brawls against this week's Titan and photographs the start and later moments (`b1_start.png` to `b4_late.png`), a slam winding up (`b5_slam.png`) and the Titan enraged (`b6_enraged.png`), and logs the outcome, the Titan's health taken and stage, and every robot's damage and share; with `-sitout` the allies carry the fight, to check the fair-share rule; `-rumble` plays Scrap Rumbles; once the player is out it photographs the spectating (`r9_spectating.png`), presses Next robot (`r9b_next.png`) and watches to the end, or with `-leaveout` leaves with two taps (`r9c_leave_sure.png`) to check that only the loss shows; `-arena <id>` fights the duels in that arena (for example `-arena substation` or `-arena cage`); `-pitdive` (with `-arena cage`) skips the fight to just before the pit opens and drives the player into it, to see the fall, the call-outs and the results without a Final Blow; `-devcode <code>` unlocks developer mode with the code and photographs the Developer tab, the phone report and the FPS line, then locks it again (`screen_dev_*.png`); `-lowend` pretends to be a 1.5 GB, Android 7.1, two-core phone and photographs the warning (`screen_device_warning.png`); `-sitout` leaves the player's robot standing still, for a sure knock-out. `-colourblind` turns on the colour-blind friendly corner colours for the run (section 7l). Every horn sounded is logged (`[Horn] <id> at <volume>`). `-days n` runs the game's clock n days ahead (or behind, with a minus) for the whole run, to play a weekend event (section 7k) on a weekday. `-replay` presses Replay KO on each result after a knockout, photographs the replay (`5_replay_*.png`) and the results after it (`5z_after_replay.png`), and logs whether it ended exactly as the fight did (`[AutoPlay] Replay: same end ...`); add `-replayskip` to skip it with a tap after 2.5 s. `-motionshot` photographs the menus' motion frame by frame before the matches: a screen opening (`motion_push_*.png`), a dialog springing open (`motion_pop_*.png`) and going back (`motion_back_*.png`); add `-reducemotion` to see it with Reduce menu motion on, for that run only. `-mastery n` masters the player's robot to rank n (nothing is paid for it) and puts on the best mastery finish it has earned, logging `[AutoPlay] Mastery: ...`; `-flair [n]` dresses the player's robot in each underglow, trail and flag in turn, one a match (starting n along), and logs which; every result line counts the trail puffs left in the match (`trailPuffs=`). The tour (`-screensshot`) also photographs the welcome-back pop-up after eight days away (`screen_welcome.png`), the weekly missions tab (`screen_daily_week.png`) and the Circuit, empty, with some stars, on another league and on a shut one (`screen_circuit*.png`), and Mode select again with the Circuit bar (`screen_mode_circuit.png`), and the Brawls page (`screen_mode_brawls.png`), and Practice with the dummy chosen (`screen_practice_dummy.png`), and the Accessibility settings (`screen_settings_access.png`), the events calendar (`screen_calendar.png`), Home with letters waiting and the inbox on five letters, one gift claimed (`screen_home_inbox.png`, `screen_inbox*.png`), and the Profile with its Collection button and the Collection book on five of its sets (horns too), one prize claimed (`screen_profile_collection.png`, `screen_collection*.png`), and the paint shop's Flair tab with the free underglow and trail on (`screen_paint5.png`) and its Flag tab with the free chequered flag on (`screen_paint6.png`), and the Colours tab with the robot mastered and chrome on, then back with the mastery finishes locked (`screen_paint0_mastered.png`, `screen_paint0_after.png`), and the Finishing moves screen, new and with two second moves earned (`screen_finishers*.png`), and the weekend event on a Wednesday, a Saturday and a Sunday with the clock moved for it (`screen_weekend_*.png`, `screen_home_weekend.png`, `screen_calendar_weekend.png`). `-addons <id>,<id>` fits the player's robot with those add-ons (for example `blade_t0,flamer_t0`), `-tuning <file>` tries changed balance numbers, `-shotevery n` photographs the fight every n seconds, `-name X` sets the player's name. `-keepprofile` plays on with the autoplay profile as it lies on disk, to try damaged saves. Autoplay uses its own throwaway profile (`player-autoplay.json`), never the player's. Every screenshot autoplay takes also checks the text on screen (`TextAudit.cs`): a label that is cut off, spills out of its box or the plate behind it, leaves the screen, or lands on another label is logged as a `[TextAudit]` line naming the screenshot and the label; a clean screen logs `all N labels in place`. Search the log for `[TextAudit]` after a `-screensshot` run.
 
-The owner's art packs are copied into the Unity project by two scripts; run them again whenever a pack changes:
+The owner's art packs are copied into the Unity project by two scripts, and a third takes the faint cut-out film off the copies; run them again whenever a pack changes:
 
 ```powershell
 python ArtSource/tools/import_broadcast_pack.py
 python ArtSource/tools/import_expansion_pack.py
+python ArtSource/tools/clean_picture_film.py
 ```
 
 Player-facing text lives in `IronClash/Assets/_Game/Resources/Localization/en.json`; a new language is a copy of that file with the values translated.
@@ -2795,15 +3053,16 @@ The same `build_audio.py` makes the music: three new pieces edited from licensed
 (stereo OGG, levelled quietly under the effects, looping on the beat). Battle A trades 16-bar sections of two 129 BPM
 tracks, beat-matched, with real metal hits marking each change; Battle B is an industrial metal track with a second
 track's drop punched in through metal impacts and an air blast; the menu is a stadium track over a real stadium crowd.
-The game picks one battle piece per match. The old synthesised music generator (`make_audio.py`) is kept as a fallback.
+The game picks one battle piece per match. `build_audio.py` borrows its filters from `make_audio.py`.
 
 **The owner's models (16 Dec 2026).** The 8 robots and two arenas in game are now the owner's own Blender files
-(`Editable_Robots/<Name>/<Name>_Red.blend`, `Industrial/Industrial/<Name>/<Name>.blend`). Two scripts convert them; run them
+(in `ArtSource/OwnerArtPacks`: `Robots/models/<Name>/<Name>_Red.blend`, `Arenas/models/<Name>/<Name>.blend`). Three scripts convert them; run them
 again whenever the owner changes a file, then rebuild the game:
 
 ```powershell
 & "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/import_owner_robots.py -- --out .
 & "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/import_owner_arenas.py -- --out .
+& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/import_owner_props.py -- --out .
 ```
 
 `import_owner_robots.py` (a table at the top says, per robot, which of the owner's groups are the weapon, the saw, and where
@@ -2813,54 +3072,66 @@ up and 4,000 far away, and exports it over `Art/Robots/<Name>/`. The Anvil's arm
 The owner's materials become the game's paint zones (Enamel and Blue are the paint, `M_Primary`; Black, Edge, Iron, Rim,
 Stripe and Tire keep their own); their textures are the same for all robots, so they are one shared sheet: run
 `python ArtSource/tools/make_swatches.py` after the owner changes a texture (`extract_owner_maps.py` saves the packed maps
-to `ArtSource/OwnerArtPacks/EditableRobots/maps`). The wear shader tiles each zone's swatch across the owner's UVs, with
-the shared normal map, under the paint colour and the wear.
+to `ArtSource/OwnerArtPacks/Robots/maps`). The wear shader tiles each zone's swatch across the owner's UVs, with
+the shared normal map, under the paint colour and the wear. The red and blue corners show the owner's Enamel and Blue
+textures as they are, so the robots match his `_Red` and `_Blue` renders; any other paint colour tints a grey copy of the
+enamel. The game keeps these textures loaded itself (`GameBootstrap`): a shader's global texture is not a reference, and
+freeing memory after a fight once threw them away, so every later fight showed white tyres and bare, untextured robots.
+
+**The robots' colours.** The robots look as in the owner's Blender renders wherever they stand, because the robot shader
+(`Shaders/Robot.shader`) brings his studio along: the light his three lamps give each side (measured on a white ball in his
+file), their soft shine, and his AgX view, baked to a table by `ArtSource/blender/bake_robot_view.py`
+(`Resources/Textures/RobotView.bytes`). The studio turns with the camera, and a low camera (garage, home screen, victory
+poses) brings some light of its own. The arena's lamp still casts the shadows. Check sheet: `IronClash.exe -autoplay -matches 0
+-coloursheet <garage or an arena's id> [-finish metallic] -shotdir <folder>`, then `python ArtSource/tools/compare_colours.py
+<folder> <place> sheet.png` puts the game beside his renders and prints both average colours. `-screensshot -plain` tours the
+menus in the standard paint.
 
 `import_owner_arenas.py` turns each arena half a turn (so the game's x and y are the owner's), keeps the moving parts as
 separate meshes on their pivots (`MOVE_Spikes`, `SPIN_Saw_*`, `MOVE_Grate_*`, `MOVE_Gate_*`, the `FX_Vent_*` points), cuts the
 rest in five (`Venue_Floor` inside the walls and one piece a side, so the stands behind the camera are not drawn) and exports
-into `Resources/Venues/`. It saves the packed textures to `ArtSource/OwnerArtPacks/Industrial/maps` and the game's copies
+into `Resources/Venues/`. It saves the packed textures to `ArtSource/OwnerArtPacks/Arenas/maps` and the game's copies
 (2048 px at most) to `Resources/Venues/Textures`, plus two maps baked from the owner's node trees: the floor's metal-gloss map
 (from the Satin roughness map) and the molten metal's glow (the Forged map through the owner's colour ramp). On import the
 editor makes one URP Lit material per owner material in `Resources/Venues/Materials` (`VenueMaterials.cs`: the owner's
 metallic, roughness, normal strength and glow; menu *Iron Clash > Build Venue Materials*), and `ArenaView` puts them on the
 venue by name. The venue's logo is the game's own (`UI/Logo`).
 
-Before 16 Dec 2026 the robots were built from code, following the owner's model sheets (`ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack/robots`).
-Those scripts still work, but running one overwrites the owner's robot in game. Each exports the FBX into the Unity project and renders review images; the compare tool puts them next to the art:
+**The industrial pack (21 Dec 2026).** The owner's second arena pack completed every venue: Substation, Championship
+Cage, Scrapheap, Plate and Foundry, the three props, the three new crowds, and 33 menu pictures. Its files were sorted
+into the project's folders: the `.blend` files and their review FBX under `ArtSource/OwnerArtPacks/Arenas/models/<Name>/`, the menu
+pictures under `Resources/UI/` and the crowds under `Resources/Venues/Textures/`. The pack's importer replaced
+`import_owner_arenas.py`; add `--square-only` to export just the five square venues, whose named parts (other than the
+still arena) are kept as parts on their pivots. Its material patch is applied in `VenueMaterials.cs` (brass, copper,
+ceramic, green, see-through glass and the four new crowds). Its notes are in `ArtSource/OwnerArtPacks/Arenas/notes/`.
+`ArenaView.Venues.cs` drives the new venues' parts from the game's own rules, so they never disagree with the fight:
+the Cage's hammers swing their quarter turn onto the plates and its pit doors slide 2.24 m apart, the Substation's arcs
+jump from its terminals, the Scrapheap's floor rings sink as a rumble's pit grows, the Plate's rings fall away as Push
+Out's edge closes, and a melted Foundry tile sinks into the molten metal. `import_owner_props.py` exports the podium's
+steps (`RumblePodium`), the flag's mast (`RobotView`) and the Titan's bolt-on armour, which the game fits round each
+robot's hull and wheels before scaling it up. The menu pictures are on the mode cards and buttons, the five screens'
+backgrounds, the Collection's trophies, the Circuit's league tabs and the skill trial cards; every word on them is still
+the game's own text, in the player's language. Each piece falls back to what was there before if its file is missing.
+
+The add-on weapons and shields are the owner's models (Appendix A, 7n). Measure them, write the table of where each goes, and
+convert them into `Art/AddOns/<Robot>/<ID>.fbx`:
 
 ```powershell
-foreach ($r in "bolt","riveter","anvil","bulwark","dart","roborage","ironcrusher","yarddog") { & "D:\Blender\blender.exe" -b --factory-startup -P "ArtSource/blender/build_robot_$r.py" -- --out . }
+& "D:\Blender\blender.exe" -b --factory-startup --disable-autoexec -P ArtSource/blender/import_owner_addons.py
 ```
 
-```powershell
-python ArtSource/tools/compare_robot.py bolt Bolt RB_Brawler_Bolt
-```
+`measure_addons.py` prints the sizes `make_fittings.py` reads; both say how to run them at the top.
 
-The five add-on weapons (from the owner's weapon sheets) and the two shields are built by one script into `Art/Weapons` and `Art/Shields`:
-
-```powershell
-& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/build_addons.py -- --out .
-```
-
-The arena kit (barriers, containers, light towers, furnaces, stands, and the hazard pieces: spike block, saw pit, flame grate)
-is one script into `Art/Arenas/Kit` (name pieces after `--` to rebuild only those, for example `HZ_SpikeBlock`). The floor and
-hazard-stripe textures and the crowd strips (cut from the owner's arena pictures) come from a Python script:
-
-```powershell
-& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/build_arena_kit.py -- --out .
-```
+The Cage's crowd picture is cut from the owner's arena picture by a Python script (the other crowds are the owner's own files):
 
 ```powershell
 python ArtSource/tools/make_arena_textures.py
 ```
 
-The game assembles each arena from these pieces around the hazard layout in `Core` (`ArenaView.cs`): Scrap Yard follows
-Freight Night, Furnace Pit follows Foundry. A moving part in a kit piece is named `MOVE` or `MOVE_*` (it rises with the
-hazard) and a spinning part `SPIN_*`; keep a moving mesh a direct child of the root, because nested children come out of
-the FBX export turned over unless their origin is at the world origin.
+The models, textures and art made from code before the owner's arrived (robots, weapons, the arena kit, the first logo and HUD,
+the style frames) were removed on 22 Dec 2026, with their scripts. They are in the Git history (commit `d9936de`).
 
-Robots, weapons, shields and the arena kit use the wear-and-damage shader `IronClash/Robot`: the importer switches their
+Robots, weapons and shields use the wear-and-damage shader `IronClash/Robot`: the importer switches their
 materials to it, and the game sets each robot's damage from its health. Regenerate the wear masks, re-import the models after
 a shader or importer change (menu *Iron Clash > Reimport All Art*), and photograph one robot at four damage levels:
 
@@ -2885,37 +3156,11 @@ python ArtSource/tools/make_mastery_art.py .
 blender -b --factory-startup -P ArtSource/blender/paint_layout.py
 ```
 
-Unity turns every FBX in `Assets/_Game/Art/Robots/`, `Art/Weapons/`, `Art/Shields/` and `Art/Arenas/` into a prefab under `Resources/` on import, and the game uses it
-in place of the greybox. Shared parts live in `parts.py` and `robot_kit.py`, export and review steps in `robot_common.py`.
+Unity turns every FBX in `Assets/_Game/Art/Robots/` and `Art/AddOns/` into a prefab under `Resources/` on import, and the game uses it
+in place of the greybox. The import scripts share their export steps in `robot_common.py`.
 Each robot's base weapon is a mesh named `WEAPON_Base` with its origin on its pivot (a spinning part is a mesh named
 `SPIN_*` with its origin on its axle), both direct children of the root; the game
 animates it by weapon type: the hammer swings, rams, lances and claws jab, wedges and forks lift, saws spin.
-
-Branding art (graffiti logo, robot tags, hazard stripes, crowd texture), all drawn from scratch:
-
-```powershell
-python ArtSource/tools/graffiti.py
-```
-
-Weapon models (Sledge Hammer, Spinning Blade), exported into `Assets/_Game/Art/Weapons/`:
-
-```powershell
-& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/weapons.py -- --out .
-```
-
-Industrial Street style frames (Cycles on the GPU, about 45 s; add `--quick` for a fast draft), then the HUD mock-up:
-
-```powershell
-& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/style_industrial.py -- --out .
-python ArtSource/tools/hud_mock.py
-```
-
-The earlier three-direction comparison (superseded by the owner's choice) can still be rendered:
-
-```powershell
-& "D:\Blender\blender.exe" -b --factory-startup -P ArtSource/blender/style_frames.py -- --out .
-python ArtSource/tools/style_sheet.py
-```
 
 ### Online matches (development)
 
@@ -2960,6 +3205,17 @@ Balance simulator: plays thousands of AI fights on the real combat code and writ
 
 ```powershell
 dotnet run -c Release --project DotNet/BalanceSim -- 20
+```
+
+Is Quick Match fair whatever robot and add-ons are fitted (`Docs/balance/power-report.md`), and what is each thing worth in a
+fight (prints the weights behind `PowerRating`; about 40 s)?
+
+```powershell
+dotnet run -c Release --project DotNet/BalanceSim -- 100 --power
+```
+
+```powershell
+dotnet run -c Release --project DotNet/BalanceSim -- 120 --power --fit
 ```
 
 #### Trying other numbers

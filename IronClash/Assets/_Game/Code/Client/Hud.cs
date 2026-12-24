@@ -45,6 +45,7 @@ namespace IronClash.Client
             BuildSpectate(safe);
             BuildFeed(safe);
             BuildHill(safe);
+            BuildTeam(safe);
             Show(false);
         }
 
@@ -54,6 +55,12 @@ namespace IronClash.Client
         RectTransform _hillBoard;
         readonly List<(RectTransform root, UnityEngine.UI.Image fill, UnityEngine.UI.Text points)> _hillRows = new List<(RectTransform, UnityEngine.UI.Image, UnityEngine.UI.Text)>();
         UnityEngine.UI.Text _backIn;
+        /// <summary>The line in the middle ("BACK IN 3", a rescue) is on screen, and where (screen pixels): name tags under it stand aside.</summary>
+        public static bool StatusOn;
+        public static Rect StatusArea;
+        /// <summary>The same for the list of knockouts on the left.</summary>
+        public static bool FeedOn;
+        public static Rect FeedArea;
         int _hillSeenHolder = -1, _nearWinCalled = -1;
         bool _hillMoveCalled;
         float _nextHillCallout;
@@ -174,6 +181,108 @@ namespace IronClash.Client
                 }
         }
 
+        // ---------- Team Brawl ----------
+
+        /// <summary>The two teams under the clock, ours left and theirs right: a chip a robot with its health, or that it is
+        /// down (and how far its rescue has got) or out.</summary>
+        RectTransform _teamBoard;
+        readonly List<(UnityEngine.UI.Image fill, UnityEngine.UI.Text state)> _teamChips = new List<(UnityEngine.UI.Image, UnityEngine.UI.Text)>();
+        const float ChipW = 84f, ChipBar = 70f, TeamGap = 26f;
+
+        void BuildTeam(RectTransform safe)
+        {
+            int side = IronClash.Core.Combat.TeamBrawl.Side;
+            float width = ChipW * side * 2 + TeamGap + 32f;
+            var plate = UI.UiKit.Img("TeamBoard", safe, "Slice_tab", new Vector2(0.5f, 1f), new Vector2(0f, -138f), new Vector2(width, 62f));
+            plate.pixelsPerUnitMultiplier = 1.6f;
+            _teamBoard = plate.rectTransform;
+            for (int i = 0; i < side * 2; i++)
+            {
+                float x = 16f + i * ChipW + (i >= side ? TeamGap : 0f) + (ChipW - ChipBar) * 0.5f;
+                var state = UI.UiKit.Label("State" + i, _teamBoard, null, 19, TextAnchor.MiddleCenter, new Vector2(0f, 0.5f), new Vector2(x - 4f, 9f), new Vector2(ChipBar + 8f, 26f));
+                state.rectTransform.pivot = new Vector2(0f, 0.5f);
+                state.fontStyle = FontStyle.Bold;
+                state.resizeTextForBestFit = true;
+                state.resizeTextMinSize = 13;
+                state.resizeTextMaxSize = state.fontSize;
+                state.verticalOverflow = VerticalWrapMode.Truncate;
+                var back = UI.UiKit.Img("Bar" + i, _teamBoard, null, new Vector2(0f, 0.5f), new Vector2(x, -13f), new Vector2(ChipBar, 12f));
+                back.rectTransform.pivot = new Vector2(0f, 0.5f);
+                back.color = new Color(0f, 0f, 0f, 0.65f);
+                var fill = UI.UiKit.Img("Fill", back.rectTransform, null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(ChipBar, 12f));
+                fill.rectTransform.pivot = new Vector2(0f, 0.5f);
+                _teamChips.Add((fill, state));
+            }
+            var line = UI.UiKit.Img("Middle", _teamBoard, null, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(3f, 40f));
+            line.color = new Color(1f, 1f, 1f, 0.25f);
+            _teamBoard.gameObject.SetActive(false);
+        }
+
+        /// <summary>The board, and a line in the middle while the player is down or getting a team-mate running.</summary>
+        void TickTeam(MatchState s, bool on)
+        {
+            on &= s?.Rumble?.Team != null && !s.IsOver;
+            _teamBoard.gameObject.SetActive(on);
+            if (!on) return;
+            for (int i = 0; i < _teamChips.Count && i < s.Robots.Length; i++)
+            {
+                var (fill, state) = _teamChips[i];
+                var r = s.Robots[i];
+                var c = PracticeSession.CornerOf(i);
+                bool down = IronClash.Core.Combat.TeamBrawl.Down(s, r);
+                float share = r.Out ? 0f : down ? r.RescueWork : r.HealthFraction;
+                fill.color = down ? UI.UiKit.Hazard : c;
+                fill.rectTransform.sizeDelta = new Vector2(ChipBar * Mathf.Clamp01(share), 12f);
+                state.text = r.Out ? UI.L.T("team.out") : down ? UI.L.T("team.down") : i == 0 ? UI.L.T("team.you") : UI.L.T("team.health", Mathf.CeilToInt(r.HealthFraction * 100f));
+                bool blink = down && Mathf.Repeat(Time.unscaledTime * 1.6f, 1f) < 0.5f;
+                state.color = r.Out ? UI.UiKit.Muted : down ? (blink ? new Color(1f, 0.35f, 0.28f) : UI.UiKit.TextColour) : Color.Lerp(c, Color.white, 0.55f);
+            }
+            if (s.Phase != MatchPhase.Fighting) return;
+            var me = s.Robots[0];
+            string line = null;
+            if (IronClash.Core.Combat.TeamBrawl.Down(s, me))
+            {
+                int pct = Mathf.FloorToInt(me.RescueWork * 100f);
+                line = IronClash.Core.Combat.TeamBrawl.Contested(s, me) ? UI.L.T("team.you_contested")
+                    : IronClash.Core.Combat.TeamBrawl.Beside(s, me, true) > 0 ? UI.L.T("team.you_rescue", pct) : UI.L.T("team.you_wait");
+            }
+            else if (me.InPlay)
+                foreach (var r in s.Robots)
+                {
+                    if (r.Team != me.Team || !IronClash.Core.Combat.TeamBrawl.Down(s, r)
+                        || IronClash.Core.Numerics.Vec2.Distance(r.Pos, me.Pos) > s.Rumble.Team.RescueReach) continue;
+                    line = IronClash.Core.Combat.TeamBrawl.Contested(s, r) ? UI.L.T("team.contested") : UI.L.T("team.rescuing", NameOf(r.Slot).ToUpperInvariant(), Mathf.FloorToInt(r.RescueWork * 100f));
+                    break;
+                }
+            _backIn.enabled = line != null && !BattleOverlay.CalloutOn; // a call-out banner takes the stage
+            if (line != null) _backIn.text = line;
+        }
+
+        /// <summary>Team Brawl: who went down, who is out for good.</summary>
+        void TeamDownCallout(SimEvent e)
+        {
+            var st = _session.State;
+            bool forGood = st.Robots[e.Robot].Out, mate = st.Robots[e.Robot].Team == st.Robots[0].Team;
+            string who = NameOf(e.Robot);
+            if (e.Robot == 0) _overlay.Callout(UI.L.T(forGood ? "battle.callout.team_you_out" : "battle.callout.team_you_down"), Danger, true);
+            else if (mate) _overlay.Callout(UI.L.T(forGood ? "battle.callout.team_mate_out" : "battle.callout.team_mate_down", who), Danger, false);
+            else if (e.Other == 0) _overlay.Callout(UI.L.T(forGood ? "battle.callout.team_foe_out" : "battle.callout.knockout", who), Gold, true);
+            else _overlay.Callout(UI.L.T(forGood ? "battle.callout.team_foe_out" : "battle.callout.team_foe_down", who), UI.Tone.Cream, false);
+            AddFeed(e.Robot, e.Other, false, wrecked: true);
+        }
+
+        void RescueCallout(SimEvent e)
+        {
+            var st = _session.State;
+            bool mate = st.Robots[e.Robot].Team == st.Robots[0].Team;
+            if (e.Robot == 0) _overlay.Callout(UI.L.T("battle.callout.you_back"), Gold, true);
+            else if (e.Other == 0) _overlay.Callout(UI.L.T("battle.callout.team_rescued", NameOf(e.Robot)), Gold, true);
+            else _overlay.Callout(UI.L.T(mate ? "battle.callout.team_mate_back" : "battle.callout.team_foe_back", NameOf(e.Robot)), mate ? Gold : Danger, false);
+            if (e.Other < 0) return;
+            _feed.Insert(0, (UI.L.T("battle.feed.rescued", FeedName(e.Other), FeedName(e.Robot)), Time.unscaledTime));
+            if (_feed.Count > FeedLines) _feed.RemoveAt(_feed.Count - 1);
+        }
+
         void BuildSpectate(RectTransform safe)
         {
             var plate = UI.UiKit.Img("Spectate", safe, "Slice_tab", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1180f, 104f), raycast: true);
@@ -244,7 +353,7 @@ namespace IronClash.Client
 
         void CourseLapCallout(int passed)
         {
-            int n = IronClash.Core.Combat.DodgeCourse.Gates.Length;
+            int n = _session.Course.Gates.Length;
             if (passed % n == 0) _overlay.Callout(UI.L.T("battle.callout.course_lap", passed / n), Gold, false);
         }
 
@@ -281,8 +390,8 @@ namespace IronClash.Client
         /// <summary>Teaches the hit-zone rules in play: rear hits and broken shields get a call-out.</summary>
         void Callouts(SimEvent e)
         {
-            if (!Mine(e) && e.Type != SimEventType.Entered && e.Type != SimEventType.Eliminated && e.Type != SimEventType.BossSlam && e.Type != SimEventType.BossStage) return;
-            if (_session.PlayerOut && e.Type != SimEventType.Eliminated) return; // watching the rest: only who goes out
+            if (!Mine(e) && e.Type != SimEventType.Entered && e.Type != SimEventType.Eliminated && e.Type != SimEventType.BossSlam && e.Type != SimEventType.BossStage && e.Type != SimEventType.Rescued) return;
+            if (_session.PlayerOut && e.Type != SimEventType.Eliminated && e.Type != SimEventType.Rescued) return; // watching the rest: only who goes out (or is rescued)
             switch (e.Type)
             {
                 case SimEventType.WeaponHit:
@@ -360,6 +469,8 @@ namespace IronClash.Client
                     }
                     break;
                 }
+                case SimEventType.Rescued: RescueCallout(e); break;
+                case SimEventType.Eliminated when _session.State?.Rumble?.Team != null: TeamDownCallout(e); break;
                 case SimEventType.Eliminated when _session.State?.Rumble?.Boss != null:
                 {
                     // Boss Brawl: the Titan down, an ally down, or the player down (the crew fights on)
@@ -415,6 +526,15 @@ namespace IronClash.Client
             TickFeed(show && s.Rumble != null && !leftOut && !s.IsOver); // the results have the standings
             TickSpectate(show && _session.PlayerOut);
             TickHill(s, show && !leftOut);
+            TickTeam(s, show && !leftOut);
+            StatusOn = show && _backIn.enabled;
+            if (StatusOn)
+            {
+                // Where the line's words are (screen pixels: the canvas is an overlay), for the name tags to stand aside
+                float k = _backIn.canvas.scaleFactor, w = Mathf.Min(_backIn.preferredWidth, _backIn.rectTransform.rect.width) * k, h = _backIn.fontSize * 1.3f * k;
+                var mid = _backIn.rectTransform.TransformPoint(_backIn.rectTransform.rect.center);
+                StatusArea = new Rect(mid.x - w * 0.5f, mid.y - h * 0.5f, w, h);
+            }
             _pause.gameObject.SetActive(show && !s.IsOver && !_session.Replaying);
             if (!show) return;
             int focus = s.Rumble != null ? Mathf.Clamp(_session.Focus, 1, s.Robots.Length - 1) : 1;
@@ -461,6 +581,13 @@ namespace IronClash.Client
                 int stage = IronClash.Core.Combat.BossBrawl.Stage(s);
                 if (_left != -10 - stage) { _left = -10 - stage; _battleHud.SetLabel(UI.L.T("boss.stage." + stage)); }
             }
+            else if (s.Rumble?.Team != null)
+            {
+                // Team Brawl: how many run on each side where the round goes
+                int ours = IronClash.Core.Combat.TeamBrawl.Running(s, 0), theirs = IronClash.Core.Combat.TeamBrawl.Running(s, 1);
+                int key = -100 - ours * 10 - theirs;
+                if (_left != key) { _left = key; _battleHud.SetLabel(UI.L.T("team.count", ours, theirs)); }
+            }
             else if (s.Rumble?.Push != null)
             {
                 // Push Out: the target where the round goes (the ring-outs are on the board below)
@@ -504,13 +631,14 @@ namespace IronClash.Client
             else
             {
                 bool late = s.Phase == MatchPhase.Fighting && s.PhaseTimer <= LateSeconds;
-                _battleHud.SetTime(s.Phase == MatchPhase.Countdown ? s.FightSeconds : (s.Phase == MatchPhase.Fighting ? s.PhaseTimer : 0f), late);
+                // After a knockout the clock stops where the fight ended, not at 0:00 as if time had run out
+                _battleHud.SetTime(s.Phase == MatchPhase.Countdown ? s.FightSeconds : s.Phase == MatchPhase.Fighting ? s.PhaseTimer : Mathf.Max(0f, s.FightSeconds - s.FightTime), late);
                 int second = late ? Mathf.CeilToInt(s.PhaseTimer) : -1;
                 if (second != _lateSecond && second > 0) GameAudio.Play("countdown", second <= 3 ? 0.6f : 0.35f, second <= 3 ? 1.25f : 1.05f);
                 _lateSecond = second;
             }
             bool live = !s.IsOver;
-            _battleHud.SetStatus(false, live && !s.Robots[0].Out, s.Robots[0]); // a robot knocked out of a rumble has no live state
+            _battleHud.SetStatus(false, live && !s.Robots[0].Out && !IronClash.Core.Combat.TeamBrawl.Down(s, s.Robots[0]), s.Robots[0]); // a robot knocked out of a rumble has no live state
             _battleHud.SetStatus(true, live && s.Robots[focus].InPlay, s.Robots[focus]);
         }
 
@@ -554,6 +682,8 @@ namespace IronClash.Client
         {
             float now = Time.unscaledTime;
             _feed.RemoveAll(f => now - f.at > FeedSeconds);
+            FeedOn = on && _feed.Count > 0;
+            float widest = 0f;
             for (int i = 0; i < FeedLines; i++)
             {
                 var t = _feedText[i];
@@ -565,6 +695,13 @@ namespace IronClash.Client
                 var c = t.color;
                 c.a = Mathf.Clamp01((FeedSeconds - age) / FeedFade) * Mathf.Clamp01(age / 0.15f); // quick fade in, slow fade out
                 t.color = c;
+                widest = Mathf.Max(widest, Mathf.Min(t.preferredWidth, t.rectTransform.rect.width));
+                if (i < _feed.Count - 1 && i < FeedLines - 1) continue;
+                // The last line: from its foot up to the first one's top (screen pixels: the canvas is an overlay)
+                var first = _feedText[0].rectTransform;
+                var top = first.TransformPoint(new Vector3(first.rect.xMin, first.rect.yMax));
+                var foot = t.rectTransform.TransformPoint(new Vector3(t.rectTransform.rect.xMin, t.rectTransform.rect.yMin));
+                FeedArea = Rect.MinMaxRect(top.x, foot.y, top.x + widest * t.canvas.scaleFactor, top.y);
             }
         }
 

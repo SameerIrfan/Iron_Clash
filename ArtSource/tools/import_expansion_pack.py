@@ -1,12 +1,13 @@
 """
 Imports the owner's expansion art pack (ArtSource/OwnerArtPacks/Iron-Clash-Expansion-Pack) into the Unity project: the pieces the battle
-uses now go into Assets/_Game/Resources/HUD/Pack (portraits, banners, bars, status icons, touch controls).
+uses now go into Assets/_Game/Resources/HUD/Pack (banners, bars, status icons, touch controls).
 
   python ArtSource/tools/import_expansion_pack.py
 
 Run after import_broadcast_pack.py. The menu kit (stretchable panels and buttons, icons, currencies, rarity badges,
 avatars, backgrounds) goes into Assets/_Game/Resources/UI, with each stretchable piece's fixed borders written to
-UI/slices.txt for the Unity importer. Effects and model sheets stay in the pack folders until they are used.
+UI/slices.txt for the Unity importer. The effect pictures of both packs go into Assets/_Game/Resources/Vfx as Fx_*.png
+(the battle's Fx draws them). Model sheets and arena pictures stay in the pack folders: they are references for the 3D art.
 
 The Final Blow track's coloured zones are repainted to the game's own timing windows (FinalBlowJudge.Rate:
 Perfect within 0.04 of the centre, Excellent 0.10, Good 0.22), because the pack's notes say to bind the display
@@ -22,6 +23,23 @@ PACK = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Expansion-Pa
 BROADCAST = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game")
 OUT = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "HUD", "Pack")
 UI = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "UI")
+VFX = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "Vfx")
+
+# The packs' effect pictures and the names the battle's Fx loads them by
+EFFECTS = {
+    os.path.join(PACK, "effects", "explosion.png"): "Fx_Explosion",
+    os.path.join(PACK, "effects", "hammer-crack.png"): "Fx_HammerCrack",
+    os.path.join(PACK, "effects", "hit-flash.png"): "Fx_HitFlash",
+    os.path.join(PACK, "effects", "metal-debris.png"): "Fx_MetalDebris",
+    os.path.join(PACK, "effects", "scorch-mark.png"): "Fx_ScorchMark",
+    os.path.join(PACK, "effects", "smoke.png"): "Fx_Smoke",
+    os.path.join(BROADCAST, "effects", "boost-trail.png"): "Fx_BoostTrail",
+    os.path.join(BROADCAST, "effects", "collision-sparks.png"): "Fx_CollisionSparks",
+    os.path.join(BROADCAST, "effects", "dust-ring.png"): "Fx_DustRing",
+    os.path.join(BROADCAST, "effects", "electrical-short.png"): "Fx_ElectricShort",
+    os.path.join(BROADCAST, "effects", "flame-jet.png"): "Fx_FlameJet",
+    os.path.join(BROADCAST, "effects", "tire-dust.png"): "Fx_TireDust",
+}
 
 # Must match FinalBlowJudge.Rate (Core/Runtime/Combat/Simulation.cs)
 PERFECT, EXCELLENT, GOOD = 0.04, 0.10, 0.22
@@ -60,12 +78,8 @@ def repaint_track():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    robots = os.path.join(PACK, "robots")
-    for folder in os.listdir(robots):
-        name = folder.replace("-", "")
-        for colour in ("red", "blue"):
-            copy(os.path.join("robots", folder, f"{folder}-{colour}-portrait-384.png"), f"Portrait_{name}_{colour}.png")
-    # The expansion supersedes the broadcast pack's single-colour portraits
+    # The robots' portraits and selection pictures come from the game's own robots (make_robot_pictures.py), so that they match
+    # what is in the arena; the pack's stay in the pack. The broadcast pack's single-colour portraits are not used either
     for f in os.listdir(OUT):
         if f.startswith("Portrait_") and f.endswith(".png") and f.count("_") == 1:
             os.remove(os.path.join(OUT, f))
@@ -85,7 +99,37 @@ def main():
         copy(os.path.join("touch-controls", f + ".png"), "Control_" + f + ".png")
     shutil.copy2(os.path.join(BROADCAST, "hud-controls", "boost.png"), os.path.join(OUT, "Control_boost.png"))
     import_menu_kit()
-    print("imported into", OUT, "and", UI)
+    import_effects()
+    print("imported into", OUT, ",", UI, "and", VFX)
+
+
+def import_effects():
+    """The effect pictures, their outermost pixels faded out so no particle ever shows a hard square edge."""
+    os.makedirs(VFX, exist_ok=True)
+    for src, name in EFFECTS.items():
+        im = Image.open(src).convert("RGBA")
+        w, h = im.size
+        edge = max(4, w // 32)
+        a = im.getchannel("A")
+        px = a.load()
+        for y in range(h):
+            for x in range(w):
+                d = min(x, y, w - 1 - x, h - 1 - y)
+                if d < edge:
+                    px[x, y] = px[x, y] * d // edge
+        im.putalpha(a)
+        if name == "Fx_HitFlash":
+            # Its haze stops dead 20 px inside the frame, which shows as a faint square: let it die away instead
+            w, h = im.size
+            a = im.getchannel("A")
+            q = a.load()
+            for y in range(h):
+                for x in range(w):
+                    t = min(1.0, max(0.0, (min(x, y, w - 1 - x, h - 1 - y) - 18) / 90.0))
+                    if q[x, y] and t < 1.0 and q[x, y] < 90:
+                        q[x, y] = int(q[x, y] * t * t * (3 - 2 * t))
+            im.putalpha(a)
+        im.save(os.path.join(VFX, name + ".png"))
 
 
 def import_menu_kit():
@@ -103,10 +147,10 @@ def import_menu_kit():
     lines.append("Slice_callout 100 32 100 32")  # drawn by make_callout_plate.py, not part of the pack
     open(os.path.join(UI, "slices.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 
-    def folder(src, prefix):
+    def folder(src, prefix, only=None):
         d = os.path.join(PACK, *src.split("/"))
         for f in os.listdir(d):
-            if f.endswith(".png"):
+            if f.endswith(".png") and (only is None or f in only):
                 shutil.copy2(os.path.join(d, f), os.path.join(UI, prefix + f))
 
     folder("menus/icons", "Icon_")
@@ -122,21 +166,16 @@ def import_menu_kit():
 
     folder("economy/currencies", "Currency_")
     folder("economy/rarity", "Rarity_")
-    folder("menus/avatars", "Avatar_")
+    folder("menus/avatars", "Avatar_", ("avatar-frame.png", "avatar-red-spinner.png"))  # the others are not shown anywhere
     for f in os.listdir(os.path.join(PACK, "menus", "backgrounds")):
-        if f.endswith(".png"):
+        if f.endswith(".png") and not f.startswith("results"):  # the results come up over the arena, not a picture
             shutil.copy2(os.path.join(PACK, "menus", "backgrounds", f), os.path.join(UI, "Bg_" + f.split("-")[0] + ".png"))
     shutil.copy2(os.path.join(BROADCAST, "menus", "championship-garage-1920x1080.png"), os.path.join(UI, "Bg_garage.png"))
     for f in ("pause", "trophy", "wrench"):
         shutil.copy2(os.path.join(BROADCAST, "hud-controls", f + ".png"), os.path.join(UI, "Icon_" + f + ".png"))
     shutil.copy2(os.path.join(BROADCAST, "decals", "iron-clash-crown-graffiti.png"), os.path.join(UI, "Logo.png"))
 
-    # Robot selection pictures (garage, practice setup, versus intro) and add-on weapon pictures (garage)
-    robots = os.path.join(PACK, "robots")
-    for folder_name in os.listdir(robots):
-        for colour in ("red", "blue"):
-            src = os.path.join(robots, folder_name, f"{folder_name}-{colour}-selection-768.png")
-            shutil.copy2(src, os.path.join(UI, f"Select_{folder_name.replace('-', '')}_{colour}.png"))
+    # Add-on weapon pictures (garage)
     weapons = os.path.join(PACK, "weapons")
     for folder_name in os.listdir(weapons):
         src = os.path.join(weapons, folder_name, f"{folder_name}-inventory-768.png")

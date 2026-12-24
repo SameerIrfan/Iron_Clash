@@ -13,9 +13,9 @@ namespace IronClash.Client.UI.Screens
     /// </summary>
     public sealed class WeekendScreen : UiScreen
     {
-        public override string Background => "Bg_title";
+        public override string Background => "Bg_weekend";
 
-        static readonly Vector2 TopLeft = new Vector2(0f, 1f), Top = new Vector2(0.5f, 1f);
+        static readonly Vector2 Top = new Vector2(0.5f, 1f);
 
         /// <summary>What goal <paramref name="i"/> of an event pays this player, in words.</summary>
         public static string Prize(WeekendDef e, int i)

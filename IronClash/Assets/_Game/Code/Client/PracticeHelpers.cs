@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using IronClash.Core.Combat;
+using IronClash.Core.Data;
 using UnityEngine;
 
 namespace IronClash.Client
@@ -20,7 +21,7 @@ namespace IronClash.Client
 
         PracticeSession _session;
         MatchState _bound;
-        Transform _fan, _addOnFan, _ring;
+        Transform _fan, _addOnFan, _rearFan, _ring;
         Material _fanMat;
         /// <summary>The sparring dummy's reach, red on the floor while it readies a strike and solid as it strikes.</summary>
         Transform _threat;
@@ -50,6 +51,7 @@ namespace IronClash.Client
             bool course = _session.Course != null;
             Place(_fan, course ? null : me);
             Place(_addOnFan, course ? null : me);
+            Place(_rearFan, course ? null : me);
             Place(_ring, course ? null : dummy);
             Place(_threat, dummy);
             var spar = _session.Spar;
@@ -89,13 +91,17 @@ namespace IronClash.Client
                 var w = me.Primary.Def;
                 _fan = Make("Reach", Sector(me.Def.Front, me.Def.Front + w.Range, HalfArc(w.ArcDegrees), new Color(Reach.r, Reach.g, Reach.b, 0.6f)), out _fanMat);
             }
-            // The add-on weapons' longest reach, as a thin edge where it goes further
-            float addOn = 0f, arc = 0f;
-            foreach (var a in me.AddOnWeapons) if (a.Def.Range > addOn) { addOn = a.Def.Range; arc = HalfArc(a.Def.ArcDegrees); }
-            if (addOn > 0f)
+            // The longest reach of the add-on weapons at the front, and of those at the back, as a thin edge
+            foreach (bool back in new[] { false, true })
             {
-                float edge = me.Def.Front + addOn;
-                _addOnFan = Make("AddOnReach", Sector(edge - 0.08f, edge, arc, new Color(AddOnReach.r, AddOnReach.g, AddOnReach.b, 0.7f)), out _);
+                WeaponDef far = null;
+                foreach (var a in me.AddOnWeapons) if (a.Def.Rear == back && (far == null || a.Def.Range > far.Range)) far = a.Def;
+                if (far == null) continue;
+                float edge = me.Def.Edge(back) + far.Range, mid = back ? 180f : 0f, arc = HalfArc(far.ArcDegrees);
+                var line = new MeshParts();
+                line.Add(edge - 0.08f, edge, mid - arc, mid + arc, new Color(AddOnReach.r, AddOnReach.g, AddOnReach.b, 0.7f));
+                var made = Make("AddOnReach", line.Build(), out _);
+                if (back) _rearFan = made; else _addOnFan = made;
             }
             // The dummy's zones, just outside its body
             var dummy = s.Robots[1];
@@ -152,7 +158,7 @@ namespace IronClash.Client
                 if (r != null) Destroy(r.sharedMaterial);
                 Destroy(c.gameObject);
             }
-            _fan = _addOnFan = _ring = _threat = null;
+            _fan = _addOnFan = _rearFan = _ring = _threat = null;
             _bound = null;
         }
 

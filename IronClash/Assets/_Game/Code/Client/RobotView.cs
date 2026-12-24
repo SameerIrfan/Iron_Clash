@@ -11,16 +11,13 @@ namespace IronClash.Client
     /// base weapon, add-on weapons (smaller, on the side sockets) and shield plates that fall away when broken.
     /// Reads simulation state; never changes it.
     /// </summary>
-    public sealed class RobotView : MonoBehaviour
+    public sealed partial class RobotView : MonoBehaviour
     {
         RobotSim _sim;
         Fx _fx;
         Transform _body, _weaponPivot, _spinner;
         WeaponSim _spinnerOwner;
         Transform[] _addOnPivots = new Transform[0];
-        // Add-on weapon models: the part that moves (MOVE), the part that spins (SPIN_*), and the move's rest pose
-        Transform[] _addOnMove = new Transform[0], _addOnSpin = new Transform[0];
-        Vector3[] _addOnRest = new Vector3[0];
         float[] _addOnSwing = new float[0];
         bool[] _addOnWasWinding = new bool[0];
         GameObject[] _shieldParts = new GameObject[0];
@@ -65,12 +62,9 @@ namespace IronClash.Client
         Vector3[][] _addOnTips = new Vector3[0][];
         float _jab, _strikeReach = 1f;
         float[] _addOnReach = new float[0];
-        // Jabbing weapons punch out on a steel rod that slides out of the body behind them (base weapon, shocker prongs)
+        // A jabbing base weapon punches out on a steel rod that slides out of the body behind it
         Transform _rod;
         float _rodFrom, _restBack;
-        Transform[] _addOnRod = new Transform[0];
-        float[] _addOnRodFrom = new float[0], _addOnBack = new float[0];
-        const float AddOnJab = 0.3f;
 
         /// <summary>The robot it is fighting: a strike stops where it meets it instead of passing into it.</summary>
         public RobotView Opponent;
@@ -139,6 +133,7 @@ namespace IronClash.Client
             if (model != null) BuildFromModel(model);
             else BuildGreyboxChassis(def, r, dark, metal);
 
+            PlanAddOns();
             // The model carries its own base weapon (it is part of the robot's design); greybox robots get a stand-in
             if (_modelWeapon != null && _sim.Primary != null && _sim.Primary.Def.Type == def.BaseWeapon)
             {
@@ -159,18 +154,14 @@ namespace IronClash.Client
             }
             int n = _sim.AddOnWeapons.Length;
             _addOnPivots = new Transform[n];
-            _addOnMove = new Transform[n];
-            _addOnSpin = new Transform[n];
-            _addOnRest = new Vector3[n];
+            _mounts = new Mounted[n];
             _addOnSwing = new float[n];
             _addOnWasWinding = new bool[n];
             _addOnTips = new Vector3[n][];
             _addOnReach = new float[n];
-            _addOnRod = new Transform[n];
-            _addOnRodFrom = new float[n];
-            _addOnBack = new float[n];
             for (int i = 0; i < _sim.AddOnWeapons.Length; i++) _addOnPivots[i] = BuildWeapon(_sim.AddOnWeapons[i], i);
             BuildShields(r, metal);
+            if (_sim.Def.Scale != 1f) BuildTitanArmour(def);
             if (_custom != null) ApplyPaint(_custom);
             // One draw a part instead of one a paint zone; the hulk stays as it is, because burning out recolours it
             foreach (var part in GetComponentsInChildren<MeshRenderer>(true))
@@ -179,6 +170,89 @@ namespace IronClash.Client
             foreach (var part in _renderers)
                 if (part.TryGetComponent<MeshFilter>(out var f) && f.sharedMesh != null && f.sharedMesh.lodCount > 1) _detailed.Add(part);
             BuildFlair(); // after the parts are gathered: the glow takes no wear, flash or damage
+        }
+
+        // ---------------------------------------------------------------- the Titan's armour
+
+        /// <summary>
+        /// Boss Brawl's Titan wears the owner's bolt-on armour (Venues/Props/PR_TitanKit): a slab down each side and one across
+        /// the back, open side in, fitted round this robot's hull (and its wheels) at its built size; the Titan's scale then
+        /// takes it up with the robot. Without the kit the Titan is its robot, scaled.
+        /// </summary>
+        void BuildTitanArmour(RobotDef def)
+        {
+            var kit = Resources.Load<GameObject>("Venues/Props/PR_TitanKit");
+            if (kit == null) return;
+            // The hull's extent in the body's space: its surface, and the wheels beside it
+            float half = def.Body.HalfWidth, front = def.Body.Front, back = def.Body.Back;
+            if (_hullPoints.Count > 0)
+            {
+                half = 0f; front = float.MinValue; back = float.MinValue;
+                foreach (var p in _hullPoints)
+                {
+                    half = Mathf.Max(half, Mathf.Abs(p.x));
+                    front = Mathf.Max(front, p.z);
+                    back = Mathf.Max(back, -p.z);
+                }
+            }
+            if (_wheels != null)
+                foreach (var w in _wheels)
+                    foreach (var wr in w.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var b = wr.bounds;
+                        half = Mathf.Max(half, Mathf.Abs(_body.InverseTransformPoint(b.min).x), Mathf.Abs(_body.InverseTransformPoint(b.max).x));
+                    }
+            for (int i = 0; i < _shieldFits.Length; i++)
+                if (_sim.Shields[i].Def.Type == ShieldType.WrapArmour && _shieldParts[i] != null)
+                    foreach (var p in Points(_shieldParts[i].transform, 5))
+                    {
+                        half = Mathf.Max(half, Mathf.Abs(p.x));
+                        back = Mathf.Max(back, -p.z);
+                    }
+            float length = front + back, mid = (front - back) * 0.5f;
+            float tall = Mathf.Clamp(Height * 0.8f / 0.7f, 0.6f, 1.4f); // the owner's slabs stand 0.7 m: about the hull's shoulder
+
+            var inst = Instantiate(kit, _body, false);
+            inst.name = "TitanArmour";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            ArenaView.Dress(inst.transform, null);
+            var pieces = new List<Transform>();
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Armour_") && t.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null) pieces.Add(t);
+            foreach (var piece in pieces)
+            {
+                // Measured in the body's own axes (however the import turned the part), then fitted by a holder in those axes
+                var mesh = piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+                var box = new Bounds(_body.InverseTransformPoint(piece.TransformPoint(mesh.center)), Vector3.zero);
+                for (int k = 0; k < 8; k++)
+                {
+                    var corner = mesh.center + Vector3.Scale(mesh.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1));
+                    box.Encapsulate(_body.InverseTransformPoint(piece.TransformPoint(corner)));
+                }
+                var holder = new GameObject(piece.name).transform;
+                holder.SetParent(_body, false);
+                holder.localPosition = box.center;
+                piece.SetParent(holder, true);
+                var size = box.size;
+                if (Mathf.Abs(box.center.z) > Mathf.Abs(box.center.x))
+                {
+                    // Across the back, its inside 2 cm off the hull, about as wide as the hull
+                    float sx = Mathf.Clamp(half * 1.8f / Mathf.Max(0.1f, size.x), 0.5f, 2.5f);
+                    holder.localScale = new Vector3(sx, tall, 1f);
+                    holder.localPosition = new Vector3(0f, 0.12f + size.y * tall * 0.5f, -back - size.z * 0.5f - 0.02f);
+                }
+                else
+                {
+                    // Down one side, its inside 2 cm off the hull or the wheels, most of the robot's length
+                    float side = box.center.x < 0f ? -1f : 1f;
+                    float sz = Mathf.Clamp(length * 0.85f / Mathf.Max(0.1f, size.z), 0.5f, 2.5f);
+                    holder.localScale = new Vector3(1f, tall, sz);
+                    holder.localPosition = new Vector3(side * (half + size.x * 0.5f + 0.02f), 0.12f + size.y * tall * 0.5f, mid);
+                }
+            }
+            Destroy(inst);
+            foreach (var h in pieces) foreach (var c in h.GetComponentsInChildren<Collider>(true)) Destroy(c);
         }
 
         // ---------------------------------------------------------------- flair (Appendix A, 7c)
@@ -228,14 +302,14 @@ namespace IronClash.Client
                 go.transform.SetParent(transform, false);
                 go.transform.localPosition = new Vector3(0f, 0.035f, 0f);
                 go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                go.transform.localScale = new Vector3(r * 3.7f, r * 4.3f, 1f); // well past the hull, which hides the middle
+                go.transform.localScale = new Vector3(r * 2.9f, r * 3.4f, 1f); // a rim of light round the hull, which hides the middle
                 _glow = go.GetComponent<MeshRenderer>();
                 var m = new Material(Greybox.ParticleAdditive);
                 m.SetTexture("_BaseMap", GlowTexture());
                 // Every colour about as bright as the next: a pale one would wash the floor out, a deep one would hardly show
                 var hue = Greybox.Hex(glow.Rgba);
                 float luma = 0.3f * hue.r + 0.59f * hue.g + 0.11f * hue.b;
-                _glowColour = hue * Mathf.Clamp(0.62f / Mathf.Max(0.05f, luma), 0.5f, 1.25f);
+                _glowColour = hue * Mathf.Clamp(0.45f / Mathf.Max(0.05f, luma), 0.36f, 0.9f);
                 _glowColour.a = 1f;
                 m.SetColor("_BaseColor", _glowColour);
                 _glow.sharedMaterial = m;
@@ -294,6 +368,18 @@ namespace IronClash.Client
             _flagMast = new GameObject("FlagMast").transform;
             _flagMast.SetParent(transform, false);
             _flagMast.localPosition = foot;
+            // The owner's mast (Venues/Props/PR_FlagMast: the clamp at its foot, the brass ball cap at 0.8 m); a plain pole without it
+            var owners = Resources.Load<GameObject>("Venues/Props/PR_FlagMast");
+            if (owners != null)
+            {
+                var mast = Instantiate(owners, _flagMast, false);
+                mast.name = "Mast";
+                mast.transform.localPosition = Vector3.zero;
+                mast.transform.localRotation = Quaternion.identity;
+                mast.transform.localScale = Vector3.one * scale;
+                ArenaView.Dress(mast.transform, null);
+                foreach (var mr in mast.GetComponentsInChildren<MeshRenderer>(true)) mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             var steel = new Material(Greybox.Lit) { name = "FlagMast" };
             steel.SetColor("_BaseColor", new Color(0.22f, 0.23f, 0.25f));
             if (steel.HasProperty("_Metallic")) steel.SetFloat("_Metallic", 0.7f);
@@ -312,6 +398,7 @@ namespace IronClash.Client
             var gold = new Material(steel) { name = "Finial" };
             gold.SetColor("_BaseColor", new Color(0.85f, 0.66f, 0.18f));
             knob.GetComponent<MeshRenderer>().sharedMaterial = gold;
+            if (owners != null) { Destroy(pole); Destroy(knob); }
             foreach (var c in _flagMast.GetComponentsInChildren<Collider>()) Destroy(c);
 
             // The cloth: a grid, twice over (one side facing each way, so both are lit), moved every frame
@@ -471,11 +558,40 @@ namespace IronClash.Client
                 else body.SetColor("_BaseColor", Color.Lerp(b, new Color(0.9f, 0.92f, 0.95f), 0.4f)); // greybox: just lighter
                 return;
             }
-            Color.RGBToHSV(b, out float h, out float s, out float v);
+            Color.RGBToHSV(ShownColour(body), out float h, out float s, out float v);
             var deep = Color.HSVToRGB(h, Mathf.Min(1f, s * 1.15f), v * 0.78f);
-            body.SetColor("_BaseColor", deep);
+            // the owner's enamel keeps its own colour and is darkened the same way; a tint is deepened itself
+            body.SetColor("_BaseColor", OwnerEnamel(body) ? new Color(0.78f, 0.78f, 0.78f) : deep);
             if (body.HasProperty("_EmissionColor")) body.SetColor("_EmissionColor", deep * 0.28f);
         }
+
+        // The owner's paint (OwnerArtPacks/Robots/models/<Name>_Red and _Blue): the red and blue corners show his enamel textures as they
+        // are (T_Swatches slices 7 and 8, ArtSource/tools/make_swatches.py), so the robots look as in his renders; any other
+        // colour tints the grey paint slice. A brighter red and blue tint stood in for them until 21 Dec 2026.
+        const float OwnerRedSwatch = 8f, OwnerBlueSwatch = 9f; // slice + 1
+        // the two textures' average colours (Enamel.jpg, Blue.jpg), for what needs one colour
+        static readonly Color OwnerRed = new Color(0.573f, 0.137f, 0.114f), OwnerBlue = new Color(0.122f, 0.247f, 0.604f);
+
+        /// <summary>Paints a model's body zone in a corner colour: the owner's own enamel for the red and blue corners.</summary>
+        static void SetBodyPaint(Material m, Color paint)
+        {
+            bool swatch = m.HasProperty("_Swatch") && m.GetFloat("_Swatch") > 0f;
+            float owner = !swatch ? 0f : Same(paint, PracticeSession.PlayerPaint) ? OwnerRedSwatch : Same(paint, PracticeSession.OpponentPaint) ? OwnerBlueSwatch : 0f;
+            if (owner > 0f)
+            {
+                m.SetFloat("_Swatch", owner);
+                m.SetColor("_BaseColor", Color.white);
+            }
+            else m.SetColor("_BaseColor", paint);
+
+            static bool Same(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.01f;
+        }
+
+        static bool OwnerEnamel(Material m) => m.HasProperty("_Swatch") && m.GetFloat("_Swatch") >= OwnerRedSwatch;
+
+        /// <summary>The colour a body zone shows, on average.</summary>
+        static Color ShownColour(Material m) =>
+            !OwnerEnamel(m) ? m.GetColor("_BaseColor") : m.GetFloat("_Swatch") == OwnerRedSwatch ? OwnerRed : OwnerBlue;
 
         /// <summary>
         /// Paint (GDD 12, cosmetic only): the trim colour goes on the trim parts (the models' M_Accent zone, the greybox
@@ -487,7 +603,7 @@ namespace IronClash.Client
             c = IronClash.Core.Progression.Cosmetics.Clean(c);
             var trim = Greybox.Hex(c.SecondaryColor);
             // candy: a deep wet gloss; chrome: a mirror (the mastery finishes, Appendix A 7b)
-            (float smooth, float metal) finish = c.FinishId switch { "matte" => (0.12f, 0f), "metallic" => (0.78f, 0.85f), "candy" => (0.93f, 0.35f), "chrome" => (0.95f, 0.8f), _ => (0.45f, 0.1f) };
+            (float smooth, float metal) finish = c.FinishId switch { "matte" => (0.12f, 0f), "metallic" => (0.78f, 0.5f), "candy" => (0.93f, 0.35f), "chrome" => (0.95f, 0.8f), _ => (0.48f, 0.32f) }; // satin: as in the owner's files
             Material trimMat = null;
             var bodies = new List<(Matrix4x4 at, Material mat)>(); // one per place on the robot: the pattern runs on across the parts
             foreach (var r in GetComponentsInChildren<Renderer>(true))
@@ -591,10 +707,11 @@ namespace IronClash.Client
             for (int i = 0; i < _sim.Shields.Length; i++)
             {
                 var def = _sim.Shields[i].Def;
+                if (MountShield(i)) continue;
                 var root = new GameObject("Shield_" + def.Type).transform;
                 root.SetParent(_body, false);
                 _shieldParts[i] = root.gameObject;
-                if (BuildShieldModel(def, root, r)) continue;
+
                 // Sized to sit snugly on the robot: low, thin plates just outside the wheels and bumpers
                 if (def.Protects(HitZone.Front))
                 {
@@ -612,42 +729,6 @@ namespace IronClash.Client
                     Greybox.Box(root, new Vector3(0, 0.36f, -r * 0.92f), new Vector3(r * 1.3f, 0.36f, 0.07f), metal, "ShieldRear");
                 _shieldParts[i] = root.gameObject;
             }
-        }
-
-        /// <summary>
-        /// Shield models (built for a 1 m robot, scaled to this one): the Front Shield across the nose; Wrap Armour as a
-        /// skirt down each side (mirrored for the far side) and a plate across the back.
-        /// </summary>
-        bool BuildShieldModel(ShieldDef def, Transform root, float r)
-        {
-            var model = Resources.Load<GameObject>("Shields/SH_" + def.Type);
-            if (model == null) return false;
-            if (def.Type == ShieldType.FrontShield)
-            {
-                var inst = Instantiate(model, root, false);
-                inst.transform.localPosition = new Vector3(0f, 0.12f, r * 0.98f);
-                inst.transform.localScale = new Vector3(r, 1f, 1f);
-                inst.transform.localRotation = Quaternion.Euler(-12f, 0f, 0f);
-                return true;
-            }
-            foreach (var side in new[] { 1f, -1f })
-            {
-                // One instance per side: the skirt runs the robot's length; the rear plate is kept on the first only
-                var inst = Instantiate(model, root, false);
-                var skirt = inst.transform.Find("Side");
-                var rear = inst.transform.Find("Rear");
-                // Turn the skirt's outer (striped) face outwards, whichever way the export mirrored X
-                var mf = skirt != null ? skirt.GetComponent<MeshFilter>() : null;
-                float outward = mf != null && mf.sharedMesh.bounds.center.x < 0f ? -1f : 1f;
-                float sx = side * outward;
-                inst.transform.localPosition = new Vector3(side * r * 0.92f, 0.12f, 0f);
-                inst.transform.localScale = new Vector3(sx, 1f, r);
-                if (rear == null) continue;
-                if (side < 0f) { rear.gameObject.SetActive(false); continue; }
-                rear.localPosition = new Vector3(-side * r * 0.92f / sx, 0f, -0.9f);
-                rear.localScale = new Vector3(r, 1f, 1f / r);
-            }
-            return true;
         }
 
         void BuildFromModel(GameObject model)
@@ -692,22 +773,7 @@ namespace IronClash.Client
             for (int i = 0; i < _plates.Length; i++) _plateMounts[i] = _body.InverseTransformPoint(_plates[i].position);
 
             // Recolour the primary paint zone (customisation stays cosmetic: GDD 12).
-            Material painted = null;
-            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] == null || !mats[i].name.StartsWith("M_Primary")) continue;
-                    if (painted == null)
-                    {
-                        painted = new Material(mats[i]);
-                        painted.SetColor("_BaseColor", _paint);
-                    }
-                    mats[i] = painted;
-                }
-                r.sharedMaterials = mats;
-            }
+            Recolour(inst);
         }
 
         void BuildGreyboxChassis(RobotDef def, float r, Color dark, Color metal)
@@ -766,41 +832,14 @@ namespace IronClash.Client
             var dark = new Color(0.2f, 0.2f, 0.22f);
             var accent = new Color(0.95f, 0.55f, 0.1f);
             bool primary = slot < 0;
+            if (!primary && MountWeapon(slot, w) is Transform mounted) return mounted;
             var pivot = new GameObject(primary ? "BaseWeapon" : "AddOn" + slot).transform;
             pivot.SetParent(_body, false);
             float side = slot == 1 ? -1f : 1f;
             pivot.localPosition = primary
                 ? _primarySocket ?? new Vector3(0, 0.9f, r * 0.35f)
                 : (slot == 0 ? _addOn1Socket ?? _secondarySocket : _addOn2Socket) ?? new Vector3(side * r * 0.62f, 0.75f, r * 0.5f);
-            if (!primary)
-            {
-                // The owner's add-on weapon modules (ArtSource/blender/build_addons.py), bolted on the socket
-                var model = Resources.Load<GameObject>("Weapons/WP_" + w.Type);
-                if (model != null)
-                {
-                    var inst = Instantiate(model, pivot, false);
-                    inst.name = model.name;
-                    WeaponLook.Apply(inst, w.Tier); // trim, extra plating and lights of the weapon's tier
-                    foreach (var t in inst.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (t.name == "MOVE") { _addOnMove[slot] = t; _addOnRest[slot] = t.localPosition; }
-                        else if (t.name.StartsWith("SPIN_")) _addOnSpin[slot] = t;
-                    }
-                    if (_hullPoints.Count > 0) MountAtFront(pivot, w, side, slot, inst);
-                    if (_addOnMove[slot] != null) _addOnTips[slot] = StrikingEnd(_addOnMove[slot], 0.25f, out _);
-                    if (w.Type == WeaponType.ElectricShocker && _addOnMove[slot] != null && _addOnMove[slot].TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
-                    {
-                        var mv = _addOnMove[slot];
-                        _addOnBack[slot] = mf.sharedMesh.bounds.min.z + 0.03f;
-                        _addOnRodFrom[slot] = _addOnRest[slot].z + _addOnBack[slot] - 0.06f;
-                        var rod = Greybox.Box(mv.parent, new Vector3(_addOnRest[slot].x, _addOnRest[slot].y, _addOnRodFrom[slot]), new Vector3(0.07f, 0.07f, 0.01f), new Color(0.55f, 0.56f, 0.6f), "JabRod");
-                        rod.SetActive(false);
-                        _addOnRod[slot] = rod.transform;
-                    }
-                    return pivot;
-                }
-                pivot.localScale = Vector3.one * 0.7f; // greybox stand-in: a smaller auxiliary version
-            }
+            if (!primary) pivot.localScale = Vector3.one * 0.7f; // greybox stand-in: a smaller auxiliary version
 
             float reach = r + w.Range;
             switch (w.Type)
@@ -917,13 +956,16 @@ namespace IronClash.Client
             _poseSpin = spin;
         }
 
+        /// <summary>Standing in a menu: its paint shows its condition, but it does not smoke or spit sparks across the picture.</summary>
+        public bool Parked;
+
         /// <summary>
         /// Worn areas show it: a failing area trails smoke and spits sparks now and then; a stalled drive scrapes, a power
         /// cut crackles, a jammed weapon smokes. Damaged (not yet failing) areas give the odd spark.
         /// </summary>
         void WornAreas()
         {
-            if (_sim.Disabled || _sim.Wear == null) return;
+            if (Parked || _sim.Disabled || _sim.Wear == null) return;
             var fwd = transform.forward;
             var right = transform.right;
             var body = _sim.Def.Body;
@@ -941,21 +983,30 @@ namespace IronClash.Client
                 for (int i = 0; i < _sim.Wear.Length; i++)
                 {
                     int level = Malfunctions.Level(_sim.Wear[i]);
-                    if (level == 2) { _fx.Smoke(At(i)); if (Random.value < 0.3f) _fx.Sparks(At(i), 3); }
-                    else if (level == 1 && Random.value < 0.12f) _fx.Sparks(At(i), 2);
+                    if (level == 2) { _fx.Smoke(At(i)); if (Random.value < 0.4f) _fx.Sputter(At(i), At(i) - transform.position, true); }
+                    else if (level == 1 && Random.value < 0.14f) _fx.Sputter(At(i), At(i) - transform.position, false);
                 }
             }
-            if (_sim.StallTimer > 0f && Random.value < 0.4f) _fx.Sparks(At(1), 2);
+            if (_sim.StallTimer > 0f && Random.value < 0.15f) _fx.Sputter(At(1), At(1) - transform.position, false);
             if (_sim.PowerCutTimer > 0f && Random.value < 0.35f) _fx.Electric(At(2) + Random.insideUnitSphere * 0.25f, 2);
             if (_sim.WeaponCutTimer > 0f && Random.value < 0.25f) _fx.Smoke(At(0));
+        }
+
+        /// <summary>How high the base weapon stands right now, in the world (Anvil's raised hammer towers over it).</summary>
+        public float WeaponTop()
+        {
+            float top = 0f;
+            if (_modelWeapon == null || !_modelWeapon.gameObject.activeInHierarchy) return top;
+            foreach (var r in _renderers)
+                if (r != null && r.enabled && r.transform.IsChildOf(_modelWeapon)) top = Mathf.Max(top, r.bounds.max.y);
+            return top;
         }
 
         /// <summary>The working end of a weapon (add-on <paramref name="addOn"/>, or the base weapon for -1), in the world.</summary>
         public Vector3 WeaponTip(int addOn)
         {
             var fwd = transform.forward;
-            if (addOn >= 0 && addOn < _addOnPivots.Length && _addOnPivots[addOn] != null)
-                return _addOnPivots[addOn].position + fwd * 0.45f + Vector3.up * 0.1f;
+            if (addOn >= 0 && addOn < _mounts.Length && _mounts[addOn] != null) return _body.TransformPoint(_mounts[addOn].Tip);
             // The base weapon lands just past the robot's front
             return transform.position + fwd * (_sim.Def.Front + 0.15f) + Vector3.up * 0.5f;
         }
@@ -980,6 +1031,7 @@ namespace IronClash.Client
             float forwardSpeed = Vector3.Dot(Greybox.World(_sim.Vel + _sim.Knock), transform.forward);
             foreach (var w in _wheels) w.Rotate(_wheelAxis, forwardSpeed * 190f * Time.deltaTime, Space.Self);
 
+            _life = Mathf.MoveTowards(_life, _sim.Disabled ? 0f : 1f, Time.deltaTime / 0.7f);
             AnimateWeapon();
             DropBrokenShields();
             UpdateFlash();
@@ -993,7 +1045,7 @@ namespace IronClash.Client
             ShowDamage(1f - hp);
             UpdatePlates(hp);
             _smokeTimer -= Time.deltaTime;
-            if (hp < 0.35f && _smokeTimer <= 0f)
+            if (hp < 0.35f && _smokeTimer <= 0f && !Parked)
             {
                 _fx.Smoke(_smokeSockets.Length > 0 ? _body.TransformPoint(_smokeSockets[Random.Range(0, _smokeSockets.Length)])
                                                    : transform.position + Vector3.up * 0.9f);
@@ -1022,7 +1074,7 @@ namespace IronClash.Client
                 if (_rendered) ThrowPlate(plate);
                 else plate.gameObject.SetActive(false);
             }
-            if (_platesOff == 0 || _fx == null) return;
+            if (_platesOff == 0 || _fx == null || Parked) return;
             _sparkTimer -= Time.deltaTime;
             if (_sparkTimer > 0f) return;
             _sparkTimer = Random.Range(0.3f, 1.1f) * (hp < 0.25f ? 0.6f : 1f);
@@ -1196,6 +1248,30 @@ namespace IronClash.Client
             _ => BaseMotion.None,
         };
 
+        /// <summary>1 with the power on; runs down to 0 when the robot is knocked out (and back up if a team-mate revives it):
+        /// raised hammers sink onto whatever is under them and discs coast to a stop.</summary>
+        float _life = 1f;
+        readonly Sagging _sag = new Sagging();
+
+        /// <summary>A raised hammer with the power gone: how far down it is, how far it can go, and when to look again.</summary>
+        sealed class Sagging { public float Now, To, Look; }
+
+        /// <summary>Lets a raised hammer sink as the power goes, until it lies on the floor or on the robot under it. It keeps
+        /// looking, because the finishing move may shove the two robots apart.</summary>
+        void Sag(ref float windup, ref float strike, Sagging sag, Transform part, Vector3[] tips, System.Action<float> pose)
+        {
+            if (_life >= 1f) { sag.Now = sag.Look = 0f; return; }
+            sag.Look -= Time.deltaTime;
+            if (sag.Look <= 0f)
+            {
+                sag.Look = 0.15f;
+                sag.To = 0.95f * StrikeReach(part, tips, pose);
+            }
+            sag.Now = Mathf.MoveTowards(sag.Now, sag.To, Time.deltaTime * (0.3f + 2.5f * (1f - _life)));
+            windup *= _life;
+            strike = Mathf.Max(strike, sag.Now);
+        }
+
         /// <summary>
         /// The models' base weapons: the hammer arm rears back and slams down, rams, lances and claws pull back and
         /// punch forward, wedges, ploughs and forks snap up and settle. Saws spin (see the spinner below).
@@ -1223,6 +1299,7 @@ namespace IronClash.Client
                 windup = 0f;
                 strike = StrikeReach(_modelWeapon, _tips, t => PoseBase(w.Def.Type, 0f, t), MotionOf(w.Def.Type) == BaseMotion.Lift);
             }
+            if (MotionOf(w.Def.Type) == BaseMotion.Swing) Sag(ref windup, ref strike, _sag, _modelWeapon, _tips, t => PoseBase(w.Def.Type, 0f, t));
             PoseBase(w.Def.Type, windup, strike);
         }
 
@@ -1233,7 +1310,7 @@ namespace IronClash.Client
             switch (MotionOf(type))
             {
                 case BaseMotion.Swing:
-                    _modelWeapon.localRotation = Quaternion.Euler(-22f * windup + 45f * strike, 0f, 0f);
+                    _modelWeapon.localRotation = Quaternion.Euler(_longHammer ? HammerAngle(windup, strike) : -22f * windup + 45f * strike, 0f, 0f);
                     break;
                 case BaseMotion.Jab:
                     _modelWeapon.localPosition = _modelWeaponRest + Vector3.forward * (-0.08f * windup + _jab * strike);
@@ -1313,16 +1390,17 @@ namespace IronClash.Client
         /// The striking end of a moving weapon part, in the part's own space: its points within <paramref name="depth"/>
         /// of its front (the hammer head, the claw and lance tips, the ram face, the shocker's prongs).
         /// </summary>
-        Vector3[] StrikingEnd(Transform part, float depth, out float front)
+        Vector3[] StrikingEnd(Transform part, float depth, out float front, bool rear = false)
         {
             var points = new List<Vector3>();
             front = -9f;
+            float way = rear ? -1f : 1f; // a weapon at the back strikes backwards
             var filters = part.GetComponentsInChildren<MeshFilter>(true);
             foreach (var f in filters)
             {
                 if (f.sharedMesh == null || !f.sharedMesh.isReadable || f.name.EndsWith("_LOW")) continue;
                 var toBody = _body.worldToLocalMatrix * f.transform.localToWorldMatrix;
-                foreach (var v in f.sharedMesh.vertices) front = Mathf.Max(front, toBody.MultiplyPoint3x4(v).z);
+                foreach (var v in f.sharedMesh.vertices) front = Mathf.Max(front, toBody.MultiplyPoint3x4(v).z * way);
             }
             foreach (var f in filters)
             {
@@ -1330,7 +1408,7 @@ namespace IronClash.Client
                 var toBody = _body.worldToLocalMatrix * f.transform.localToWorldMatrix;
                 var toPart = part.worldToLocalMatrix * f.transform.localToWorldMatrix;
                 foreach (var v in f.sharedMesh.vertices)
-                    if (toBody.MultiplyPoint3x4(v).z >= front - depth) points.Add(toPart.MultiplyPoint3x4(v));
+                    if (toBody.MultiplyPoint3x4(v).z * way >= front - depth) points.Add(toPart.MultiplyPoint3x4(v));
             }
             // A few dozen points are plenty to find where it meets something
             int step = Mathf.Max(1, points.Count / 64);
@@ -1350,7 +1428,7 @@ namespace IronClash.Client
             var foe = Opponent != null ? Opponent._sim : null;
             float reach = 1f;
             // A swinging hammer stops short of the floor rather than chopping into its own robot's front
-            float floor = MotionOf(_sim.Primary?.Def.Type ?? WeaponType.Wedge) == BaseMotion.Swing && part == _modelWeapon ? 0.42f : 0.03f;
+            float floor = MotionOf(_sim.Primary?.Def.Type ?? WeaponType.Wedge) == BaseMotion.Swing && part == _modelWeapon && !_longHammer ? 0.42f : 0.01f;
             // Measured in the arena's space (the robots' parent), where the simulation's footprints live
             var space = transform.parent != null ? transform.parent.worldToLocalMatrix : Matrix4x4.identity;
             // Heights are taken from the floor the robot stands on (its root), wherever the arena sits in the scene
@@ -1364,6 +1442,12 @@ namespace IronClash.Client
                 {
                     var p = m.MultiplyPoint3x4(tip);
                     float height = p.y - ground;
+                    if (foe != null && Opponent._staged)
+                    {
+                        // After the fight the models are moved about; the footprint goes with the model
+                        p = Opponent.transform.InverseTransformPoint(part.TransformPoint(tip));
+                        p = Greybox.World(foe.Pos) + Quaternion.Euler(0f, foe.Heading * Mathf.Rad2Deg, 0f) * p;
+                    }
                     bool blocked = height < floor;
                     if (!blocked && foe != null)
                         for (int i = 0; i < Hull.Count(foe.Def) && !blocked; i++)
@@ -1373,75 +1457,6 @@ namespace IronClash.Client
             }
             pose(0f);
             return Mathf.Max(reach, 0.15f); // already touching: still a visible shove
-        }
-
-        /// <summary>
-        /// Add-on modules sit at the front corners of the robot, on the body's top (or on a steel bracket over a lance, a
-        /// wedge or forks), placed and angled so their strike lands where the rules say it does: the weapon's Range past
-        /// the robot's front, at a height every robot's body reaches (0.62 m). The hammer rests raised and comes down onto
-        /// that point; the flamer's nozzle sits at the front, aimed a little down, and its flame carries the reach.
-        /// </summary>
-        void MountAtFront(Transform pivot, WeaponDef w, float side, int slot, GameObject module)
-        {
-            var def = Built;
-            bool flamer = w.Type == WeaponType.Flamethrower;
-            float aimY = flamer ? 0.75f : 0.62f;
-            float wantZ = flamer ? def.Front : def.Front + w.Range;
-            float x = (pivot.localPosition.x != 0f ? Mathf.Sign(pivot.localPosition.x) : side) * Mathf.Min(0.5f, def.Body.HalfWidth - 0.28f);
-
-            // The module's points, at the end of its strike (the always-on weapons as they are)
-            var points = new List<(MeshFilter f, Vector3[] v)>();
-            foreach (var f in module.GetComponentsInChildren<MeshFilter>(false))
-                if (f.sharedMesh != null && f.sharedMesh.isReadable && !f.name.EndsWith("_LOW")) points.Add((f, f.sharedMesh.vertices));
-            PoseAddOnPart(slot, w.Type, 0f, 1f);
-
-            float z = def.Front, y = Height, pitch = 0f;
-            for (int pass = 0; pass < 2; pass++)
-            {
-                float onBody = Mathf.Min(z, def.Body.Front - 0.12f);
-                y = 0f;
-                foreach (var p in _hullPoints)
-                    if (Mathf.Abs(p.x - x) < 0.16f && Mathf.Abs(p.z - onBody) < 0.14f) y = Mathf.Max(y, p.y);
-                if (y <= 0f) y = Height;
-                // Tip it forward until its working end comes down to the aiming height (or as far as looks right)
-                Vector3 tip = Vector3.zero;
-                for (pitch = 0f; pitch <= 50f; pitch += 2.5f)
-                {
-                    pivot.localPosition = new Vector3(x, y, 0f);
-                    pivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-                    tip = FrontMost(points);
-                    if (tip.y <= aimY) break;
-                }
-                pitch = Mathf.Min(pitch, 50f);
-                pivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-                tip = FrontMost(points);
-                z = wantZ - tip.z;
-            }
-            pivot.localPosition = new Vector3(x, y, z);
-            PoseAddOnPart(slot, w.Type, 0f, 0f);
-            if (z > def.Body.Front - 0.1f)
-            {
-                // A steel bracket from the body's top out under the module
-                float from = def.Body.Front - 0.35f, to = z + 0.12f;
-                Greybox.Box(_body, new Vector3(x, y - 0.05f, (from + to) * 0.5f), new Vector3(0.2f, 0.1f, to - from), new Color(0.24f, 0.25f, 0.27f), "AddOnBracket");
-                Greybox.Box(_body, new Vector3(x, y - 0.05f, from + 0.08f), new Vector3(0.3f, 0.14f, 0.16f), new Color(0.16f, 0.17f, 0.19f), "AddOnClamp");
-            }
-        }
-
-        /// <summary>The front-most point of a module's meshes, in the body's space.</summary>
-        Vector3 FrontMost(List<(MeshFilter f, Vector3[] v)> points)
-        {
-            var best = new Vector3(0f, 0f, -99f);
-            foreach (var (f, verts) in points)
-            {
-                var m = _body.worldToLocalMatrix * f.transform.localToWorldMatrix;
-                for (int i = 0; i < verts.Length; i += 3)
-                {
-                    var p = m.MultiplyPoint3x4(verts[i]);
-                    if (p.z > best.z) best = p;
-                }
-            }
-            return best;
         }
 
         void AnimateWeapon()
@@ -1470,9 +1485,6 @@ namespace IronClash.Client
                         _weaponPivot.localRotation = Quaternion.Euler(angle, 0, 0);
                         break;
 
-                    case DamageMode.Continuous:
-                        if (primary.Firing) Continuous(primary.Def.Type, _weaponPivot);
-                        break;
                 }
             }
 
@@ -1480,55 +1492,17 @@ namespace IronClash.Client
             {
                 bool firing = (_poseSpin > 0f && _poseAddOn < 0) || (_spinnerOwner != null && _spinnerOwner.Firing);
                 bool vertical = _spinnerOwner != null && _spinnerOwner.Def.Type == WeaponType.SawDisc;
-                _spinner.Rotate(vertical ? Vector3.right : Vector3.up, (firing ? 1800f : 360f) * Time.deltaTime, Space.Self);
+                _spinner.Rotate(vertical ? Vector3.right : Vector3.up, (firing ? 1800f : 360f * _life) * Time.deltaTime, Space.Self);
             }
 
             for (int i = 0; i < _addOnPivots.Length && i < _sim.AddOnWeapons.Length; i++)
             {
-                if (_addOnMove[i] != null || _addOnSpin[i] != null) { AnimateAddOnModel(i, _sim.AddOnWeapons[i]); continue; }
+                if (_mounts[i] != null) { AnimateAddOnModel(i, _sim.AddOnWeapons[i]); continue; }
                 var w = _sim.AddOnWeapons[i];
                 if (_staged) _addOnPivots[i].localRotation = Quaternion.Euler(i == _poseAddOn ? -50f * _poseWindup + 20f * _poseStrike : 0f, 0, 0);
-                else if (w.Firing) Continuous(w.Def.Type, _addOnPivots[i]);
                 else if (w.Def.Mode == DamageMode.Burst)
                     _addOnPivots[i].localRotation = Quaternion.Euler(w.Winding ? -50f * (1f - w.WindupTimer / Mathf.Max(0.01f, w.Def.Windup)) : 0f, 0, 0);
             }
-        }
-
-        void PoseAddOnPart(int i, WeaponType type, float windup, float strike)
-        {
-            var move = _addOnMove[i];
-            if (move == null) return;
-            // The hammer rests raised and comes down; the shocker's prongs shoot out on their rod
-            if (type == WeaponType.SledgeHammer) move.localRotation = Quaternion.Euler(-35f - 15f * windup + 90f * strike, 0f, 0f);
-            else move.localPosition = _addOnRest[i] + Vector3.forward * (-0.05f * windup + AddOnJab * strike);
-            if (_addOnRod != null && i < _addOnRod.Length && _addOnRod[i] != null) Extend(_addOnRod[i], _addOnRodFrom[i], move.localPosition.z + _addOnBack[i]);
-        }
-
-        /// <summary>Add-on weapon modules: the hammer swings, the shocker's prongs jab, the blade spins, the chainsaw buzzes, flames pour.</summary>
-        void AnimateAddOnModel(int i, WeaponSim w)
-        {
-            if (_addOnWasWinding[i] && !w.Winding)
-            {
-                _addOnSwing[i] = 0.0001f;
-                _addOnReach[i] = StrikeReach(_addOnMove[i], _addOnTips[i], t => PoseAddOnPart(i, w.Def.Type, 0f, t));
-            }
-            _addOnWasWinding[i] = w.Winding;
-            float windup = w.Winding ? 1f - w.WindupTimer / Mathf.Max(0.01f, w.Def.Windup) : 0f;
-            float strike = 0f;
-            if (_addOnSwing[i] > 0f)
-            {
-                _addOnSwing[i] += Time.deltaTime * 3.5f;
-                strike = _addOnSwing[i] < 0.25f ? _addOnSwing[i] / 0.25f : Mathf.Lerp(1f, 0f, (_addOnSwing[i] - 0.25f) / 0.75f);
-                if (_addOnSwing[i] >= 1f) _addOnSwing[i] = 0f;
-            }
-            bool posed = _staged && i == _poseAddOn;
-            if (_staged) { windup = posed ? _poseWindup : 0f; strike = posed ? Mathf.Min(1.05f, _poseStrike * 1.3f) : 0f; }
-            else strike *= _addOnReach[i];
-            if (_held == i) { windup = 0f; strike = StrikeReach(_addOnMove[i], _addOnTips[i], t => PoseAddOnPart(i, w.Def.Type, 0f, t)); }
-            PoseAddOnPart(i, w.Def.Type, windup, strike);
-            if (_addOnSpin[i] != null)
-                _addOnSpin[i].Rotate(Vector3.forward, ((posed ? _poseSpin > 0f : w.Firing) ? 1600f : 240f) * Time.deltaTime, Space.Self);
-            if (w.Firing) Continuous(w.Def.Type, _addOnPivots[i]);
         }
 
         /// <summary>Feeds the robot shader's _Damage (ArtBible 5): scratches and stripped paint grow, scorch from 25% damage on.</summary>
@@ -1549,23 +1523,7 @@ namespace IronClash.Client
                 if (_shieldDropped[i] || !_sim.Shields[i].Broken) continue;
                 _shieldDropped[i] = true;
                 _shieldParts[i].SetActive(false);
-            }
-        }
-
-        void Continuous(WeaponType type, Transform pivot)
-        {
-            if (_staged) return; // the fight is over: only the finishing move's own weapon runs
-            var fwd = transform.forward;
-            var tip = pivot.position + fwd * 0.35f + Vector3.up * 0.16f; // the add-on flamer's nozzle
-            switch (type)
-            {
-                case WeaponType.Flamethrower:
-                    // The flame reaches as far as the weapon does in the rules (about Range past the nozzle at the front)
-                    _fx.Fire(tip, fwd * 4f + Random.insideUnitSphere * 0.5f, 3); // 4 m/s over its ~0.5 s life
-                    break;
-                case WeaponType.Chainsaw:
-                    pivot.localRotation = Quaternion.Euler(Random.Range(-2f, 2f), Random.Range(-1.5f, 1.5f), 0);
-                    break;
+                if (i == _coversClaws && _modelWeapon != null) _modelWeapon.gameObject.SetActive(true);
             }
         }
     }

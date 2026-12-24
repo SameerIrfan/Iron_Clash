@@ -19,6 +19,9 @@ namespace IronClash.Client.UI.Screens
 
         const float ColW = 252f, Step = 262f, ColH = 760f;
 
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
+
         public override void Build()
         {
             Hub.Clear(Root);
@@ -101,7 +104,7 @@ namespace IronClash.Client.UI.Screens
             y = -470f;
             var sl = Hub.Small(col, L.T("calendar.spotlight"), 18, new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(ColW - 30f, 28f), UiKit.Muted);
             Art.IconBefore(sl, "Icon_trophy", 26f);
-            var mn = Hub.Small(col, L.T(ModeKey(day.Spotlight)), 24, new Vector2(0.5f, 1f), new Vector2(0f, y - 32f), new Vector2(ColW - 24f, 34f), UiKit.TextColour);
+            var mn = Hub.Small(col, L.T(Art.ModeKey(day.Spotlight)), 24, new Vector2(0.5f, 1f), new Vector2(0f, y - 32f), new Vector2(ColW - 24f, 34f), UiKit.TextColour);
             mn.fontStyle = FontStyle.Bold;
             Fit(mn, 16);
             var bonus = Hub.Small(col, L.T("calendar.spotlight_bonus", EventCalendar.SpotlightPercent), 20, new Vector2(0.5f, 1f), new Vector2(0f, y - 68f), new Vector2(ColW - 24f, 30f), UiKit.Hazard);
@@ -134,15 +137,8 @@ namespace IronClash.Client.UI.Screens
             MatchMode.Rumble => IronClash.Core.Combat.Rumble.FirstCoins,
             MatchMode.Hill => IronClash.Core.Combat.Hill.FirstCoins,
             MatchMode.PushOut => IronClash.Core.Combat.PushOut.FirstCoins,
+            MatchMode.TeamBrawl => IronClash.Core.Combat.TeamBrawl.WinCoins,
             _ => IronClash.Core.Combat.Meltdown.FirstCoins,
-        };
-
-        static string ModeKey(MatchMode m) => m switch
-        {
-            MatchMode.Rumble => "mode.rumble",
-            MatchMode.Hill => "mode.hill",
-            MatchMode.PushOut => "mode.push",
-            _ => "mode.melt",
         };
 
         static void PlayBrawl(MatchMode m)
@@ -154,6 +150,7 @@ namespace IronClash.Client.UI.Screens
                 MatchMode.Rumble => flow.RumbleSetup(),
                 MatchMode.Hill => flow.HillSetup(),
                 MatchMode.PushOut => flow.PushSetup(),
+                MatchMode.TeamBrawl => flow.TeamSetup(),
                 _ => flow.MeltdownSetup(),
             }, m);
         }

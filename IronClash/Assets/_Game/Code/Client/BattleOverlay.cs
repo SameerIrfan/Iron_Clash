@@ -50,7 +50,6 @@ namespace IronClash.Client
         float _calloutAge = 99f, _calloutCooldown;
         // The call-out is a little banner: paint burst, bolted plate, then the lettering
         RectTransform _calloutGroup, _calloutPlate, _calloutSplash;
-        readonly Vector3[] _corners = new Vector3[4];
         /// <summary>A call-out is on screen, and where (screen pixels): name tags under it stand aside (NameTags).</summary>
         public static bool CalloutOn;
         public static Rect CalloutArea;
@@ -58,8 +57,6 @@ namespace IronClash.Client
         bool _calloutMajor;
         float _calloutTilt;
 
-        /// <summary>Seconds since the match ended (results wait for the banner moment).</summary>
-        public float EndedFor => _endedFor;
         /// <summary>The results may come up: the banner moment is over and the winner has struck its pose.</summary>
         public bool ResultsReady => _session.State != null && _session.State.IsOver && _endedFor >= ResultDelay && !_session.Celebrating();
 
@@ -256,6 +253,7 @@ namespace IronClash.Client
             c.renderMode = RenderMode.ScreenSpaceOverlay;
             c.sortingOrder = order;
             var scaler = go.AddComponent<CanvasScaler>();
+            go.AddComponent<UI.RedrawOnRescale>();
             if (reference)
             {
                 scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -346,8 +344,9 @@ namespace IronClash.Client
             _calloutSplash.localScale = new Vector3(Mathf.Lerp(0.3f, 1f, Mathf.Sqrt(burst)), Mathf.Lerp(0.5f, 1f, burst), 1f);
             var shake = _calloutMajor && a < 0.35f ? new Vector2(Random.Range(-6f, 6f), Random.Range(-4f, 4f)) * (1f - a / 0.35f) : Vector2.zero;
             _calloutGroup.anchoredPosition = new Vector2(0f, -195f) + shake;
-            _calloutPlate.GetWorldCorners(_corners); // screen pixels: the canvas is an overlay
-            CalloutArea = Rect.MinMaxRect(_corners[0].x, _corners[0].y, _corners[2].x, _corners[2].y);
+            // The plate at its full size from the first moment (it grows into it), and a little over: the words land bigger than it
+            var full = Vector2.Scale(_calloutPlate.rect.size, new Vector2(1.2f, 1.35f)) * (_canvas.scaleFactor * (_calloutMajor ? 1.12f : 0.92f));
+            CalloutArea = new Rect((Vector2)_calloutPlate.position - full * 0.5f, full); // screen pixels: the canvas is an overlay
             _calloutGroup.localRotation = Quaternion.Euler(0f, 0f, _calloutTilt);
             _calloutGroup.localScale = Vector3.one * (_calloutMajor ? 1.12f : 0.92f);
             float fade = Mathf.Clamp01((life - a) / 0.25f);

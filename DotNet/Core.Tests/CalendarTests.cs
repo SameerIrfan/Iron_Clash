@@ -21,12 +21,13 @@ namespace IronClash.Core.Tests
         }
 
         [Test]
-        public void EveryBrawlTakesItsTurnEachFourDays()
+        public void EveryBrawlTakesItsTurnEachRound()
         {
             for (long block = 4800; block < 5300; block++)
             {
-                var four = Enumerable.Range(0, 4).Select(i => EventCalendar.SpotlightFor(block * 4 + i)).Distinct().Count();
-                Assert.That(four, Is.EqualTo(4));
+                int n = EventCalendar.SpotlightModes.Length; // a day each: five brawls, five days
+                var seen = Enumerable.Range(0, n).Select(i => EventCalendar.SpotlightFor(block * n + i)).Distinct().Count();
+                Assert.That(seen, Is.EqualTo(n));
             }
         }
 

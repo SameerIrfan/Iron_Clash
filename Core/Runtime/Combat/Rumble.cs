@@ -10,7 +10,9 @@ namespace IronClash.Core.Combat
     public sealed class RumbleRules
     {
         /// <summary>Seconds between drop-ins: two robots start, then one more each interval.</summary>
-        public float EntryInterval = 12f;
+        public float EntryInterval = 9f;
+        /// <summary>The two that open the rumble fight longest, so they start with this much more health (a share of their own).</summary>
+        public float OpenerBonus = 0.15f;
         /// <summary>When one robot or none is left in the arena, the next drops in this soon.</summary>
         public float CatchUpSeconds = 3f;
         /// <summary>The drop-in spot is chosen (and shown) this long before the robot lands.</summary>
@@ -44,6 +46,8 @@ namespace IronClash.Core.Combat
         public MeltRules Melt;
         /// <summary>Boss Brawl (<see cref="Combat.BossBrawl"/>): the Titan and its slam. Null otherwise.</summary>
         public BossRules Boss;
+        /// <summary>Team Brawl (<see cref="Combat.TeamBrawl"/>): two teams, and how a down robot is rescued. Null otherwise.</summary>
+        public TeamRules Team;
 
         public RumbleRules Clone()
         {
@@ -52,6 +56,7 @@ namespace IronClash.Core.Combat
             c.Push = Push?.Clone();
             c.Melt = Melt?.Clone();
             c.Boss = Boss?.Clone();
+            c.Team = Team?.Clone();
             return c;
         }
     }
@@ -127,6 +132,13 @@ namespace IronClash.Core.Combat
             float h = arena.HalfSize;
             s.Robots[0] = Simulation.CreateRobot(0, entrants[0], new Vec2(0f, -h * 0.45f), 0f);
             s.Robots[1] = Simulation.CreateRobot(1, entrants[1], new Vec2(0f, h * 0.45f), FMath.Pi);
+            bool scrap = rules.Hill == null && rules.Push == null && rules.Melt == null && rules.Boss == null && rules.Team == null;
+            if (scrap)
+                for (int i = 0; i < 2; i++)
+                {
+                    s.Robots[i].MaxHealth *= 1f + rules.OpenerBonus;
+                    s.Robots[i].Health *= 1f + rules.OpenerBonus;
+                }
             for (int i = 2; i < entrants.Count; i++)
             {
                 var r = Simulation.CreateRobot(i, entrants[i], Offstage(arena, i), 0f);
@@ -134,6 +146,7 @@ namespace IronClash.Core.Combat
                 r.EnterAt = (i - 1) * rules.EntryInterval;
                 s.Robots[i] = r;
             }
+            if (scrap) foreach (var r in s.Robots) r.RuleDamage *= r.Def.CrowdDamage;
             return s;
         }
 
@@ -241,6 +254,7 @@ namespace IronClash.Core.Combat
             if (s.Rumble.Hill != null) { Combat.Hill.Judge(s); return; }
             if (s.Rumble.Push != null) { Combat.PushOut.Judge(s); return; }
             if (s.Rumble.Boss != null) { Combat.BossBrawl.Judge(s); return; }
+            if (s.Rumble.Team != null) { Combat.TeamBrawl.Judge(s); return; }
             RobotSim last = null;
             bool lastFell = false;
             foreach (var r in s.Robots)
@@ -261,6 +275,13 @@ namespace IronClash.Core.Combat
                 RobotSim winner = null;
                 foreach (var r in s.Robots) if (!r.Out) winner = r;
                 if (winner == null) { Simulation.EndMatch(s, -1, WinReason.Draw); return; } // the last two went out together
+                if (!winner.Entered)
+                {
+                    // The last two in the arena went out together and one is still waiting off-stage: it drops in on the next
+                    // tick and wins there, in the arena (not from where it waits, out of the picture)
+                    if (winner.EnterAt > s.FightTime) winner.EnterAt = s.FightTime;
+                    return;
+                }
                 winner.Place = 1;
                 if (last != null && !lastFell) Simulation.BeginFinalBlow(s, winner.Slot, last.Slot);
                 else

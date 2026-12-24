@@ -15,14 +15,14 @@ namespace IronClash.Client
         float _distance = 15f;
         float _shake, _kick;
         bool _snap = true;
-        const float Fov = 42f;
+        public const float Fov = 42f;
 
         static readonly Vector3 ViewDir = new Vector3(0f, 0.78f, -0.62f).normalized;
 
         // The cinematic shot asked for this frame, where it is now, and how far it has taken over (0..1)
         bool _cinemaAsked;
         Vector3 _cinFocus, _cinPos, _shotFocus;
-        float _cinYaw, _cinPitch, _cinDist, _cinBlend;
+        float _cinYaw, _cinPitch, _cinDist, _cinRoom, _cinBlend;
         bool _cinFresh = true;
 
         public static CameraRig Create()
@@ -55,8 +55,11 @@ namespace IronClash.Client
         /// (0 = from the south, the normal camera side), <paramref name="pitch"/> degrees up, <paramref name="distance"/> away.
         /// Ask every frame it should hold; it hands back to the follow camera smoothly once no longer asked for.
         /// </summary>
-        public void Cinematic(Vector3 focus, float yaw, float pitch, float distance)
+        /// <param name="room">Half the arena's side: the shot stays inside its walls, going up instead of out, so no post or
+        /// fence comes between it and the robots. 0 for a shot that may stand outside.</param>
+        public void Cinematic(Vector3 focus, float yaw, float pitch, float distance, float room = 0f)
         {
+            _cinRoom = room;
             _cinemaAsked = true;
             _cinFocus = focus;
             _cinYaw = yaw;
@@ -88,6 +91,16 @@ namespace IronClash.Client
             {
                 float aspect = Cam.aspect < 1.6f ? 1.15f : 1f;
                 var want = _cinFocus + Quaternion.Euler(0f, _cinYaw, 0f) * (Quaternion.Euler(_cinPitch, 0f, 0f) * Vector3.back) * (_cinDist * aspect);
+                if (_cinRoom > 0f)
+                {
+                    float wall = _cinRoom - 0.7f, far = (want - _cinFocus).sqrMagnitude;
+                    float x = Mathf.Clamp(want.x, -wall, wall), z = Mathf.Clamp(want.z, -wall, wall);
+                    if (x != want.x || z != want.z)
+                    {
+                        float dx = x - _cinFocus.x, dz = z - _cinFocus.z;
+                        want = new Vector3(x, Mathf.Max(want.y, _cinFocus.y + Mathf.Sqrt(Mathf.Max(0f, far - dx * dx - dz * dz))), z);
+                    }
+                }
                 if (_cinFresh) { _cinPos = pos; _shotFocus = look; _cinFresh = false; }
                 float g = 1f - Mathf.Exp(-dt * 3f);
                 _cinPos = Vector3.Lerp(_cinPos, want, g);

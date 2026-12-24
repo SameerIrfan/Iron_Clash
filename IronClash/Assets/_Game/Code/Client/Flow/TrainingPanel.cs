@@ -91,7 +91,7 @@ namespace IronClash.Client.Flow
             t._trialHow.color = UiKit.Muted;
             t._trialHow.resizeTextForBestFit = true;
             t._trialHow.resizeTextMinSize = 14;
-            t._trialHow.resizeTextMaxSize = 20;
+            t._trialHow.resizeTextMaxSize = 20; t._trialHow.verticalOverflow = VerticalWrapMode.Truncate; // shrinks to stay inside the panel
             t._plain = new[] { t._last, t._dps, t._total };
             session.OnEvent += t.OnSimEvent;
             session.OnSpar += t.OnSpar;
@@ -160,6 +160,7 @@ namespace IronClash.Client.Flow
                     foreach (var l in _plain) l.gameObject.SetActive(false);
                     _title.text = L.T("trials.panel_title", L.T("trials.name." + trial.Def.Id));
                     _trialHow.text = L.T("trials.how." + trial.Def.Id);
+                    _trialHow.color = UiKit.Muted;
                     for (int i = 0; i < 3; i++) _medalAt[i].text = trial.Targets[i].ToString("N0");
                     _panel.sizeDelta = new Vector2(430f, 344f);
                 }
@@ -175,6 +176,14 @@ namespace IronClash.Client.Flow
                 _trialScore.text = course != null ? (course.Hits == 0 ? L.T("trials.score_course_clean", trial.Score.ToString("N0"))
                         : L.T("trials.score_course_live", trial.Score.ToString("N0"), course.Hits, (int)course.Penalty))
                     : L.T("trials.score." + trial.Def.Id, trial.Score.ToString("N0"));
+                // Once the first gate is reached the way it works is clear: who is raced, and how that stands, takes its place
+                if (course != null && course.Passed > 0 && _session.Setup.Ghost != null)
+                {
+                    string race = L.T(_session.Setup.GhostIsBest ? "trials.ghost.best" : "trials.ghost.pace", _session.Setup.Ghost.Passed);
+                    if (_session.GhostGap is float gap) race += "\n" + PracticeSession.GapText(gap);
+                    _trialHow.text = race;
+                    _trialHow.color = UiKit.TextColour;
+                }
                 int won = (int)trial.Medal;
                 for (int i = 0; i < 3; i++)
                 {

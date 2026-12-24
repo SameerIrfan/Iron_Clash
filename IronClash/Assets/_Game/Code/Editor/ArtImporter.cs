@@ -13,6 +13,8 @@ namespace IronClash.EditorTools
     {
         const string ArtRoot = "Assets/_Game/Art/";
         const string RobotArt = "Assets/_Game/Art/Robots/";
+        /// <summary>The owner's weapons and shields, one for each robot (import_owner_addons.py), in the robots' own finish.</summary>
+        const string AddOnArt = "Assets/_Game/Art/AddOns/";
         /// <summary>The owner's finished venues (import_owner_arenas.py): their own maps and Lit materials (VenueMaterials).</summary>
         const string Venues = "Assets/_Game/Resources/Venues/";
         const string RobotPrefabs = "Assets/_Game/Resources/Robots";
@@ -45,7 +47,9 @@ namespace IronClash.EditorTools
                 vfx.mipmapEnabled = true;
                 vfx.alphaSource = TextureImporterAlphaSource.FromInput;
                 vfx.alphaIsTransparency = true;
-                vfx.maxTextureSize = 1024;
+                vfx.maxTextureSize = assetPath.Contains("_8x8") || assetPath.Contains("_8x4") ? 2048 : 1024;
+                if (assetPath.Contains("Sim_Fireball") || assetPath.Contains("Sim_Flame")) vfx.alphaIsTransparency = false; // light already multiplied in
+                vfx.npotScale = TextureImporterNPOTScale.None; // a sheet squeezed to a power of two would blur every frame
                 vfx.textureCompression = TextureImporterCompression.Compressed;
                 return;
             }
@@ -88,7 +92,11 @@ namespace IronClash.EditorTools
             }
             t.textureType = TextureImporterType.Sprite;
             t.spriteImportMode = SpriteImportMode.Single;
-            t.mipmapEnabled = false;
+            // The robots' pictures are shown from 70 to 700 pixels wide: smaller copies keep the small ones smooth
+            bool robot = Path.GetFileName(assetPath).StartsWith(ui ? "Select_" : "Portrait_");
+            t.mipmapEnabled = robot;
+            t.ignoreMipmapLimit = robot; // sharp at the low graphics level too
+            if (robot) t.mipMapBias = -0.5f;
             t.alphaIsTransparency = true;
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
@@ -119,14 +127,6 @@ namespace IronClash.EditorTools
         void OnPreprocessMaterialDescription(UnityEditor.AssetImporters.MaterialDescription description, Material material, AnimationClip[] clips)
         {
             if (!assetPath.StartsWith(ArtRoot)) return;
-            if (material.name.StartsWith("M_Glass"))
-            {
-                // The arena's polycarbonate walls: see-through, scuffed, catching the light (Glass.shader)
-                const string glassPath = "Assets/_Game/Shaders/Glass.shader";
-                context.DependsOnSourceAsset(glassPath);
-                var glass = AssetDatabase.LoadAssetAtPath<Shader>(glassPath);
-                if (glass != null) { material.shader = glass; return; }
-            }
             const string shaderPath = "Assets/_Game/Shaders/Robot.shader";
             context.DependsOnSourceAsset(shaderPath);
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
@@ -135,17 +135,16 @@ namespace IronClash.EditorTools
             var emission = material.HasProperty("_EmissionColor") ? material.GetColor("_EmissionColor") : Color.black;
             material.shader = shader; // same-named properties (_BaseColor, _Metallic, _Smoothness) carry over
             material.SetColor("_EmissionColor", emissive ? emission : Color.black);
-            material.SetFloat("_Wear", assetPath.StartsWith(ArtRoot + "Arenas/") ? 0.55f
-                : assetPath.StartsWith(ArtRoot + "Shields/") ? 0.4f : 0.3f);
+            material.SetFloat("_Wear", 0.3f);
             material.SetFloat("_WearScale", 2.2f);
             string n = material.name;
             material.SetFloat("_WearStrength", emissive || n.StartsWith("M_Glow") ? 0f : n.StartsWith("M_Rubber") ? 0.35f : 1f);
-            if (assetPath.StartsWith(RobotArt)) ApplySwatch(material);
+            if (Finished(assetPath)) ApplySwatch(material);
         }
 
         /// <summary>
-        /// The robots' surfaces (ArtSource/tools/make_swatches.py): the colour sheet is a texture array of 4 x 2 slices, one
-        /// a zone, and the normal map is shared. Both tile across the owner's UVs.
+        /// The robots' surfaces (ArtSource/tools/make_swatches.py): the colour sheet is a texture array of 3 x 3 slices, one
+        /// a zone (and the owner's red and blue enamel), and the normal map is shared. Both tile across the owner's UVs.
         /// </summary>
         void OnPreprocessTexture_Swatches(TextureImporter t)
         {
@@ -156,8 +155,8 @@ namespace IronClash.EditorTools
                 t.textureShape = TextureImporterShape.Texture2DArray;
                 var settings = new TextureImporterSettings();
                 t.ReadTextureSettings(settings);
-                settings.flipbookColumns = 4;
-                settings.flipbookRows = 2;
+                settings.flipbookColumns = 3;
+                settings.flipbookRows = 3;
                 t.SetTextureSettings(settings);
             }
             t.wrapMode = TextureWrapMode.Repeat;
@@ -176,6 +175,8 @@ namespace IronClash.EditorTools
             ("M_Black", 0, 0.40f, 0.48f), ("M_Edge", 1, 0.88f, 0.69f), ("M_Primary", 2, 0.32f, 0.48f), ("M_Iron", 3, 0.75f, 0.48f),
             ("M_Rim", 4, 0.85f, 0.64f), ("M_Stripe", 5, 0.32f, 0.48f), ("M_Rubber", 6, 0f, 0.21f),
         };
+
+        static bool Finished(string path) => path.StartsWith(RobotArt) || path.StartsWith(AddOnArt);
 
         static bool ApplySwatch(Material material)
         {
@@ -252,6 +253,20 @@ namespace IronClash.EditorTools
                 v.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
                 return;
             }
+            if (assetPath.StartsWith("Assets/_Game/Resources/Vfx/"))
+            {
+                // The flying bits of metal: particles read the meshes, and give them their material
+                var bits = (ModelImporter)assetImporter;
+                bits.globalScale = 1f;
+                bits.useFileScale = true;
+                bits.importCameras = bits.importLights = bits.importBlendShapes = bits.importVisibility = false;
+                bits.animationType = ModelImporterAnimationType.None;
+                bits.importAnimation = false;
+                bits.isReadable = true;
+                bits.addCollider = false;
+                bits.materialImportMode = ModelImporterMaterialImportMode.None;
+                return;
+            }
             if (!assetPath.StartsWith(ArtRoot)) return;
             var m = (ModelImporter)assetImporter;
             m.globalScale = 1f;
@@ -267,7 +282,7 @@ namespace IronClash.EditorTools
             m.addCollider = false;
             m.meshCompression = ModelImporterMeshCompression.Medium;
             m.importNormals = ModelImporterNormals.Import;
-            if (assetPath.StartsWith(RobotArt)) m.importTangents = ModelImporterTangents.CalculateMikk; // the swatches' normal map
+            if (Finished(assetPath)) m.importTangents = ModelImporterTangents.CalculateMikk; // the swatches' normal map
             m.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
         }
 
@@ -285,11 +300,9 @@ namespace IronClash.EditorTools
             foreach (var path in imported)
             {
                 if (!path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) continue;
-                // Robots, add-on weapons and shields each get a prefab the game loads by name
+                // Robots and their add-ons each get a prefab the game loads by name
                 string folder = path.StartsWith(RobotArt) ? RobotPrefabs
-                    : path.StartsWith(ArtRoot + "Weapons/") ? "Assets/_Game/Resources/Weapons"
-                    : path.StartsWith(ArtRoot + "Shields/") ? "Assets/_Game/Resources/Shields"
-                    : path.StartsWith(ArtRoot + "Arenas/") ? "Assets/_Game/Resources/Arenas/Kit" : null;
+                    : path.StartsWith(AddOnArt) ? "Assets/_Game/Resources/AddOns" : null;
                 if (folder == null) continue;
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (model == null) continue;
@@ -309,7 +322,7 @@ namespace IronClash.EditorTools
         /// <summary>Prints every robot prefab's hierarchy with local positions (batch-mode check).</summary>
         public static void DumpRobots()
         {
-            foreach (var guid in AssetDatabase.FindAssets("t:GameObject", new[] { RobotPrefabs, "Assets/_Game/Resources/Weapons", "Assets/_Game/Resources/Shields", "Assets/_Game/Resources/Arenas/Kit" }))
+            foreach (var guid in AssetDatabase.FindAssets("t:GameObject", new[] { RobotPrefabs, "Assets/_Game/Resources/AddOns" }))
             {
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
                 var sb = new System.Text.StringBuilder($"[IronClash] Hierarchy of {go.name}:\n");
@@ -334,7 +347,7 @@ namespace IronClash.EditorTools
             foreach (Transform c in t) Dump(c, depth + 1, sb);
         }
 
-        /// <summary>Re-imports every model under Art (robots, weapons, shields, arena kit), e.g. after a shader change.</summary>
+        /// <summary>Re-imports every model under Art (robots and add-ons), e.g. after a shader change.</summary>
         [MenuItem("Iron Clash/Reimport All Art")]
         public static void ReimportAllArt()
         {

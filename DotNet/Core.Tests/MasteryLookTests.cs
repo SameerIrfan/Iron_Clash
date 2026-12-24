@@ -62,7 +62,7 @@ namespace IronClash.Core.Tests
         public void The_rank_is_never_saved_with_the_paint()
         {
             var f = typeof(Customisation).GetField(nameof(Customisation.MasteryRank));
-            Assert.That(f.IsNotSerialized, Is.True);
+            Assert.That(f.IsDefined(typeof(NonSerializedAttribute), false), Is.True);
             Assert.That(new Customisation { MasteryRank = 7 }.Clone().MasteryRank, Is.EqualTo(7), "but a copy for a fight keeps it");
         }
 

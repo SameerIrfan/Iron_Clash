@@ -139,8 +139,8 @@ namespace IronClash.Core.Tests
                 if (c.HornId != Flair.DefaultHorn) earnedHorns++;
                 Assert.That(Cosmetics.Key(Cosmetics.Clean(c)), Is.EqualTo(Cosmetics.Key(c)));
             }
-            Assert.That(glows, Is.InRange(60, 140), "about one in three");
-            Assert.That(trails, Is.InRange(60, 140));
+            Assert.That(glows, Is.Zero, "never an underglow: round a rival it reads as a power-up");
+            Assert.That(trails, Is.InRange(60, 140), "about one in three");
             Assert.That(flags, Is.InRange(60, 140));
             Assert.That(earnedHorns, Is.InRange(110, 190), "about half with a horn that has to be earned");
         }

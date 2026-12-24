@@ -31,7 +31,9 @@ namespace IronClash.Core.Progression
             RobotInstance starter = robots.Find(r => r.IsStarter && r.DefId == StarterRobot) ?? robots.Find(r => r.DefId == StarterRobot);
             if (starter == null)
             {
-                starter = new RobotInstance { InstanceId = "r_" + StarterRobot, DefId = StarterRobot };
+                string id = "r_" + StarterRobot;
+                for (int n = 2; ids.Contains(id); n++) id = "r_" + StarterRobot + "_" + n; // another robot may hold the usual id
+                starter = new RobotInstance { InstanceId = id, DefId = StarterRobot };
                 robots.Insert(0, starter);
                 wrong++;
             }

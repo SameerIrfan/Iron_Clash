@@ -15,8 +15,8 @@ namespace IronClash.Client
 
         PracticeSession _session;
         DodgeCourse _bound;
-        readonly Transform[] _rings = new Transform[DodgeCourse.Gates.Length];
-        readonly Material[] _mats = new Material[DodgeCourse.Gates.Length];
+        Transform[] _rings = new Transform[0];
+        Material[] _mats = new Material[0];
         Transform _pulse, _arrow;
         Material _pulseMat, _arrowMat;
         int _shown = -1;
@@ -42,7 +42,7 @@ namespace IronClash.Client
             }
             if (_bound != course) Bind(course);
 
-            int next = course.NextIndex, after = (next + 1) % DodgeCourse.Gates.Length;
+            int next = course.NextIndex, after = (next + 1) % course.Gates.Length;
             for (int i = 0; i < _rings.Length; i++)
             {
                 float a = i == next ? 1f : i == after ? 0.45f : 0.14f;
@@ -50,7 +50,7 @@ namespace IronClash.Client
                 _rings[i].localScale = Vector3.one * (i == next ? 1f + 0.15f * _flash : 1f);
             }
             // The pulse grows out from the next gate and fades, again and again; it jumps to the new gate as one is reached
-            if (_shown != next) { _shown = next; _pulse.position = Greybox.World(DodgeCourse.Gates[next], Height); }
+            if (_shown != next) { _shown = next; _pulse.position = Greybox.World(course.Gates[next], Height); }
             float t = Mathf.Repeat(Time.time * 1.4f, 1f);
             _pulse.localScale = Vector3.one * Mathf.Lerp(1f, 1.6f, t);
             _pulseMat.SetColor("_BaseColor", new Color(1f, 1f, 1f, (1f - t) * 0.8f));
@@ -74,6 +74,8 @@ namespace IronClash.Client
             Clear();
             _bound = course;
             float r = DodgeCourse.GateRadius;
+            _rings = new Transform[course.Gates.Length];
+            _mats = new Material[course.Gates.Length];
             for (int i = 0; i < _rings.Length; i++)
             {
                 var m = new PracticeHelpers.MeshParts();
@@ -81,7 +83,7 @@ namespace IronClash.Client
                 // Four notches outside the ring, like the marks round a target, so a ring reads as a gate and not a puddle
                 for (int k = 0; k < 4; k++) m.Add(r + 0.05f, r + 0.3f, k * 90f - 7f, k * 90f + 7f, Yellow);
                 _rings[i] = Make("Gate" + i, m.Build(), out _mats[i]);
-                _rings[i].position = Greybox.World(DodgeCourse.Gates[i], Height);
+                _rings[i].position = Greybox.World(course.Gates[i], Height);
             }
             var pulse = new PracticeHelpers.MeshParts();
             pulse.Add(r, r + 0.08f, 0f, 360f, Yellow);

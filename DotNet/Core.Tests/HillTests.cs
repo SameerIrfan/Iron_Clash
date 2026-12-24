@@ -164,7 +164,6 @@ namespace IronClash.Core.Tests
         [Test]
         public void Bots_fight_over_the_hill_and_someone_wins_on_points_and_it_replays_exactly()
         {
-            int byTarget = 0;
             for (uint seed = 1; seed <= 12; seed++)
             {
                 var s = Fight(seed: seed, shift: (int)seed);
@@ -173,7 +172,6 @@ namespace IronClash.Core.Tests
                 Assert.That(s.Reason, Is.EqualTo(WinReason.Points));
                 Assert.That(s.Robots.Select(r => r.Place).OrderBy(p => p), Is.EqualTo(new[] { 1, 2, 3, 4 }));
                 Assert.That(s.Robots.Sum(r => r.HillTime), Is.GreaterThan(30f), $"seed {seed}: the bots go for the hill");
-                if (s.Robots[s.Winner].HillTime >= new HillRules().Target - 0.01f) byTarget++;
 
                 var again = Fight(seed: seed, shift: (int)seed);
                 Play(again, seed);
@@ -181,7 +179,19 @@ namespace IronClash.Core.Tests
                 Assert.That(again.FightTime, Is.EqualTo(s.FightTime));
                 Assert.That(again.Robots.Select(r => r.HillTime), Is.EqualTo(s.Robots.Select(r => r.HillTime)));
             }
-            Assert.That(byTarget, Is.GreaterThan(0), "some fights end on the target");
+        }
+
+        [Test]
+        public void Some_fights_end_on_the_points_target()
+        {
+            // About one in seven between Hard bots, so a dozen fights can well have none
+            int byTarget = Enumerable.Range(1, 60).AsParallel().Count(seed =>
+            {
+                var s = Fight(seed: (uint)seed, shift: seed);
+                Play(s, (uint)seed);
+                return s.Robots[s.Winner].HillTime >= new HillRules().Target - 0.01f;
+            });
+            Assert.That(byTarget, Is.GreaterThan(1));
         }
 
 

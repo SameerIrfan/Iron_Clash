@@ -120,12 +120,19 @@ namespace IronClash.Client.UI.Screens
         {
             var size = new Vector2(180f, 196f);
             var tile = UiKit.Img("Piece_" + e.Id, parent, e.Have ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, size, raycast: true).rectTransform;
-            string how = How(set, e, progress);
-            UiKit.Clickable(tile.GetComponent<Image>(), () => Router.Toast(e.Have ? L.T("collection.have_toast", Name(set, e.Id)) : L.T("collection.how_toast", Name(set, e.Id), how)));
+            UiKit.Clickable(tile.GetComponent<Image>(), () => Router.Toast(e.Have ? L.T("collection.have_toast", Name(set, e.Id)) : L.T("collection.how_toast", Name(set, e.Id), How(set, e, progress))));
             float dim = e.Have ? 1f : 0.35f;
             var at = new Vector2(0f, 38f);
             switch (set)
             {
+                case Collection.Set.Trophies when Art.Trophy(GameData.Robot(e.Id)) != "Icon_trophy":
+                {
+                    // The owner's trophy, greyed until it is won
+                    var pic = UiKit.Img("Pic", tile, Art.Trophy(GameData.Robot(e.Id)), Centre, at, new Vector2(120f, 120f));
+                    pic.preserveAspect = true;
+                    pic.color = e.Have ? Color.white : new Color(0.32f, 0.33f, 0.36f, 0.75f);
+                    break;
+                }
                 case Collection.Set.Robots:
                 case Collection.Set.Trophies:
                 {
@@ -244,7 +251,7 @@ namespace IronClash.Client.UI.Screens
                 {
                     var item = set == Collection.Set.Glows ? Flair.Glow(e.Id) : set == Collection.Set.Trails ? Flair.Trail(e.Id)
                         : set == Collection.Set.Horns ? Flair.Horn(e.Id) : Flair.Flag(e.Id);
-                    return L.T("flair.how." + item.Need, item.Amount);
+                    return FlairUi.Earn(item); // an event flag names its weekend; what everyone has needs nothing
                 }
             }
         }

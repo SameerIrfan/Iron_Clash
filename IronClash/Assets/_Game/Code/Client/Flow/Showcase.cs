@@ -19,7 +19,9 @@ namespace IronClash.Client.Flow
         RobotView _view;
         MatchState _state;
         Transform _shadow;
-        float _heading = Mathf.PI + 0.6f; // three-quarter front view
+        const float FrontView = Mathf.PI + 0.6f, RearView = 0.6f; // three-quarter views
+        float _heading = FrontView;
+        float? _turnTo;
         float _spinVelocity, _dragVelocity, _sinceDrag = 99f;
         bool _tilted, _held;
 
@@ -30,9 +32,25 @@ namespace IronClash.Client.Flow
             set
             {
                 if (value && !_tilted) { _heading = 0.35f; _spinVelocity = 0f; }
-                if (!value && _tilted) _heading = Mathf.PI + 0.6f;
+                if (!value && _tilted) _heading = FrontView;
+                _turnTo = null;
                 _tilted = value;
             }
+        }
+
+        /// <summary>Turns the robot to show its front, or its back when what was just fitted sits there (a drag takes over).</summary>
+        public void Face(bool rear)
+        {
+            _spinVelocity = 0f;
+            _turnTo = rear ? RearView : FrontView;
+        }
+
+        /// <summary>Stands the robot the way it is first seen, three quarters from the front, whichever way it was last turned.</summary>
+        public void Stand()
+        {
+            _spinVelocity = 0f;
+            _turnTo = null;
+            _heading = FrontView;
         }
 
         /// <summary>The paint panel's Flair tab is open: the robot leaves its trail as if driving.</summary>
@@ -84,6 +102,7 @@ namespace IronClash.Client.Flow
             var sim = _state.Robots[0];
             sim.Pos = Vec2.Zero;
             _view = RobotView.Create(sim, PracticeSession.PlayerPaint, _fx, transform, paint);
+            _view.Parked = true;
         }
 
         public void Hide()
@@ -147,6 +166,7 @@ namespace IronClash.Client.Flow
             float v = turn / Mathf.Max(Time.unscaledDeltaTime, 1f / 120f);
             _dragVelocity = Mathf.Lerp(_dragVelocity, v, 0.35f);
             _held = true;
+            _turnTo = null;
             _sinceDrag = 0f;
             _spinVelocity = 0f;
         }
@@ -170,6 +190,12 @@ namespace IronClash.Client.Flow
                 if (Mathf.Abs(_spinVelocity) < 0.02f) _spinVelocity = 0f;
             }
             _sinceDrag += Time.deltaTime;
+            if (_turnTo.HasValue)
+            {
+                float left = Mathf.DeltaAngle(_heading * Mathf.Rad2Deg, _turnTo.Value * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                _heading += left * (1f - Mathf.Exp(-6f * Time.deltaTime));
+                if (Mathf.Abs(left) < 0.01f) _turnTo = null;
+            }
             // The slow turn on the home screen waits until the player has left the robot alone for a while
             if (autoSpin && _sinceDrag > 4f && _spinVelocity == 0f) _heading += 0.25f * Time.deltaTime;
             var sim = _state.Robots[0];

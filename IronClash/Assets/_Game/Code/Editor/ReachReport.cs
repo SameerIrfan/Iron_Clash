@@ -54,14 +54,14 @@ namespace IronClash.EditorTools
                 }
                 Object.DestroyImmediate(inst);
             }
-            foreach (var type in new[] { "SledgeHammer", "ElectricShocker", "SpinningBlade", "Chainsaw", "Flamethrower" })
+            foreach (var prefab in Resources.LoadAll<GameObject>("AddOns"))
             {
-                var prefab = Resources.Load<GameObject>("Weapons/WP_" + type);
-                if (prefab == null) continue;
                 var inst = Object.Instantiate(prefab);
-                sb.AppendLine($"WP_{type} " + Extents(Points(inst.transform, t => true)));
+                sb.AppendLine($"{prefab.name} " + Extents(Points(inst.transform, t => true)));
                 foreach (var t in inst.GetComponentsInChildren<Transform>(true))
-                    if (t.name == "MOVE" || t.name.StartsWith("SPIN_")) sb.AppendLine($"  {t.name} at {t.position} " + Extents(Points(inst.transform, x => Under(x, t))));
+                    if (t.name.StartsWith("FX_")) sb.AppendLine($"  {t.name} at {t.position}");
+                    else if ((t.name.StartsWith("MOVE_") || t.name.StartsWith("SPIN_")) && !t.name.EndsWith("_LOW"))
+                        sb.AppendLine($"  {t.name} at {t.position} turned {t.eulerAngles} " + Extents(Points(inst.transform, x => Under(x, t))));
                 Object.DestroyImmediate(inst);
             }
             Directory.CreateDirectory("../Tools/logs");

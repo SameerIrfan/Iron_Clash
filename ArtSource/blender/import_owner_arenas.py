@@ -1,5 +1,5 @@
 """
-Brings the owner's finished arenas (Industrial/Industrial/<Name>/<Name>.blend) into the game as whole venues.
+Brings the owner's finished arenas (ArtSource/OwnerArtPacks/Arenas/models/<Name>/<Name>.blend) into the game as whole venues.
 
 The owner built them to the game's hazard layout in Core (Arena.cs): the octagon's walls 10 m out, edge spikes along all
 eight walls (Lift_Sector_*), Scrap Yard's saw strips at x = +-4.5 (MOVE_East / MOVE_West), Furnace Pit's four vents at
@@ -12,9 +12,10 @@ eight walls (Lift_Sector_*), Scrap Yard's saw strips at x = +-4.5 (MOVE_East / M
 The whole venue is turned half a turn first: the FBX export turns Blender's x and y round (robots face -Y in Blender and
 +Z in Unity), so this keeps Blender's (x, y) equal to Core's (x, y) in the game.
 
-Textures: the packed maps are saved to ArtSource/OwnerArtPacks/Industrial/maps, and the game's copies (2048 px at most)
+Textures: the packed maps are saved to ArtSource/OwnerArtPacks/Arenas/maps, and the game's copies (2048 px at most)
 to Resources/Venues/Textures. The materials are made on import (ArtImporter.VenueMaterial) by name.
 
+  Add --square-only after --out . to export only the five square venues.
   & "D:\\Blender\\blender.exe" -b --factory-startup -P ArtSource/blender/import_owner_arenas.py -- --out .
 """
 import math
@@ -30,8 +31,12 @@ sys.path.append(os.path.dirname(__file__))
 import robot_common as RC  # noqa: E402
 
 ARENAS = [("ScrapYard", "AR_ScrapYard"), ("FurnacePit", "AR_FurnacePit")]
+SQUARES = {"Substation": 10, "ChampionshipCage": 10, "Scrapheap": 14, "Plate": 12, "Foundry": 12}
+ARENAS.extend((name, "AR_" + name) for name in SQUARES)
 WALL = 10.6  # faces with their middle further out than this (in the octagon's own measure) are outside the walls
 SKIP_MAPS = {"Logo.png"}  # the game's own logo; the crowd pictures are the game's own too, but the venue keeps its copy
+
+BAKED_MAPS = {"Satin.jpg"}  # only read by bake_maps (into Plate_MetalGloss.png): the game does not load it
 
 
 def bake_object(o, depsgraph):
@@ -65,7 +70,7 @@ def centre(o):
     return (lo + hi) / 2
 
 
-def split_static(o):
+def split_static(o, square=None):
     """Venue_Floor (inside the walls) and Venue_N/E/S/W, by where each face's middle lies."""
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -73,8 +78,8 @@ def split_static(o):
     for f in bm.faces:
         c = f.calc_center_median()
         ax, ay = abs(c.x), abs(c.y)
-        edge = max(ax, ay, (ax + ay) * math.sqrt(0.5))
-        if edge < WALL and c.z < 3.0:
+        edge = max(ax, ay) if square else max(ax, ay, (ax + ay) * math.sqrt(0.5))
+        if edge < (square + 0.03 if square else WALL) and c.z < 3.0:
             groups["Venue_Floor"].append(f.index)
         elif ay >= ax:
             groups["Venue_N" if c.y > 0 else "Venue_S"].append(f.index)
@@ -102,7 +107,7 @@ def split_static(o):
 
 
 def save_maps(repo, name):
-    src = os.path.join(repo, "ArtSource", "OwnerArtPacks", "Industrial", "maps")
+    src = os.path.join(repo, "ArtSource", "OwnerArtPacks", "Arenas", "maps")
     game = os.path.join(repo, "IronClash", "Assets", "_Game", "Resources", "Venues", "Textures")
     os.makedirs(src, exist_ok=True)
     os.makedirs(game, exist_ok=True)
@@ -111,6 +116,8 @@ def save_maps(repo, name):
             continue
         with open(os.path.join(src, im.name), "wb") as fh:
             fh.write(im.packed_file.data)
+        if im.name in BAKED_MAPS:
+            continue
         out = os.path.join(game, im.name)
         if max(im.size) > 2048:
             # The floor's 4096 px maps: half size is plenty at the game's camera distance
@@ -172,13 +179,15 @@ def bake_maps(game):
 
 
 def convert(src, asset, repo):
-    path = os.path.join(repo, "Industrial", "Industrial", src, src + ".blend")
+    path = os.path.join(repo, "ArtSource", "OwnerArtPacks", "Arenas", "models", src, src + ".blend")
     bpy.ops.wm.open_mainfile(filepath=path)
-    save_maps(repo, asset)
+    # The square builds reference the existing shared maps and Resources/Venues/Textures crowd strips.
+    if src not in SQUARES:
+        save_maps(repo, asset)
     for o in [o for o in bpy.data.objects if o.type not in ("MESH", "EMPTY")]:
         bpy.data.objects.remove(o)
     root = next(o for o in bpy.data.objects if o.parent is None and o.type == "EMPTY" and o.children)
-    vents = {o.name: o.matrix_world.translation.copy() for o in root.children_recursive if o.name.startswith("FX_Vent")}
+    vents = {o.name: o.matrix_world.translation.copy() for o in root.children_recursive if o.name.startswith("FX_")}
     meshes = [o for o in root.children_recursive if o.type == "MESH"]
     pivots = {o.name: o.matrix_world.translation.copy() for o in meshes}
     for o in meshes:
@@ -212,13 +221,13 @@ def convert(src, asset, repo):
     if spikes:
         parts.append(join(spikes, "MOVE_Spikes"))  # origin at the world's middle: they rise straight up together
     for o in meshes:
-        if o.name.startswith("SPIN_") or o.name.startswith("MOVE_Grate") or o.name.startswith("MOVE_Gate"):
+        if o.name.startswith(("SPIN_", "MOVE_Grate", "MOVE_Gate")) or (src in SQUARES and o.name != "Arena_Static"):
             name = true_name(o.name)
             o.name = o.data.name = name
             set_origin(o, pivots[[k for k in pivots if true_name(k) == name][0]])
             parts.append(o)
     static = [o for o in meshes if o.name == "Arena_Static"]
-    parts += split_static(static[0])
+    parts += split_static(static[0], SQUARES.get(src))
 
     top = bpy.data.objects.new(asset, None)
     bpy.context.scene.collection.objects.link(top)
@@ -251,7 +260,8 @@ def convert(src, asset, repo):
 def main():
     repo = RC.repo_root()
     for src, asset in ARENAS:
-        convert(src, asset, repo)
+        if "--square-only" not in sys.argv or src in SQUARES:
+            convert(src, asset, repo)
 
 
 main()

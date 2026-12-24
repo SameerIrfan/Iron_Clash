@@ -65,7 +65,6 @@ namespace IronClash.Client.UI
         internal GameObject Dialog => _confirm;
         internal RectTransform TopBar => _topBar;
         internal RectTransform Overlay => _overlay;
-        public int Depth => _stack.Count;
         /// <summary>Raised when Back is pressed on the bottom screen (Home asks to quit).</summary>
         public event Action BackAtRoot;
         /// <summary>Raised when Back is pressed while the menus are hidden (in a battle).</summary>
@@ -425,6 +424,7 @@ namespace IronClash.Client.UI
         /// <summary>The back key (Escape, Android's back, a controller's B; Start in a fight): Back in the menus, pause in a fight.</summary>
         public void PressBack()
         {
+            if (Ads.Busy) return;
             if (_canvas.enabled) Back();
             else BackInBattle?.Invoke();
         }

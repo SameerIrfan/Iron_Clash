@@ -19,11 +19,12 @@ namespace IronClash.Client
         readonly RobotView _view;
         readonly Fx _fx;
         readonly CameraRig _cam;
+        readonly float _room;
         readonly string _id;
         readonly WeaponDef _weapon;
         readonly Vector3 _at;
-        readonly float _heading, _side;
-        float _t, _fxTick, _after;
+        readonly float _heading, _side, _round;
+        float _t, _fxTick, _after, _tall;
         int _beat;
         bool _honked;
 
@@ -38,24 +39,42 @@ namespace IronClash.Client
 
         /// <param name="poseId">One of the paint shop's poses; an unknown one salutes.</param>
         /// <param name="cam">Films the pose in the arena; null in the garage (or on the Rumble podium, which films itself).</param>
+        /// <param name="others">Where the other robots are, so the winner is not filmed across one.</param>
+        /// <param name="arena">Where the fight was: a side without stands is kept out of the background.</param>
         /// <param name="at">Where to pose (the podium's top step); the robot's own spot on the floor when null.</param>
-        public VictoryPose(RobotView view, string poseId, WeaponDef baseWeapon, Fx fx, CameraRig cam, float arenaHalf, Vector3? at = null, float? heading = null)
+        public VictoryPose(RobotView view, string poseId, WeaponDef baseWeapon, Fx fx, CameraRig cam, float arenaHalf, Vector3? at = null, float? heading = null, System.Collections.Generic.List<Vector3> others = null, IronClash.Core.Combat.ArenaDef arena = null)
         {
             _view = view;
             _id = System.Array.IndexOf(IronClash.Core.Progression.Cosmetics.Poses, poseId) >= 0 ? poseId : "salute";
             _weapon = baseWeapon;
             _fx = fx;
             _cam = cam;
+            _room = arenaHalf;
             var p = view.transform.position;
             _at = at ?? new Vector3(p.x, 0f, p.z);
             _heading = heading ?? view.transform.eulerAngles.y;
             // Film from the front three-quarter that keeps the camera inside the arena
-            float Out(float s)
+            // and the other robots out of the way: the beaten one usually lies right in front, so then from further round
+            float Cost(float angle)
             {
-                var c = _at - Quaternion.Euler(0f, _heading + 180f + 35f * s, 0f) * Vector3.forward * 6f;
-                return Mathf.Max(Mathf.Abs(c.x), Mathf.Abs(c.z)) - arenaHalf;
+                var c = _at - Quaternion.Euler(0f, _heading + 180f + angle, 0f) * Vector3.forward * 6f;
+                float cost = Mathf.Max(0f, Mathf.Max(Mathf.Abs(c.x), Mathf.Abs(c.z)) - arenaHalf) + Mathf.Abs(angle) * 0.005f
+                    + 4f * ArenaView.Bare(arena, _heading + 180f + angle);
+                if (others != null)
+                    foreach (var other in others)
+                    {
+                        var b = new Vector3(other.x, 0f, other.z);
+                        var line = c - _at;
+                        var near = _at + line * Mathf.Clamp01(Vector3.Dot(b - _at, line) / line.sqrMagnitude);
+                        cost += 2f * Mathf.Max(0f, 2f - Vector3.Distance(b, near));
+                    }
+                return cost;
             }
-            _side = Out(1f) <= Out(-1f) ? 1f : -1f;
+            float best = 35f;
+            foreach (float angle in new[] { -35f, 70f, -70f, 85f, -85f, 105f, -105f })
+                if (Cost(angle) < Cost(best)) best = angle;
+            _side = Mathf.Sign(best);
+            _round = Mathf.Abs(best);
             if (cam != null) GameAudio.Play("crowd_cheer", 0.45f);
             if (_id == "spin" || _id == "rearup") GameAudio.Play("boost", 0.6f, _id == "spin" ? 1.1f : 0.85f);
         }
@@ -162,10 +181,17 @@ namespace IronClash.Client
         void Film()
         {
             float aside = Smooth(Mathf.Clamp01(_after / 0.8f));
-            float yaw = _heading + 180f + 35f * _side + 6f * _t * _side;
+            float yaw = _heading + 180f + _round * _side + 6f * _t * _side;
             var right = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
-            var focus = _at + Vector3.up * 0.55f + (right * 3f + Vector3.down * 1.8f) * aside;
-            _cam.Cinematic(focus, yaw, 16f + 4f * aside, 5.5f + _view.Radius + 2.5f * aside);
+            // VICTORY or DEFEAT fills the top third: a weapon held up high (Anvil's hammer) gets the camera to look higher, and
+            // to stand further back once the robot's wheels would drop out of the picture
+            const float under = 0.13f, floor = 0.4f; // shares of the picture's height, up and down from its middle
+            _tall = Mathf.Max(_tall, _view.WeaponTop() - _at.y);
+            float away = 5.5f + _view.Radius, view = 2f * Mathf.Tan(CameraRig.Fov * 0.5f * Mathf.Deg2Rad);
+            float back = Mathf.Max(0f, _tall / ((under + floor) * view) - away) * (1f - aside);
+            float up = Mathf.Max(0.55f, Mathf.Lerp(_tall - under * view * (away + back), 0.55f, aside));
+            var focus = _at + Vector3.up * up + (right * 3f + Vector3.down * 1.8f) * aside;
+            _cam.Cinematic(focus, yaw, 16f + 4f * aside, away + back + 2.5f * aside, _room);
         }
     }
 }

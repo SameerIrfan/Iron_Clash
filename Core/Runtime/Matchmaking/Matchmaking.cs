@@ -10,33 +10,78 @@ namespace IronClash.Core.Matchmaking
     /// <summary>
     /// Single number describing how strong a loadout is, used to keep new players away from heavily
     /// upgraded opponents (GDD 9.1). Includes condition, because a damaged robot is weaker.
+    /// <para>Everything is counted in robot levels, and what each thing is worth comes from fights, not from its numbers on
+    /// paper (`BalanceSim 120 --power --fit`, 23 Dec 2026: 120,000 fights between random loadouts). Rated on paper, a saw's
+    /// steady damage and a shield's health counted far too much: RoboRage and anyone with two shields met opponents well
+    /// above them. Run the fit again after changing the balance, and check with `BalanceSim 40 --power`.</para>
     /// </summary>
     public static class PowerRating
     {
+        /// <summary>A bare robot at level 0 in perfect order, and what one level adds.</summary>
+        public const float Base = 2700f, PerLevel = 95f;
+
+        /// <summary>Levels lost to wear, times the natural logarithm of the condition: a robot at 60% fights like one 4 levels lower.</summary>
+        const float ConditionWorth = 8.8f;
+        /// <summary>Levels a tier adds to an add-on (weapons and shields come out alike), and one level of the add-on itself.</summary>
+        const float TierWorth = 0.14f, AddOnLevelWorth = 0.05f;
+
+        /// <summary>The designs are close to even; what is left between them, in levels from the middle of the roster.</summary>
+        static readonly Dictionary<string, float> RobotWorth = new Dictionary<string, float>
+        {
+            ["brawler_bolt"] = 0.3f, ["brawler_riveter"] = 0.1f, ["jugg_anvil"] = -0.3f, ["jugg_bulwark"] = 0.9f,
+            ["striker_dart"] = 1.1f, ["ripper_roborage"] = -0.9f, ["vanguard_ironcrusher"] = 1.4f, ["trickster_yarddog"] = -1.4f,
+        };
+
+        /// <summary>The add-on kinds in the order of the two tables below; anything else has not been measured.</summary>
+        static int KindOf(AddOnDef d) => d.Kind == AddOnKind.Shield
+            ? d.Shield.Type == ShieldType.FrontShield ? 5 : 6
+            : d.Weapon.Type switch
+            {
+                WeaponType.SledgeHammer => 0, WeaponType.Flamethrower => 1, WeaponType.Chainsaw => 2, WeaponType.ElectricShocker => 3, WeaponType.SpinningBlade => 4,
+                _ => -1,
+            };
+
+        /// <summary>What each kind is worth on its own, in levels: hammer, flames, chainsaw, shocker, blade, front shield, wrap.</summary>
+        static readonly float[] Worth = { 2.7f, 3.3f, 3.7f, 2.8f, 3.1f, 2.7f, 2.3f };
+        /// <summary>For a kind nobody has measured yet.</summary>
+        const float UnknownAddOn = 2.7f;
+
+        /// <summary>
+        /// Two together are not worth one and one: two weapons get in each other's way (one of them often ends up at the back),
+        /// and a front shield takes the place of a weapon that would sit there. Wrap Armour adds all it is worth beside anything.
+        /// In levels, first kind by second.
+        /// </summary>
+        static readonly float[,] Together =
+        {
+            // hammer flames  chain   shock   blade   front   wrap
+            { 0f,    -0.8f,  -1.5f,  -2.0f,  -2.4f,  0f,     0.4f },  // hammer
+            { 0f,    0f,     -4.5f,  -3.7f,  -3.6f,  -3.2f,  -0.4f }, // flames
+            { 0f,    0f,     0f,     -2.0f,  -3.6f,  -1.2f,  0.2f },  // chainsaw
+            { 0f,    0f,     0f,     0f,     -2.4f,  -2.2f,  0f },    // shocker
+            { 0f,    0f,     0f,     0f,     0f,     -2.8f,  0.5f },  // blade
+            { 0f,    0f,     0f,     0f,     0f,     0f,     -0.2f }, // front shield
+            { 0f,    0f,     0f,     0f,     0f,     0f,     0f },
+        };
+
         /// <summary>The robot (with its base weapon, which levels with the robot) plus its fitted add-ons.</summary>
         public static int Of(RobotInstance robot, params AddOnInstance[] addOns)
         {
-            var s = Upgrades.EffectiveStats(robot.Def, robot.Level);
-            float effectiveHp = s.Health * robot.Condition * (1f + s.Armour / 100f);
-            float mobility = s.Speed * 40f + s.Acceleration * 10f;
-            float equipment = WeaponScore(GameData.BaseWeapon(robot.Def), robot.Level);
+            float levels = robot.Level + ConditionWorth * MathF.Log(MathF.Max(0.1f, robot.Condition));
+            if (RobotWorth.TryGetValue(robot.DefId, out float own)) levels += own;
             if (addOns != null)
-                foreach (var a in addOns)
+                for (int i = 0; i < addOns.Length; i++)
                 {
-                    if (a == null) continue;
-                    var d = a.Def;
-                    equipment += d.Kind == AddOnKind.Weapon
-                        ? WeaponScore(d.Weapon, a.Level) * 0.6f
-                        : d.Shield.Health * d.Shield.Absorb * Upgrades.WeaponDamageMultiplier(a.Level) * 0.25f;
+                    if (addOns[i] == null) continue;
+                    var d = addOns[i].Def;
+                    int kind = KindOf(d);
+                    levels += (kind < 0 ? UnknownAddOn : Worth[kind]) + TierWorth * (int)d.Tier + AddOnLevelWorth * addOns[i].Level;
+                    for (int k = 0; k < i; k++)
+                    {
+                        int other = addOns[k] == null ? -1 : KindOf(addOns[k].Def);
+                        if (kind >= 0 && other >= 0) levels += Together[Math.Min(kind, other), Math.Max(kind, other)];
+                    }
                 }
-            return (int)MathF.Round(effectiveHp * 0.5f + mobility + s.Strength + s.Stability * 0.5f + equipment);
-        }
-
-        static float WeaponScore(WeaponDef d, int level)
-        {
-            float mult = Upgrades.WeaponDamageMultiplier(level);
-            float dps = d.Mode == DamageMode.Burst ? d.Damage / MathF.Max(0.1f, d.Cooldown) : d.Damage;
-            return dps * mult * 3f;
+            return (int)MathF.Round(MathF.Max(500f, Base + PerLevel * levels));
         }
     }
 

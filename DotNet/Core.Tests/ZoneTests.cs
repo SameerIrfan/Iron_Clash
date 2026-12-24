@@ -158,7 +158,7 @@ namespace IronClash.Core.Tests
         [Test]
         public void Two_addon_weapons_both_fire_on_secondary()
         {
-            var loadout = RobotLoadout.For(GameData.Robot("brawler_bolt"),
+            var loadout = RobotLoadout.For(GameData.Robot("jugg_bulwark"),
                 AddOnDef.Of(GameData.Weapon(WeaponType.Chainsaw)), AddOnDef.Of(GameData.Weapon(WeaponType.SpinningBlade)));
             var s = TestMatches.Fighting(loadout, Target("jugg_anvil"));
             TestMatches.FaceOff(s, 0.1f);

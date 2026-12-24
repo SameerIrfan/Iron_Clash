@@ -109,7 +109,7 @@ namespace IronClash.Client.UI.Screens
     /// </summary>
     public sealed class CircuitScreen : UiScreen
     {
-        public override string Background => "Bg_title";
+        public override string Background => "Bg_circuit";
         public override string TitleKey => "circuit.title";
 
         const float CardW = 280f, CardH = 400f, CardStep = 296f;
@@ -165,8 +165,17 @@ namespace IronClash.Client.UI.Screens
                 _chosen = next != null && next.League == league ? next.Id : Circuit.At(league, 0).Id;
                 Build();
             });
-            var name = UiKit.Label("Name", tab.rectTransform, null, 26, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(270f, 40f));
+            // The league's badge, then its name
+            var badge = UiKit.Img("Badge", tab.rectTransform, "League_" + league, new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(66f, 66f));
+            bool hasBadge = badge.sprite != null;
+            if (!hasBadge) Object.Destroy(badge.gameObject);
+            else if (!open) badge.color = new Color(0.4f, 0.41f, 0.44f, 0.8f);
+            var name = UiKit.Label("Name", tab.rectTransform, null, 26, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(hasBadge ? 90f : 26f, 0f), new Vector2(hasBadge ? 190f : 270f, 40f));
             name.text = CircuitUi.League(league);
+            name.resizeTextForBestFit = true;
+            name.resizeTextMaxSize = name.fontSize;
+            name.resizeTextMinSize = 18;
+            name.verticalOverflow = VerticalWrapMode.Truncate; // one line, set smaller rather than wrapped
             name.fontStyle = FontStyle.Bold;
             name.color = on ? UiKit.Hazard : open ? UiKit.TextColour : UiKit.Muted;
             if (!open)

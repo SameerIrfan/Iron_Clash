@@ -26,6 +26,7 @@ namespace IronClash.Core.Progression
         public static void Ensure(RobotInstance r)
         {
             if (r.Loadouts == null) r.Loadouts = new List<SavedLoadout>();
+            r.Loadouts.RemoveAll(l => l == null); // a save written by something other than the game
             bool fresh = r.Loadouts.Count == 0;
             while (r.Loadouts.Count < Sets) r.Loadouts.Add(new SavedLoadout());
             if (r.Loadouts.Count > Sets) r.Loadouts.RemoveRange(Sets, r.Loadouts.Count - Sets);

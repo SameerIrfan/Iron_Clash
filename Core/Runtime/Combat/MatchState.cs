@@ -24,7 +24,7 @@ namespace IronClash.Core.Combat
         /// <summary>After a stun ends, the robot cannot be stunned again for this long (no stun-locks).</summary>
         public const float StunImmunitySeconds = 1.0f;
         /// <summary>Add-on weapons are smaller, auxiliary versions: they deal this share of the full weapon's damage and effects.</summary>
-        public static float AddOnWeaponDamage { get; internal set; } = 0.42f;
+        public static float AddOnWeaponDamage { get; internal set; } = 0.35f;
         /// <summary>Top speed lost per add-on weapon by weight class (Light, Medium, Heavy).</summary>
         public static readonly float[] AddOnWeaponSpeedPenalty = { 0.02f, 0.04f, 0.06f };
 
@@ -255,6 +255,10 @@ namespace IronClash.Core.Combat
         public int Knockouts;
         /// <summary>King of the Hill: seconds it has held the hill alone (its points).</summary>
         public float HillTime;
+        /// <summary>Team Brawl: how far a team-mate has got it running again while it is down (0 to 1), how often it has been
+        /// got running, and how often it did that for a team-mate.</summary>
+        public float RescueWork;
+        public int Rescued, Rescues;
         /// <summary>Push Out: times it has fallen off the platform.</summary>
         public int Falls;
         /// <summary>Push Out: a push or a blow that hurts nothing still makes this robot's next fall the pusher's ring-out.</summary>
@@ -320,7 +324,7 @@ namespace IronClash.Core.Combat
         /// straight after a block), otherwise Front.</summary>
         Combo,
         /// <summary>A rumble robot is out: Robot is the robot, Other the one credited with the knockout (-1 none), Amount its
-        /// place, Zone Rear when it fell into a pit.</summary>
+        /// place, Zone Rear when it fell into a pit. Team Brawl: it is down; Amount 1 when it is out for good.</summary>
         Eliminated,
         /// <summary>A rumble robot dropped into the arena (Robot), at Position.</summary>
         Entered,
@@ -329,6 +333,8 @@ namespace IronClash.Core.Combat
         BossSlam,
         /// <summary>Boss Brawl: the Titan (Robot) got angrier: Amount 1 enraged, 2 overdrive.</summary>
         BossStage,
+        /// <summary>Team Brawl: a down robot (Robot) was got running by a team-mate (Other); Amount is the rescues it has left.</summary>
+        Rescued,
     }
 
     /// <summary>What a <see cref="SimEventType.Malfunction"/> event reports.</summary>
@@ -403,6 +409,8 @@ namespace IronClash.Core.Combat
         public float BossSlamAt = float.MaxValue, BossNextSlam;
         public Vec2 BossSlamCentre;
         public int BossStage;
+        /// <summary>Team Brawl (<see cref="RumbleRules.Team"/>): the robot wrecked last (-1 none yet).</summary>
+        public int LastDown = -1;
         public WinReason Reason;
         public FinalBlowRating FinalBlow;
         /// <summary>Practice on a training dummy: no timer, no knockouts; both robots are repaired when left alone.</summary>

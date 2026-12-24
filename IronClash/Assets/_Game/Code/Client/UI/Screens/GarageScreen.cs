@@ -19,6 +19,8 @@ namespace IronClash.Client.UI.Screens
         public override string Background => "Bg_garage";
         public override Vector2? Showcase => new Vector2(0.69f, 0.42f);
         GameObject _picker;
+        string _seenRobot;
+        readonly HashSet<string> _seenAddOns = new HashSet<string>();
 
         /// <summary>Back from the shop: a robot may have been bought.</summary>
         public override void OnShown() => Build();
@@ -78,11 +80,13 @@ namespace IronClash.Client.UI.Screens
 
             // Two add-on slots
             var fitted = LocalPlayer.FittedTo(robot);
+            var fits = Fittings.For(robot.Def, fitted.Select(f => f.Def).ToList());
+            ShowFitted(robot, fitted, i => fits[i]?.Rear == true);
             for (int slot = 0; slot < RobotDef.AddOnSlots; slot++)
             {
                 int s = slot;
                 var a = slot < fitted.Count ? fitted[slot] : null;
-                Slot(p, s, a, new Vector2(40f + slot * 380f, -380f));
+                Slot(p, s, a, new Vector2(40f + slot * 380f, -380f), a != null && fits[slot]?.Rear == true);
             }
             LoadoutRow(p, robot);
 
@@ -124,7 +128,10 @@ namespace IronClash.Client.UI.Screens
                 UiKit.Clickable(card, () => { LocalPlayer.Select(r); Build(); });
                 UiKit.Img("Pic", card.rectTransform, Art.Robot(r.Def, "red"), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(116f, 104f));
                 var n = UiKit.Label("Name", card.rectTransform, null, 18, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(124f, 30f));
-                n.text = r.Def.Name;
+                // A second one of the same robot (bought on the Market) is numbered
+                int copy = 1;
+                for (int k = 0; k < i; k++) if (robots[k].DefId == r.DefId) copy++;
+                n.text = copy > 1 ? r.Def.Name + " " + copy : r.Def.Name;
                 n.color = sel ? UiKit.Hazard : UiKit.TextColour;
             }
             // Robots still to get: their price, and a tap goes to the shop
@@ -145,7 +152,20 @@ namespace IronClash.Client.UI.Screens
             GuideCard.Add(this, 820f);
         }
 
-        void Slot(RectTransform p, int slot, AddOnInstance a, Vector2 pos)
+        /// <summary>Turns the robot so that what was just fitted can be seen: a blade on the back is hidden from the front.</summary>
+        void ShowFitted(RobotInstance robot, List<AddOnInstance> fitted, System.Func<int, bool> rear)
+        {
+            var show = GameFlow.Instance.Showcase;
+            if (_seenRobot != robot.InstanceId) show.Stand();
+            else
+                for (int i = 0; i < fitted.Count; i++)
+                    if (!_seenAddOns.Contains(fitted[i].InstanceId)) { show.Face(rear(i)); break; }
+            _seenRobot = robot.InstanceId;
+            _seenAddOns.Clear();
+            foreach (var a in fitted) _seenAddOns.Add(a.InstanceId);
+        }
+
+        void Slot(RectTransform p, int slot, AddOnInstance a, Vector2 pos, bool rear)
         {
             var img = UiKit.Img("Slot" + slot, p, "Slice_tab", TopLeft, pos, new Vector2(360f, 162f), raycast: true);
             UiKit.Clickable(img, () => OpenPicker(slot));
@@ -163,7 +183,7 @@ namespace IronClash.Client.UI.Screens
             var n = UiKit.Label("Name", img.rectTransform, null, 26, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(pic != null ? 132f : 20f, 4f), new Vector2(220f, 90f));
             n.text = d.Name;
             n.fontStyle = FontStyle.Bold;
-            var k = UiKit.Label("Kind", img.rectTransform, d.Kind == AddOnKind.Shield ? "garage.kind_shield" : "garage.kind_weapon", 20, TextAnchor.MiddleLeft,
+            var k = UiKit.Label("Kind", img.rectTransform, d.Kind == AddOnKind.Shield ? "garage.kind_shield" : rear ? "garage.hits_behind" : "garage.kind_weapon", 20, TextAnchor.MiddleLeft,
                 new Vector2(0f, 0f), new Vector2(pic != null ? 132f : 20f, 10f), new Vector2(220f, 30f));
             k.color = d.Kind == AddOnKind.Shield ? new Color(0.62f, 0.78f, 1f) : UiKit.Hazard;
         }
@@ -490,8 +510,10 @@ namespace IronClash.Client.UI.Screens
             t.fontStyle = FontStyle.Bold;
             UiKit.IconButton("Close", p, "Icon_close", () => { Object.Destroy(_picker); _picker = null; }, TopRight, new Vector2(-30f, -24f), new Vector2(90f, 90f));
 
-            // One card per item and tier: the copy in this slot, or one this robot does not carry yet
-            var stacks = LocalPlayer.Data.AddOns.GroupBy(a => a.DefId).ToList();
+            // One card per item and tier: the copy in this slot, or one this robot does not carry yet. What does not exist for this
+            // robot is left out; what is only too heavy for it is shown, and says so
+            var stacks = LocalPlayer.Data.AddOns.Where(a => robot.Def.CanMount(a.Def) || robot.Def.TooHeavy(a.Def.Class)).GroupBy(a => a.DefId).ToList();
+            if (stacks.Count == 0) UiKit.Label("None", p, "garage.none_fit", 26, TextAnchor.MiddleCenter, Centre, Vector2.zero, new Vector2(1200f, 60f)).color = UiKit.Muted;
             var list = UiKit.Scroll("List", p, 40f, 115f, 1432f, 125f, (stacks.Count + 3) / 4 * 290f);
             for (int i = 0; i < stacks.Count; i++)
             {
@@ -500,7 +522,10 @@ namespace IronClash.Client.UI.Screens
                 var inst = here ? fitted[slot] : copies.FirstOrDefault(a => !fitted.Exists(f => f.InstanceId == a.InstanceId)) ?? copies.First();
                 var d = inst.Def;
                 bool elsewhere = !here && fitted.Exists(f => f.InstanceId == inst.InstanceId);
-                bool heavy = !robot.Def.CanMount(d);
+                bool heavy = robot.Def.TooHeavy(d.Class);
+                // Beside what the other slot holds: some weapons go to the back of the robot, and strike behind it
+                var beside = fitted.Where((f, k) => k != slot).Select(f => f.Def).Append(d).ToList();
+                bool rear = !heavy && Fittings.For(robot.Def, beside)[beside.Count - 1].Rear;
                 var pos = new Vector2(10f + (i % 4) * 352f, -5f - (i / 4) * 290f);
                 var card = UiKit.Img("AddOn" + i, list, here ? "Slice_tab-selected" : "Slice_tab", TopLeft, pos, new Vector2(336f, 270f), raycast: true);
                 string pic = Art.AddOn(d);
@@ -516,7 +541,7 @@ namespace IronClash.Client.UI.Screens
                 n.fontStyle = FontStyle.Bold;
                 if (d.Tier > 0) UiKit.Img("Tier", card.rectTransform, Art.Rarity(d.Tier), TopLeft, new Vector2(10f, -10f), new Vector2(56f, 56f));
                 var st = UiKit.Label("State", card.rectTransform, null, 20, TextAnchor.MiddleCenter, new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(320f, 36f));
-                st.text = heavy ? L.T("garage.too_heavy") : here ? L.T("garage.fitted_here") : elsewhere ? L.T("garage.fitted_other") : L.T("garage.class_" + d.Class.ToString().ToLowerInvariant());
+                st.text = heavy ? L.T("garage.too_heavy") : here ? L.T("garage.fitted_here") : elsewhere ? L.T("garage.fitted_other") : rear ? L.T("garage.hits_behind") : L.T("garage.class_" + d.Class.ToString().ToLowerInvariant());
                 st.color = heavy ? new Color(1f, 0.45f, 0.38f) : here ? UiKit.Hazard : UiKit.Muted;
                 UiKit.Clickable(card, () => Fit(slot, here ? null : inst)).interactable = !heavy && !elsewhere;
             }

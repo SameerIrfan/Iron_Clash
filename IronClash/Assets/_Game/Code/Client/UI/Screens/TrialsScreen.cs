@@ -49,7 +49,10 @@ namespace IronClash.Client.UI.Screens
     /// </summary>
     public sealed class TrialsScreen : UiScreen
     {
-        public override string Background => "Bg_title";
+        public override string Background => "Bg_trials";
+
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
 
         public override void Build()
         {
@@ -58,23 +61,84 @@ namespace IronClash.Client.UI.Screens
             var me = LocalPlayer.SelectedRobot;
             var sub = Hub.Small(Root, L.T("trials.subtitle", me.Def.Name), 24, new Vector2(0f, 1f), new Vector2(60f, -182f), new Vector2(1300f, 40f), UiKit.Muted, TextAnchor.MiddleLeft);
             TrialUi.Fit(sub, 16);
-            Hub.Small(Root, L.T("trials.golds", Trials.Golds(LocalPlayer.Data.Trials), Trials.All.Length), 26, new Vector2(1f, 1f), new Vector2(-60f, -128f), new Vector2(600f, 50f),
-                UiKit.Hazard, TextAnchor.MiddleRight);
-            // Four cards across the screen (three were 560 wide)
-            for (int i = 0; i < Trials.All.Length; i++) Card(Trials.All[i], i, (i - (Trials.All.Length - 1) * 0.5f) * (CardW + 26f));
+            // The drills on one tab and the dodge courses on the other, three cards each
+            Hub.Tabs(Root, TabKeys, _tab, i => { _tab = i; Build(); }, new Vector2(1275f, -126f));
+            for (int k = 0; k < TabKeys.Length; k++)
+            {
+                // Each tab with a gold medal and how many of its golds are won
+                var tab = (RectTransform)Root.Find("Tab" + k);
+                int golds = 0;
+                var on = On(k);
+                foreach (var t in on) if (LocalPlayer.TrialOf(t.Id).Medal >= (int)Medal.Gold) golds++;
+                var words = tab.Find("Text").GetComponent<Text>();
+                words.rectTransform.sizeDelta = new Vector2(265f, 40f);
+                words.rectTransform.anchoredPosition = new Vector2(0f, 19f);
+                TrialUi.Fit(words, 18);
+                UiKit.Img("Gold", tab, TrialUi.Icon(Medal.Gold), new Vector2(0.5f, 0.5f), new Vector2(-28f, -11f), new Vector2(32f, 32f));
+                Hub.Small(tab, $"{golds}/{on.Count}", 24, new Vector2(0.5f, 0.5f), new Vector2(24f, -11f), new Vector2(60f, 32f), words.color);
+            }
+            var shown = On(_tab);
+            // Three cards fill the width; four stand closer and narrower
+            CardW = shown.Count > 3 ? 436f : 560f;
+            float gap = shown.Count > 3 ? 16f : 30f;
+            for (int i = 0; i < shown.Count; i++) Card(shown[i], (i - (shown.Count - 1) * 0.5f) * (CardW + gap));
+            if (_tab == 1) GhostRow();
         }
 
-        const float CardW = 440f, Inner = 400f;
+        static readonly string[] TabKeys = { "trials.tab.drills", "trials.tab.courses" };
+        static int _tab;
 
-        void Card(TrialDef t, int index, float x)
+        public TrialsScreen() { }
+        /// <summary>Opens on a tab (0 drills, 1 dodge courses), for autoplay's tour.</summary>
+        public TrialsScreen(int tab) { _tab = tab; }
+
+        static System.Collections.Generic.List<TrialDef> On(int tab)
+        {
+            var list = new System.Collections.Generic.List<TrialDef>();
+            foreach (var t in Trials.All) if ((t.Kind == TrialKind.Course) == (tab == 1)) list.Add(t);
+            return list;
+        }
+
+        /// <summary>Under the courses: what the ghost is, and whether to race it.</summary>
+        void GhostRow()
+        {
+            bool on = GameSettings.CourseGhost;
+            var words = Hub.Small(Root, L.T("trials.ghost.about"), 24, new Vector2(0.5f, 0f), new Vector2(-296f, 28f), new Vector2(1200f, 64f), UiKit.TextColour, TextAnchor.MiddleRight);
+            TrialUi.Fit(words, 16);
+            UiKit.MakeButton("GhostSwitch", Root, on ? "trials.ghost.on" : "trials.ghost.off", () => { GameSettings.CourseGhost = !on; Build(); }, new Vector2(0.5f, 0f), new Vector2(474f, 26f), new Vector2(290f, 68f));
+        }
+
+        float CardW = 560f;
+        float Inner => CardW - 50f;
+
+        void Card(TrialDef t, float x)
         {
             var rec = LocalPlayer.TrialOf(t.Id);
             var best = (Medal)rec.Medal;
             var card = UiKit.Img("Trial_" + t.Id, Root, best == Medal.Gold ? "Slice_tab-selected" : "Slice_tab", new Vector2(0.5f, 0.5f), new Vector2(x, -70f), new Vector2(CardW, 730f)).rectTransform;
             var top = new Vector2(0.5f, 1f);
 
-            var big = UiKit.Img("Medal", card, TrialUi.Icon(best == Medal.None ? Medal.Gold : best), top, new Vector2(0f, -22f), new Vector2(150f, 150f));
-            if (best == Medal.None) big.color = TrialUi.Dim;
+            // A course shows its plan beside the picture: the arena's floor, what is on it and the way round
+            bool course = t.Kind == TrialKind.Course;
+            float picX = course ? -CardW * 0.2f : 0f;
+            if (course)
+            {
+                var plan = UiKit.Rect("Plan", card, top, new Vector2(CardW * 0.2f, -18f), new Vector2(168f, 168f)).gameObject.AddComponent<RawImage>();
+                plan.texture = CoursePlan.Of(IronClash.Core.Combat.Arenas.ById(t.Arena));
+                plan.raycastTarget = false;
+            }
+            var pic = UiKit.Img("Picture", card, course ? "Trial_course" : "Trial_" + t.Id, top, new Vector2(picX, -22f), new Vector2(150f, 150f));
+            if (pic.sprite != null)
+            {
+                // The owner's picture of the trial, the best medal won on its corner
+                if (best != Medal.None) UiKit.Img("Medal", pic.rectTransform, TrialUi.Icon(best), new Vector2(1f, 0f), new Vector2(18f, -10f), new Vector2(64f, 64f));
+            }
+            else
+            {
+                Object.Destroy(pic.gameObject);
+                var big = UiKit.Img("Medal", card, TrialUi.Icon(best == Medal.None ? Medal.Gold : best), top, new Vector2(picX, -22f), new Vector2(150f, 150f));
+                if (best == Medal.None) big.color = TrialUi.Dim;
+            }
             var name = Hub.Small(card, L.T("trials.name." + t.Id), 40, top, new Vector2(0f, -184f), new Vector2(Inner, 54f), UiKit.Hazard);
             name.fontStyle = FontStyle.Bold;
             TrialUi.Fit(name, 26);
@@ -83,7 +147,7 @@ namespace IronClash.Client.UI.Screens
             TrialUi.Fit(how, 16);
 
             int[] targets = GameFlow.Instance.TrialTargets(t);
-            TrialUi.Targets(card, targets, best, -420f, 52f, 24);
+            TrialUi.Targets(card, targets, best, -420f, CardW < 500f ? 44f : 52f, 24);
             if (t.Targets == null)
                 TrialUi.Fit(Hub.Small(card, L.T("trials.targets_for", LocalPlayer.SelectedRobot.Def.Name), 19, top, new Vector2(0f, -486f), new Vector2(Inner, 28f), UiKit.Muted), 14);
 
@@ -133,8 +197,8 @@ namespace IronClash.Client.UI.Screens
                 m == Medal.None ? UiKit.TextColour : UiKit.Hazard);
             title.fontStyle = FontStyle.Bold;
             Hub.Small(p, L.T("trials.score." + _def.Id, _res.Score.ToString("N0")), 32, top, new Vector2(0f, -338f), new Vector2(1000f, 46f), UiKit.TextColour);
-            Hub.Small(p, _res.NewBest ? L.T("trials.new_best") : L.T("trials.best", _res.Best.ToString("N0")), 24, top, new Vector2(0f, -386f), new Vector2(1000f, 36f),
-                _res.NewBest ? UiKit.Hazard : UiKit.Muted);
+            Hub.Small(p, _res.NewBest ? L.T("trials.new_best") : _res.RobotBest ? L.T("trials.robot_best", LocalPlayer.SelectedRobot.Def.Name) : L.T("trials.best", _res.Best.ToString("N0")),
+                24, top, new Vector2(0f, -386f), new Vector2(1000f, 36f), _res.NewBest || _res.RobotBest ? UiKit.Hazard : UiKit.Muted);
             TrialUi.Targets(p, _res.Targets, m, -432f, 56f, 28);
 
             // What this run won: each medal reached for the first time pays once

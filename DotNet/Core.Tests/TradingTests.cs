@@ -196,7 +196,8 @@ namespace IronClash.Core.Tests
         public void Compatibility_lists_the_robots_an_item_fits()
         {
             Assert.That(Market.FitsOn(ItemKind.AddOn, "hammer_t0").All(r => r.Stats.WeaponCapacity == WeaponClass.Heavy));
-            Assert.That(Market.FitsOn(ItemKind.AddOn, "shocker_t0").Count, Is.EqualTo(GameData.Robots.Count));
+            Assert.That(Market.FitsOn(ItemKind.AddOn, "flamer_t0").Count, Is.EqualTo(GameData.Robots.Count));
+            Assert.That(Market.FitsOn(ItemKind.AddOn, "shocker_t0").Any(r => r.Id == "brawler_bolt"), Is.False, "no model of it for Bolt");
             Assert.That(Market.FitsOn(ItemKind.Part, "hammer_actuator_t1").Single().Id, Is.EqualTo("jugg_anvil"));
         }
 

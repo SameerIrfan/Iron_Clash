@@ -27,9 +27,11 @@ namespace IronClash.Client.UI.Screens
             _age += Time.deltaTime;
             _logo.localScale = Vector3.one * Mathf.Lerp(0.9f, 1f, Mathf.Clamp01(_age / 0.5f));
             if (_done || _age < 1.6f) return;
+            if (Account.LoggedIn && !Account.Checked && _age < 6f) return; // progress from another phone comes before Home shows this one's
             _done = true;
             LocalPlayer.CollectRepairs();
-            if (!LocalPlayer.Data.TutorialDone) GameFlow.Instance.StartTutorial();
+            if (!LocalPlayer.Data.TutorialDone && Account.Available && !Account.LoggedIn) Router.Reset(new WelcomeScreen());
+            else if (!LocalPlayer.Data.TutorialDone) GameFlow.Instance.StartTutorial();
             else Router.Reset(new HomeScreen());
         }
     }

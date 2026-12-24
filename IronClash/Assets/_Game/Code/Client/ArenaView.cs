@@ -5,30 +5,23 @@ using UnityEngine;
 namespace IronClash.Client
 {
     /// <summary>
-    /// The arena, assembled from the arena kit (ArtSource/blender/build_arena_kit.py) around the exact hazard layout
-    /// in Core, so the art always matches the rules. The fighting floor is walled in like a real robot-combat arena: a
-    /// steel kick plate along the floor, tall scuffed polycarbonate panels in a bolted steel frame (lower on the camera
-    /// side), heavy corner columns lit red at the player's end and blue at the far end, an entry gate in each corner
-    /// colour. Outside the box, the venue follows the owner's pictures: Scrap Yard is Freight Night (cool light,
-    /// containers), Furnace Pit is Foundry (warm light, furnaces).
-    /// Hazards show idle, warning and active the same way everywhere: the striped floor glows yellow and flashes during
-    /// the warning, glows red while active, and the moving parts (spikes, saws) rise. Missing kit pieces fall back to
-    /// greybox boxes, so the arena always builds.
+    /// The arena: the owner's finished venue for it (Resources/Venues, ArtSource/blender/import_owner_arenas.py), built to
+    /// the exact hazard layout in Core, with the game driving its moving parts, its lights and its effects.
+    /// Hazards show idle, warning and active the same way everywhere: the floor glows yellow and flashes during the
+    /// warning, glows red while active, and the moving parts (spikes, saws) rise.
     /// </summary>
     public sealed partial class ArenaView : MonoBehaviour
     {
         static readonly Color Warning = new Color(1f, 0.78f, 0.05f, 0.55f);
         static readonly Color Danger = new Color(1f, 0.15f, 0.05f, 0.7f);
 
-        /// <summary>Per-arena look: light, floor tint, the kit pieces and the crowd picture.</summary>
+        /// <summary>Per-arena look: its light and its sky.</summary>
         sealed class Style
         {
-            public string Barrier, Crowd;
-            public Color FloorTint, ApronTint, Ambient, Equator, Ground, KeyColor, Background, PointColor;
+            public Color Ambient, Equator, Ground, KeyColor, Background, PointColor;
             public float KeyIntensity;
             public Vector3 KeyAngles;
-            public bool Furnaces, Pylons, Cage;
-            public Color[] Containers;
+            public bool Cage;
         }
 
         static Style StyleFor(ArenaDef a) => a.Id == Arenas.Cage.Id ? CageStyle
@@ -36,31 +29,22 @@ namespace IronClash.Client
             ? new Style
             {
                 // Substation: a cold teal night under power lines, the crowd behind the fence, transformers in the corners
-                Barrier = "AK_YardBarrier", Crowd = "Crowd_ScrapYard",
-                FloorTint = new Color(0.80f, 0.88f, 0.90f), ApronTint = new Color(0.12f, 0.16f, 0.17f),
                 Ambient = new Color(0.44f, 0.56f, 0.60f), Equator = new Color(0.26f, 0.34f, 0.36f), Ground = new Color(0.10f, 0.12f, 0.12f),
                 KeyColor = new Color(0.88f, 0.98f, 1f), KeyIntensity = 1.45f, KeyAngles = new Vector3(60f, 25f, 0f),
-                Background = new Color(0.02f, 0.05f, 0.06f), PointColor = new Color(0.35f, 0.95f, 1f), Pylons = true,
-                Containers = new[] { new Color(0.22f, 0.30f, 0.26f), new Color(0.32f, 0.33f, 0.35f) },
+                Background = new Color(0.02f, 0.05f, 0.06f), PointColor = new Color(0.35f, 0.95f, 1f),
             }
             : a.Id == Arenas.FurnacePit.Id || a.Id == IronClash.Core.Combat.Meltdown.Foundry.Id // Meltdown's floor is in the foundry
             ? new Style
             {
-                Barrier = "AK_FoundryBarrier", Crowd = "Crowd_FurnacePit",
-                FloorTint = new Color(0.78f, 0.72f, 0.66f), ApronTint = new Color(0.22f, 0.19f, 0.17f),
                 Ambient = new Color(0.62f, 0.48f, 0.38f), Equator = new Color(0.40f, 0.30f, 0.24f), Ground = new Color(0.16f, 0.11f, 0.08f),
                 KeyColor = new Color(1f, 0.88f, 0.74f), KeyIntensity = 1.4f, KeyAngles = new Vector3(55f, 30f, 0f),
-                Background = new Color(0.10f, 0.05f, 0.03f), PointColor = new Color(1f, 0.45f, 0.12f), Furnaces = true,
-                Containers = new[] { new Color(0.45f, 0.20f, 0.12f), new Color(0.30f, 0.30f, 0.32f) },
+                Background = new Color(0.10f, 0.05f, 0.03f), PointColor = new Color(1f, 0.45f, 0.12f),
             }
             : new Style
             {
-                Barrier = "AK_YardBarrier", Crowd = "Crowd_ScrapYard",
-                FloorTint = new Color(0.86f, 0.9f, 0.98f), ApronTint = new Color(0.16f, 0.18f, 0.22f),
                 Ambient = new Color(0.52f, 0.57f, 0.68f), Equator = new Color(0.32f, 0.34f, 0.40f), Ground = new Color(0.12f, 0.12f, 0.14f),
                 KeyColor = new Color(0.93f, 0.96f, 1f), KeyIntensity = 1.5f, KeyAngles = new Vector3(58f, -35f, 0f),
-                Background = new Color(0.03f, 0.045f, 0.08f), PointColor = new Color(0.35f, 0.6f, 1f), Furnaces = false,
-                Containers = new[] { new Color(0.12f, 0.32f, 0.62f), new Color(0.70f, 0.14f, 0.10f), new Color(0.10f, 0.45f, 0.42f), new Color(0.55f, 0.30f, 0.12f) },
+                Background = new Color(0.03f, 0.045f, 0.08f), PointColor = new Color(0.35f, 0.6f, 1f),
             };
 
         /// <summary>A part that rises with the hazard (spikes, saws): world offsets below its modelled pose per phase.</summary>
@@ -88,7 +72,11 @@ namespace IronClash.Client
             /// <summary>Parts that move and must stay out of the merged meshes: the Cage's hammer ram and pit doors.</summary>
             public readonly List<Transform> Moving = new List<Transform>();
             public Transform Ram;
+            /// <summary>The hammer arm's upright pose (the owner's arm comes with its own); it turns about the wall's axis from it.</summary>
+            public Quaternion RamRest = Quaternion.identity;
             public float ArmAngle;
+            /// <summary>How far each pit door slides to clear the hole.</summary>
+            public float DoorTravel;
             public readonly List<(Transform door, Vector3 rest, float side)> Doors = new List<(Transform, Vector3, float)>();
         }
 
@@ -97,7 +85,7 @@ namespace IronClash.Client
         float _nextArc = 2f;
 
         readonly List<HazardVisual> _hazards = new List<HazardVisual>();
-        readonly List<MeshRenderer> _casters = new List<MeshRenderer>();
+        readonly List<Renderer> _casters = new List<Renderer>();
         readonly Dictionary<string, Mesh> _baked = new Dictionary<string, Mesh>();
         ArenaDef _arena;
         Style _style;
@@ -167,8 +155,6 @@ namespace IronClash.Client
 
         void Build()
         {
-            float h = _arena.HalfSize;
-            var t = transform;
             _overlayWarn = Overlay(Warning, null);
             _overlayDanger = Overlay(Danger, null);
             _ventWarn = Overlay(new Color(1f, 0.7f, 0.1f, 0.9f), Greybox.SoftDot, additive: true);
@@ -176,74 +162,55 @@ namespace IronClash.Client
 
             ApplyLighting();
 
-            if (BuildVenue()) return;
-
-            // Floor: the fighting square in tiled steel (one tile = 5 m, four plates), a darker apron outside it
-            var steel = Resources.Load<Texture2D>("Arenas/T_FloorSteel");
-            var floorMat = Textured(Greybox.Lit, steel, _style.FloorTint, new Vector2(h * 2f / 5f, h * 2f / 5f), 0.55f);
-            var pit = _arena.Hazards.Find(z => z.Type == HazardType.Pit);
-            if (pit != null) HoledFloor(h, pit.Radius, floorMat); // the Cage: a hole for the pit
-            else Flat(t, "Floor", Vector3.zero, new Vector2(h * 2f, h * 2f), 0f, floorMat);
-            var apron = Textured(Greybox.Lit, steel, _style.ApronTint, new Vector2(18f, 18f), 0.3f);
-            if (pit == null) Flat(t, "Apron", new Vector3(0f, -0.03f, 0f), new Vector2(90f, 90f), 0f, apron);
-            else
-            {
-                // Round the fighting square only, so the pit's shaft below the floor is not covered
-                float w = 45f - h, mid = h + w * 0.5f;
-                var tiled = Textured(Greybox.Lit, steel, _style.ApronTint, new Vector2(18f, 18f * w / 90f), 0.3f);
-                var side = Textured(Greybox.Lit, steel, _style.ApronTint, new Vector2(18f * w / 90f, 18f * h * 2f / 90f), 0.3f);
-                Flat(t, "Apron", new Vector3(0f, -0.03f, mid), new Vector2(90f, w), 0f, tiled);
-                Flat(t, "Apron", new Vector3(0f, -0.03f, -mid), new Vector2(90f, w), 0f, tiled);
-                Flat(t, "Apron", new Vector3(mid, -0.03f, 0f), new Vector2(w, h * 2f), 0f, side);
-                Flat(t, "Apron", new Vector3(-mid, -0.03f, 0f), new Vector2(w, h * 2f), 0f, side);
-            }
-
-            // The game's logo painted on the floor, faded so it reads as paint under the robots
-            var logo = Resources.Load<Texture2D>("UI/Logo");
-            bool middleTaken = _arena.Hazards.Exists(z => z.Shape != HazardShape.EdgeBand && z.Center.Length < 2f); // the Substation's coil
-            if (logo != null && !middleTaken)
-            {
-                float w = h * 0.75f;
-                Flat(t, "FloorLogo", new Vector3(0f, 0.006f, 0f), new Vector2(w, w * logo.height / logo.width), 0f,
-                    Overlay(new Color(1f, 1f, 1f, 0.24f), logo));
-            }
-
-            BuildPerimeter(h);
-            BuildCrowd(h);
-            BuildProps(h);
-            foreach (var hz in _arena.Hazards) _hazards.Add(BuildHazard(hz));
-            Merge();
+            BuildVenue();
         }
 
         // ---------------------------------------------------------------- the owner's venues
 
-        /// <summary>The owner's finished venues (ArtSource/blender/import_owner_arenas.py), for the arenas that have one.</summary>
-        static string VenueFor(ArenaDef a) => a.Id == Arenas.ScrapYard.Id ? "AR_ScrapYard" : a.Id == Arenas.FurnacePit.Id ? "AR_FurnacePit" : null;
+        /// <summary>The owner's finished venues (ArtSource/blender/import_owner_arenas.py): one for every arena.</summary>
+        static string VenueFor(ArenaDef a) =>
+            a.Id == Arenas.ScrapYard.Id ? "AR_ScrapYard"
+            : a.Id == Arenas.FurnacePit.Id ? "AR_FurnacePit"
+            : a.Id == Arenas.Substation.Id ? "AR_Substation"
+            : a.Id == Arenas.Cage.Id ? "AR_ChampionshipCage"
+            : a.Id == IronClash.Core.Combat.Rumble.Scrapheap.Id ? "AR_Scrapheap"
+            : a.Id == IronClash.Core.Combat.PushOut.Plate.Id ? "AR_Plate"
+            : a.Id == IronClash.Core.Combat.Meltdown.Foundry.Id ? "AR_Foundry" : null;
+
+        /// <summary>
+        /// How much of a low shot along <paramref name="yaw"/> would look at the side the owner left open, 0 to 1: the Scrap Yard
+        /// and the Furnace Pit have no stands behind the fight camera (towards -z), only black.
+        /// </summary>
+        public static float Bare(ArenaDef a, float yaw) =>
+            a != null && (a.Id == Arenas.ScrapYard.Id || a.Id == Arenas.FurnacePit.Id)
+                ? Mathf.Clamp01((100f - Mathf.Abs(Mathf.DeltaAngle(yaw, 180f))) / 60f) : 0f;
 
         Transform _venue;
 
         /// <summary>
         /// The whole arena as the owner built it (floor, octagon walls, stands, crowd, lights) with the game's hazards driving
-        /// its moving parts. False when this arena has no venue, or it is missing: then the kit builds the arena.
+        /// its moving parts.
         /// </summary>
-        bool BuildVenue()
+        void BuildVenue()
         {
             string name = VenueFor(_arena);
             var prefab = name != null ? Resources.Load<GameObject>("Venues/" + name) : null;
-            if (prefab == null) return false;
+            if (prefab == null) { Debug.LogError($"[IronClash] No venue for the arena {_arena.Id}"); return; }
             _venue = Instantiate(prefab, transform, false).transform;
             _venue.name = name;
             Dress(_venue, name.Substring(3));
+            FindVenueMarkers();
             foreach (var hz in _arena.Hazards) _hazards.Add(BuildVenueHazard(hz));
+            VenueLights();
             Merge(); // only the overlays and shadows: the venue's own materials are not merged
-            return true;
         }
 
-        /// <summary>The venue's materials are name tags; the real ones (VenueMaterials, in the editor) are found by name.</summary>
-        static void Dress(Transform venue, string arenaName)
+        /// <summary>The venue's materials are name tags; the real ones (VenueMaterials, in the editor) are found by name. The
+        /// owner's props (Venues/Props) are dressed the same way, with no arena name.</summary>
+        internal static void Dress(Transform venue, string arenaName)
         {
             var found = new Dictionary<string, Material>();
-            foreach (var r in venue.GetComponentsInChildren<MeshRenderer>(true))
+            foreach (var r in venue.GetComponentsInChildren<Renderer>(true)) // the moving parts are one skinned mesh
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
@@ -252,7 +219,7 @@ namespace IronClash.Client
                     string n = mats[i].name;
                     if (!found.TryGetValue(n, out var m))
                     {
-                        m = Resources.Load<Material>("Venues/Materials/" + n + "_" + arenaName); // the crowd differs per arena
+                        m = string.IsNullOrEmpty(arenaName) ? null : Resources.Load<Material>("Venues/Materials/" + n + "_" + arenaName); // the crowd differs per arena
                         if (m == null) m = Resources.Load<Material>("Venues/Materials/" + n);
                         found[n] = m;
                     }
@@ -269,13 +236,35 @@ namespace IronClash.Client
             root.SetParent(transform, false);
             var parts = _venue.GetComponentsInChildren<Transform>(true);
             var c = Greybox.World(hz.Center);
+            if (hz.Type == HazardType.Hammer) return VenueHammer(hz, root, parts);
+            if (hz.Type == HazardType.Pit) return VenuePit(hz, root, parts);
+            if (hz.Type == HazardType.ElectricZone && hz.Shape != HazardShape.EdgeBand)
+            {
+                // The Substation's grids and coil are the venue's own: only their glow is drawn, just over them
+                ElectricGlow(v, hz, root, hz.Shape == HazardShape.Circle ? 0.12f : 0.06f);
+                return v;
+            }
             switch (hz.Shape)
             {
                 case HazardShape.EdgeBand:
                 {
-                    // Spikes all round the eight walls, modelled sunk into the floor: they peek out in the warning, then stab up
+                    // Spikes all round the walls, modelled sunk into the floor: they peek out in the warning, then stab up
                     foreach (var p in parts) if (p.name == "MOVE_Spikes") Riser(v, p, rise: 0.45f, peek: 0.12f);
-                    float w = hz.HalfExtents.X, d = _arena.HalfSize - w * 0.5f, length = 2f * d * Mathf.Tan(22.5f * Mathf.Deg2Rad);
+                    float w = hz.HalfExtents.X;
+                    if (!_arena.Octagon)
+                    {
+                        // A square: each side's strip runs from one corner to the next strip, so none overlap
+                        float h = _arena.HalfSize, run = h * 2f - w;
+                        for (int side = 0; side < 4; side++)
+                        {
+                            var mid = SidePoint(side, -w * 0.5f, h - w * 0.5f);
+                            var glow = Flat(root, "Glow", mid + Vector3.up * 0.03f, new Vector2(run, w), 0f, _overlayWarn);
+                            glow.transform.rotation = ToCentre(mid, side) * Quaternion.Euler(90f, 0f, 0f);
+                            v.Overlays.Add(glow.GetComponent<Renderer>());
+                        }
+                        break;
+                    }
+                    float d = _arena.HalfSize - w * 0.5f, length = 2f * d * Mathf.Tan(22.5f * Mathf.Deg2Rad);
                     for (int k = 0; k < 8; k++)
                     {
                         float a = k * 45f;
@@ -355,6 +344,7 @@ namespace IronClash.Client
                 foreach (var m in v.Movers) moving.Add(m.T);
                 foreach (var m in v.Moving) moving.Add(m);
             }
+            foreach (var m in _venueMoving) moving.Add(m);
             var sides = new List<MeshRenderer>[4];
             for (int i = 0; i < 4; i++) sides[i] = new List<MeshRenderer>();
             foreach (var r in GetComponentsInChildren<MeshRenderer>())
@@ -366,8 +356,8 @@ namespace IronClash.Client
                 sides[Mathf.Abs(c.z) >= Mathf.Abs(c.x) ? (c.z >= 0f ? 0 : 2) : (c.x >= 0f ? 1 : 3)].Add(r);
             }
             for (int i = 0; i < 4; i++) Keep(ZoneBaker.Merge(sides[i], transform, "Side" + i));
-            foreach (var r in GetComponentsInChildren<MeshRenderer>())
-                if (r.enabled && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) _casters.Add(r); // not the floor, not the originals
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer) && r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) _casters.Add(r); // not the floor, not the originals
             CastShadows();
         }
 
@@ -401,132 +391,7 @@ namespace IronClash.Client
         void Keep(Mesh m) { if (m != null) _baked[m.GetInstanceID().ToString()] = m; }
 
 
-        /// <summary>How high the far wall stands (the Cage's flame jets sit on it).</summary>
-        float _wallTop;
-
-        void BuildPerimeter(float h)
-        {
-            // Wall modules (2 m each) along every side, facing the centre; the camera side (south) is one panel high so
-            // it never hides a robot fighting against it. An entry gate halfway along the west (red) and east (blue) walls.
-            int modules = Mathf.Max(1, Mathf.RoundToInt(h));
-            float size = h * 2f / modules;
-            for (int side = 0; side < 4; side++)
-            {
-                for (int i = 0; i < modules; i++)
-                {
-                    float along = -h + size * (i + 0.5f);
-                    var pos = SidePoint(side, along, h + 0.06f);
-                    string piece = side == 2 ? "AK_ArenaWallLow"
-                        : i == modules / 2 && side == 3 ? "AK_ArenaGateRed"
-                        : i == modules / 2 && side == 1 ? "AK_ArenaGateBlue" : "AK_ArenaWall";
-                    var go = Place(piece, pos, ToCentre(pos, side), new Vector3(size / 2f, 1f, 1f), () =>
-                        Greybox.Box(transform, Vector3.zero, new Vector3(2f, 1.2f, 0.4f), new Color(0.22f, 0.23f, 0.25f), "Barrier"));
-                    if (go.name == "Barrier") go.transform.position = pos + Vector3.up * 0.6f;
-                    if (side == 0 && i == 0)
-                        foreach (var r in go.GetComponentsInChildren<Renderer>()) _wallTop = Mathf.Max(_wallTop, r.bounds.max.y);
-                }
-            }
-            // Corner columns: red at the player's (south) end, blue at the far end; the near ones are short like their walls
-            foreach (var c in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
-            {
-                var pos = new Vector3(c.x * (h + 0.12f), 0f, c.z * (h + 0.12f));
-                bool near = c.z < 0f;
-                Place(near ? "AK_ArenaCornerRed" : "AK_ArenaCornerBlue", pos, Quaternion.LookRotation(-new Vector3(c.x, 0f, c.z)),
-                    new Vector3(1f, near ? 0.5f : 1f, 1f), () =>
-                        Greybox.Box(transform, pos + Vector3.up * 0.6f, new Vector3(0.45f, 1.2f, 0.45f), new Color(0.12f, 0.12f, 0.14f), "CornerPost"));
-            }
-        }
-
-        void BuildCrowd(float h)
-        {
-            // Stands on the far and side walls (the camera looks from the south) with the crowd picture behind them
-            var crowd = Resources.Load<Texture2D>("Arenas/" + _style.Crowd);
-            var crowdMat = crowd != null ? Textured(Greybox.Unlit, crowd, new Color(0.9f, 0.9f, 0.9f), Vector2.one, 0f) : null;
-            foreach (int side in new[] { 0, 1, 3 })
-            {
-                var pos = SidePoint(side, 0f, h + 2.2f);
-                var stand = Place("AK_Stand", pos, ToCentre(pos, side), new Vector3(2.6f, 1f, 1f), () =>
-                    Greybox.Box(transform, pos + Vector3.up * 1.5f, new Vector3(h * 2f, 3f, 3f), new Color(0.12f, 0.12f, 0.14f), "Stand"));
-                stand.transform.rotation = ToCentre(pos, side);
-                if (crowdMat == null) continue;
-                var back = SidePoint(side, 0f, h + 6.2f) + Vector3.up * 3.6f;
-                var q = Flat(transform, "Crowd", back, new Vector2(27f, 6.75f), 0f, crowdMat);
-                q.transform.rotation = Quaternion.LookRotation(-Inward(side)) * Quaternion.Euler(18f, 0f, 0f);
-            }
-        }
-
-        void BuildProps(float h)
-        {
-            // Light towers in the four corners, aimed at the middle (the Cage has its truss towers instead)
-            foreach (var c in new[] { new Vector3(1, 0, 1), new Vector3(-1, 0, 1), new Vector3(1, 0, -1), new Vector3(-1, 0, -1) })
-            {
-                if (_style.Cage) break;
-                var pos = new Vector3(c.x * (h + 2.6f), 0f, c.z * (h + 2.6f));
-                Place("AK_LightTower", pos, Quaternion.LookRotation(-new Vector3(pos.x, 0f, pos.z)), Vector3.one, null);
-            }
-
-            if (_style.Cage) BuildCage(h);
-            else if (_style.Pylons)
-            {
-                // Substation: a power pylon in each far corner, a transformer by each side wall, cold light from the pylons
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var pos = new Vector3(sx * (h + 3.6f), 0f, h + 3.6f);
-                    _pylonTops.Add(Pylon(pos));
-                    PointLight(pos + new Vector3(-sx * 1.5f, 6f, -1.5f), _style.PointColor, 2.6f, 20f);
-                }
-                Container(new Vector3(-h - 7f, 0f, -2f), 90f, 0);
-                Container(new Vector3(h + 7f, 0f, 3f), 90f, 1);
-                Container(new Vector3(h + 6.5f, 0f, h + 7.5f), -30f, 0);
-            }
-            else if (_style.Furnaces)
-            {
-                // Foundry: a crucible in each far corner, glowing, lighting the arena orange
-                foreach (float sx in new[] { -1f, 1f })
-                {
-                    var pos = new Vector3(sx * (h + 4.5f), 0f, h + 4.5f);
-                    Place("AK_Furnace", pos, Quaternion.LookRotation(-new Vector3(pos.x, 0f, pos.z)), Vector3.one, null);
-                    PointLight(pos + new Vector3(-sx * 2f, 4.5f, -2f), _style.PointColor, 4f, 20f);
-                }
-                Container(new Vector3(-h - 7f, 0f, -2f), 90f, 0);
-                Container(new Vector3(h + 7f, 0f, 3f), 90f, 1);
-            }
-            else
-            {
-                // Freight yard: stacked shipping containers behind the corners, blue floodlight wash
-                Container(new Vector3(-h - 6.5f, 0f, h + 6.5f), 45f, 0);
-                Container(new Vector3(-h - 6.5f, 2.6f, h + 6.5f), 50f, 1);
-                Container(new Vector3(h + 6.5f, 0f, h + 6.5f), -45f, 2);
-                Container(new Vector3(h + 8f, 0f, -3f), 90f, 3);
-                Container(new Vector3(-h - 8f, 0f, 2f), 90f, 1);
-                PointLight(new Vector3(-h, 6f, h), _style.PointColor, 2.5f, 22f);
-                PointLight(new Vector3(h, 6f, h), _style.PointColor, 2.5f, 22f);
-            }
-        }
-
-        /// <summary>A lattice power pylon with three insulators and a glowing terminal on top; returns the terminal.</summary>
-        Vector3 Pylon(Vector3 pos)
-        {
-            var steel = new Color(0.30f, 0.32f, 0.34f);
-            var t = transform;
-            Greybox.Box(t, pos + Vector3.up * 0.3f, new Vector3(1.6f, 0.6f, 1.6f), new Color(0.18f, 0.19f, 0.2f), "PylonBase");
-            foreach (var c in new[] { new Vector2(-0.5f, -0.5f), new Vector2(0.5f, -0.5f), new Vector2(-0.5f, 0.5f), new Vector2(0.5f, 0.5f) })
-            {
-                var leg = Greybox.Box(t, pos + new Vector3(c.x * 0.6f, 3.6f, c.y * 0.6f), new Vector3(0.14f, 6.6f, 0.14f), steel, "PylonLeg");
-                leg.transform.rotation = Quaternion.Euler(-c.y * 7f, 0f, c.x * 7f); // leaning in toward the top
-            }
-            for (int i = 0; i < 4; i++)
-                Greybox.Box(t, pos + Vector3.up * (1.6f + i * 1.5f), new Vector3(1.25f - i * 0.18f, 0.1f, 1.25f - i * 0.18f), steel, "PylonBrace");
-            var arm = Greybox.Box(t, pos + Vector3.up * 6.6f, new Vector3(3.2f, 0.18f, 0.25f), steel, "PylonArm");
-            arm.transform.rotation = Quaternion.LookRotation(-new Vector3(pos.x, 0f, pos.z)) * Quaternion.Euler(0f, 90f, 0f);
-            for (int i = 0; i < 3; i++)
-                Greybox.Prim(PrimitiveType.Cylinder, t, pos + Vector3.up * (7.0f + i * 0.28f), new Vector3(0.55f - i * 0.08f, 0.1f, 0.55f - i * 0.08f), new Color(0.72f, 0.42f, 0.2f), "Insulator");
-            var top = pos + Vector3.up * 8.0f;
-            Greybox.Prim(PrimitiveType.Sphere, t, top, Vector3.one * 0.55f, Zap, "Terminal", unlit: true);
-            return top;
-        }
-
-        static Texture2D _gridTex, _gridLines, _coilTex, _coilLines;
+        static Texture2D _gridLines, _coilLines;
 
         /// <summary>A square texture drawn from a function of (u, v) in 0..1.</summary>
         static Texture2D Drawn(string name, int n, System.Func<float, float, Color> f)
@@ -543,175 +408,17 @@ namespace IronClash.Client
         static bool GridLine(float u, float v) => Mathf.Repeat(u * 6f, 1f) < 0.09f || Mathf.Repeat(v * 6f, 1f) < 0.09f;
         static bool Frame(float u, float v) => u < 0.05f || v < 0.05f || u > 0.95f || v > 0.95f;
 
-        /// <summary>The grid plate: dark steel crossed by copper bars, in a yellow-and-black frame.</summary>
-        static Texture2D GridTexture => _gridTex != null ? _gridTex : _gridTex = Drawn("SubstationGrid", 192, (u, v) =>
-        {
-            if (Frame(u, v)) return Mathf.Repeat((u + v) * 10f, 1f) < 0.5f ? new Color(0.95f, 0.75f, 0.1f) : new Color(0.08f, 0.08f, 0.09f);
-            if (GridLine(u, v)) return new Color(0.78f, 0.47f, 0.22f);
-            float k = 0.17f + 0.03f * Mathf.PerlinNoise(u * 24f, v * 24f);
-            return new Color(k, k * 1.05f, k * 1.1f);
-        });
-
         /// <summary>The grid's bars alone: what lights up when it crackles and discharges.</summary>
         static Texture2D GridLines => _gridLines != null ? _gridLines : _gridLines = Drawn("SubstationGridLines", 192, (u, v) =>
             new Color(1f, 1f, 1f, Frame(u, v) ? 0f : GridLine(u, v) ? 1f : 0.18f));
 
         static float Ring(float r) => Mathf.Repeat(r * 5f, 1f) < 0.16f ? 1f : 0f;
 
-        /// <summary>The coil plate: copper rings round a boss, in a yellow-and-black rim.</summary>
-        static Texture2D CoilTexture => _coilTex != null ? _coilTex : _coilTex = Drawn("SubstationCoil", 192, (u, v) =>
-        {
-            float x = u * 2f - 1f, y = v * 2f - 1f, r = Mathf.Sqrt(x * x + y * y);
-            if (r > 1f) return Color.clear;
-            if (r > 0.88f) return Mathf.Repeat(Mathf.Atan2(y, x) / (2f * Mathf.PI) * 16f, 1f) < 0.5f ? new Color(0.95f, 0.75f, 0.1f) : new Color(0.08f, 0.08f, 0.09f);
-            if (r < 0.14f) return new Color(0.85f, 0.55f, 0.28f);
-            if (Ring(r) > 0f) return new Color(0.78f, 0.47f, 0.22f);
-            return new Color(0.16f, 0.17f, 0.18f);
-        });
-
         static Texture2D CoilLines => _coilLines != null ? _coilLines : _coilLines = Drawn("SubstationCoilLines", 192, (u, v) =>
         {
             float x = u * 2f - 1f, y = v * 2f - 1f, r = Mathf.Sqrt(x * x + y * y);
             return new Color(1f, 1f, 1f, r > 0.88f ? 0f : r < 0.14f ? 1f : Ring(r) > 0f ? 1f : 0.18f);
         });
-
-        void Container(Vector3 pos, float yaw, int colour)
-        {
-            var go = Place("AK_Container", pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one, null);
-            if (go == null) return;
-            var col = _style.Containers[colour % _style.Containers.Length];
-            var block = new MaterialPropertyBlock();
-            foreach (var r in go.GetComponentsInChildren<Renderer>())
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] == null || !mats[i].name.StartsWith("M_Primary")) continue;
-                    r.GetPropertyBlock(block, i);
-                    block.SetColor("_BaseColor", col);
-                    r.SetPropertyBlock(block, i);
-                }
-            }
-        }
-
-        HazardVisual BuildHazard(HazardDef hz)
-        {
-            var v = new HazardVisual { Def = hz };
-            var root = new GameObject(hz.Id).transform;
-            root.SetParent(transform, false);
-            float h = _arena.HalfSize;
-            var stripes = Resources.Load<Texture2D>("Arenas/T_Hazard");
-            if (hz.Type == HazardType.Hammer) return BuildHammer(hz, root);
-            if (hz.Type == HazardType.Pit) return BuildPit(hz, root);
-
-            if (hz.Type == HazardType.ElectricZone && hz.Shape != HazardShape.EdgeBand)
-            {
-                // Substation: a copper grid or the coil plate let into the floor; its bars light up as it crackles and discharges
-                _gridWarn ??= Overlay(new Color(0.45f, 0.9f, 1f, 0.55f), GridLines, additive: true);
-                _gridLive ??= Overlay(new Color(0.85f, 1f, 1f, 1f), GridLines, additive: true);
-                _coilWarn ??= Overlay(new Color(0.45f, 0.9f, 1f, 0.55f), CoilLines, additive: true);
-                _coilLive ??= Overlay(new Color(0.85f, 1f, 1f, 1f), CoilLines, additive: true);
-                var c = Greybox.World(hz.Center);
-                bool coil = hz.Shape == HazardShape.Circle;
-                var size = coil ? new Vector2(hz.Radius * 2.2f, hz.Radius * 2.2f) : new Vector2(hz.HalfExtents.X * 2f, hz.HalfExtents.Y * 2f);
-                Flat(root, "Plate", c + Vector3.up * 0.008f, size, 0f, coil ? Overlay(Color.white, CoilTexture) : Textured(Greybox.Lit, GridTexture, Color.white, Vector2.one, 0.6f));
-                var glow = Flat(root, "Glow", c + Vector3.up * 0.022f, size, 0f, coil ? _coilWarn : _gridWarn);
-                v.Overlays.Add(glow.GetComponent<Renderer>());
-                v.Centre = c;
-                v.Half = size * (coil ? 0.4f : 0.45f);
-                foreach (var o in v.Overlays) o.enabled = false;
-                return v;
-            }
-
-            switch (hz.Shape)
-            {
-                case HazardShape.EdgeBand:
-                {
-                    float w = hz.HalfExtents.X;
-                    float length = h * 2f - w;
-                    for (int side = 0; side < 4; side++)
-                    {
-                        // Pinwheel strips: each side runs from one corner to the next band, so no strip overlaps another
-                        var mid = SidePoint(side, -w * 0.5f, h - w * 0.5f);
-                        var face = ToCentre(mid, side);
-                        var band = Flat(root, "Band", mid + Vector3.up * 0.004f, new Vector2(length, w), 0f,
-                            Textured(Greybox.Lit, stripes, new Color(0.85f, 0.85f, 0.85f), new Vector2(length / w, 1f), 0.35f));
-                        band.transform.rotation = face * Quaternion.Euler(90f, 0f, 0f);
-                        var glow = Flat(root, "Glow", mid + Vector3.up * 0.02f, new Vector2(length, w), 0f, _overlayWarn);
-                        glow.transform.rotation = band.transform.rotation;
-                        v.Overlays.Add(glow.GetComponent<Renderer>());
-
-                        // Spike blocks along the outer half of the band
-                        int n = Mathf.RoundToInt(length);
-                        float size = length / n;
-                        for (int i = 0; i < n; i++)
-                        {
-                            float along = -h + size * (i + 0.5f);
-                            var pos = SidePoint(side, along, h - 0.3f) + Vector3.down * 0.1f;
-                            var block = Place("HZ_SpikeBlock", pos, face, new Vector3(size, 1f, 1f), null, root);
-                            if (block != null) CollectMovers(block, v, idle: -0.55f, warn: -0.4f);
-                        }
-                    }
-                    break;
-                }
-                case HazardShape.Rect:
-                {
-                    var c = Greybox.World(hz.Center);
-                    var size = new Vector2(hz.HalfExtents.X * 2f, hz.HalfExtents.Y * 2f);
-                    Flat(root, "Strip", c + Vector3.up * 0.004f, size, 0f,
-                        Textured(Greybox.Lit, stripes, new Color(0.85f, 0.85f, 0.85f), new Vector2(1f, size.y / size.x), 0.35f));
-                    var glow = Flat(root, "Glow", c + Vector3.up * 0.02f, size, 0f, _overlayWarn);
-                    v.Overlays.Add(glow.GetComponent<Renderer>());
-                    // Saw pits down the strip; each saw rises out of its pit and spins
-                    float scale = size.x / 2f;
-                    int pits = Mathf.Max(1, Mathf.FloorToInt(size.y / size.x));
-                    for (int i = 0; i < pits; i++)
-                    {
-                        float z = -hz.HalfExtents.Y + size.y * (i + 0.5f) / pits;
-                        var pit = Place("HZ_SawPit", c + new Vector3(0f, 0.01f, z), Quaternion.identity, Vector3.one * scale, null, root);
-                        if (pit == null)
-                        {
-                            var blade = Greybox.Box(root, c + new Vector3(0, -0.4f, z), new Vector3(0.06f, 0.5f, 1.2f), new Color(0.85f, 0.85f, 0.88f), "Blade");
-                            v.Movers.Add(new Mover { T = blade.transform, Rest = blade.transform.position + Vector3.up * 0.4f, Idle = -0.45f, Warn = -0.3f });
-                            continue;
-                        }
-                        float r = 0.7f * scale;
-                        CollectMovers(pit, v, idle: -r - 0.04f, warn: -r * 0.7f);
-                    }
-                    break;
-                }
-                case HazardShape.Circle:
-                {
-                    var c = Greybox.World(hz.Center);
-                    float d = hz.Radius * 2f;
-                    if (Place("HZ_FlameGrate", c, Quaternion.identity, Vector3.one * (d / 2.6f), null, root) == null)
-                        Greybox.Prim(PrimitiveType.Cylinder, root, c + Vector3.up * 0.01f, new Vector3(d, 0.01f, d), new Color(0.16f, 0.16f, 0.17f), "Grate");
-                    var glow = Flat(root, "Glow", c + Vector3.up * 0.12f, new Vector2(d * 1.5f, d * 1.5f), 0f, _ventWarn);
-                    v.Overlays.Add(glow.GetComponent<Renderer>());
-                    v.VentPoints.Add(c);
-                    break;
-                }
-            }
-            foreach (var o in v.Overlays) o.enabled = false;
-            return v;
-        }
-
-        /// <summary>Finds a hazard model's moving parts: MOVE / MOVE_* rise with the phase, SPIN_* turns about its thin axis.</summary>
-        static void CollectMovers(GameObject model, HazardVisual v, float idle, float warn)
-        {
-            foreach (var t in model.GetComponentsInChildren<Transform>(true))
-            {
-                if (t.name == "MOVE" || t.name.StartsWith("MOVE_"))
-                {
-                    v.Movers.Add(new Mover { T = t, Rest = t.position, Idle = idle, Warn = warn });
-                    t.position = t.position + Vector3.up * idle;
-                }
-                else if (t.name.StartsWith("SPIN_"))
-                {
-                    v.Spinners.Add((t, ThinAxis(t)));
-                }
-            }
-        }
 
         // ---------------------------------------------------------------- helpers
 
@@ -736,17 +443,6 @@ namespace IronClash.Client
             _ => Vector3.right,
         };
 
-        GameObject Place(string piece, Vector3 pos, Quaternion rot, Vector3 scale, System.Func<GameObject> fallback, Transform parent = null)
-        {
-            var prefab = Resources.Load<GameObject>("Arenas/Kit/" + piece);
-            if (prefab == null) return fallback?.Invoke();
-            var go = Instantiate(prefab, parent != null ? parent : transform, false);
-            go.name = piece;
-            go.transform.SetPositionAndRotation(pos, rot);
-            go.transform.localScale = scale;
-            return go;
-        }
-
         /// <summary>A flat quad lying on the floor (faces up), or standing when rotated afterwards.</summary>
         static GameObject Flat(Transform parent, string name, Vector3 pos, Vector2 size, float yaw, Material mat)
         {
@@ -759,20 +455,6 @@ namespace IronClash.Client
             r.sharedMaterial = mat;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go;
-        }
-
-        static Material Textured(Material source, Texture2D tex, Color tint, Vector2 tiling, float smoothness)
-        {
-            var m = new Material(source);
-            if (tex != null)
-            {
-                m.SetTexture("_BaseMap", tex);
-                m.SetTextureScale("_BaseMap", tiling);
-            }
-            m.SetColor("_BaseColor", tint);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.3f);
-            return m;
         }
 
         /// <summary>See-through unlit overlay: alpha-blended (logo, hazard warning) or additive (vent glow).</summary>
@@ -894,7 +576,9 @@ namespace IronClash.Client
                 _spawnMat = Overlay(new Color(1f, 0.85f, 0.3f, 1f), Greybox.SoftDot, additive: true);
                 _spawnMark = Flat(transform, "DropInSpot", Vector3.zero, Vector2.one, 0f, _spawnMat).transform;
             }
-            Band(_pit, width, 0.025f, h);
+            // The owner's floor rings fall away as the pit takes them; the dark band covers only the part of a ring it has taken
+            float dropped = DropRings(width, warnWidth);
+            Band(_pit, width - dropped, 0.025f, h - dropped);
             Band(_pitEdge, width > 0f ? 0.18f : 0f, 0.03f, h - width + 0.09f);
             bool flash = Mathf.Repeat(Time.time * 5f, 1f) < 0.55f;
             Band(_pitWarn, warnWidth > width && flash ? warnWidth - width : 0f, 0.028f, h - width);
@@ -970,8 +654,10 @@ namespace IronClash.Client
                 _meltKey = key;
                 DrawMelt(meltAt, grid, time, warning);
             }
-            _melt.gameObject.SetActive(molten > 0);
-            _meltGlow.gameObject.SetActive(molten > 0);
+            // The owner's Foundry: a melted tile drops into the molten metal under the floor, so the drawn lava is not needed
+            bool tiles = MeltTiles(meltAt, grid, time);
+            _melt.gameObject.SetActive(molten > 0 && !tiles);
+            _meltGlow.gameObject.SetActive(molten > 0 && !tiles);
             _meltWarn.gameObject.SetActive(glowing > 0);
             _meltGlowMat.SetColor("_BaseColor", new Color(1f, 0.55f, 0.2f, 0.12f + 0.08f * Mathf.Sin(Time.time * 2.2f)));
             if (glowing > 0)
@@ -1172,6 +858,79 @@ namespace IronClash.Client
             _slamCloserMat.SetColor("_BaseColor", new Color(1f, 0.85f, 0.5f, 0.9f));
         }
 
+        // ---------------------------------------------------------------- Team Brawl
+
+        sealed class RescueRing
+        {
+            public Transform Root, Fill, Rim;
+            public Material FillMat, RimMat, ArcMat;
+            public Mesh Arc;
+        }
+
+        readonly Dictionary<int, RescueRing> _rescues = new Dictionary<int, RescueRing>();
+        const int ArcSteps = 60;
+
+        /// <summary>
+        /// Team Brawl: the ring round a robot that is down (null hides it), <paramref name="radius"/> metres wide in its
+        /// <paramref name="colour"/>: stand in it to rescue it. A gold band runs round the ring with <paramref name="work"/>
+        /// (0 to 1); it flashes red while <paramref name="contested"/>. One a robot, made on first use.
+        /// </summary>
+        public void Rescue(int id, Vector3? at, float radius, Color colour, float work, bool contested)
+        {
+            if (!_rescues.TryGetValue(id, out var v))
+            {
+                if (!at.HasValue) return;
+                _discTex ??= FloorPattern(128, (r, a) => r < 0.93f ? 0.55f + 0.45f * r * r : 0f);
+                _rimTex ??= FloorPattern(256, (r, a) => Mathf.Exp(-(r - 0.95f) * (r - 0.95f) * 1400f) + 0.35f * Mathf.Exp(-(r - 0.9f) * (r - 0.9f) * 120f));
+                v = new RescueRing { Root = new GameObject("Rescue" + id).transform };
+                v.Root.SetParent(transform, false);
+                v.FillMat = Overlay(Color.white, _discTex);
+                v.RimMat = Overlay(Color.white, _rimTex, additive: true);
+                v.ArcMat = TwoSided(Overlay(HillFree, null));
+                v.Fill = Flat(v.Root, "Zone", Vector3.zero, Vector2.one, 0f, v.FillMat).transform;
+                v.Rim = Flat(v.Root, "Rim", Vector3.zero, Vector2.one, 0f, v.RimMat).transform;
+                // The band: a flat ring cut into steps, drawn as far round as the work has got
+                var verts = new Vector3[(ArcSteps + 1) * 2];
+                var tris = new int[ArcSteps * 6];
+                for (int i = 0; i <= ArcSteps; i++)
+                {
+                    float a = i * 2f * Mathf.PI / ArcSteps;
+                    var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                    verts[i * 2] = dir * 0.8f;
+                    verts[i * 2 + 1] = dir * 0.92f;
+                    if (i == ArcSteps) break;
+                    int k = i * 6, b = i * 2;
+                    tris[k] = b; tris[k + 1] = b + 1; tris[k + 2] = b + 3;
+                    tris[k + 3] = b; tris[k + 4] = b + 3; tris[k + 5] = b + 2;
+                }
+                v.Arc = new Mesh { name = "RescueArc", vertices = verts, uv = new Vector2[verts.Length], triangles = tris };
+                v.Arc.RecalculateNormals();
+                var arc = new GameObject("Work", typeof(MeshFilter), typeof(MeshRenderer));
+                arc.transform.SetParent(v.Root, false);
+                arc.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+                arc.transform.localScale = new Vector3(radius, 1f, radius);
+                arc.GetComponent<MeshFilter>().sharedMesh = v.Arc;
+                var mr = arc.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = v.ArcMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                _rescues[id] = v;
+            }
+            v.Root.gameObject.SetActive(at.HasValue);
+            if (!at.HasValue) return;
+            v.Root.position = new Vector3(at.Value.x, 0f, at.Value.z);
+            float d = radius * 2f, pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 4f);
+            bool red = contested && Mathf.Repeat(Time.time * 4f, 1f) < 0.5f;
+            var c = red ? new Color(1f, 0.2f, 0.12f) : colour;
+            Place(v.Fill, at.Value, 0.03f + id * 0.0006f, d, 0f); // rings that overlap do not flicker
+            Place(v.Rim, at.Value, 0.04f + id * 0.0006f, d * 1.05f, 0f);
+            v.FillMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.12f + 0.08f * pulse));
+            v.RimMat.SetColor("_BaseColor", new Color(c.r, c.g, c.b, 0.65f + 0.3f * pulse));
+            v.ArcMat.SetColor("_BaseColor", red ? new Color(1f, 0.3f, 0.2f, 0.9f) : new Color(HillFree.r, HillFree.g, HillFree.b, 0.95f));
+            int steps = Mathf.Clamp(Mathf.CeilToInt(work * ArcSteps), 0, ArcSteps);
+            v.Arc.SetSubMesh(0, new UnityEngine.Rendering.SubMeshDescriptor(0, steps * 6), UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+        }
+
         static void Place(Transform t, Vector3 at, float y, float size, float spin)
         {
             t.position = new Vector3(at.x, y, at.z);
@@ -1257,11 +1016,12 @@ namespace IronClash.Client
                     foreach (var pt in v.VentPoints)
                     {
                         // Tall flames standing on the vent, and now and then a fireball rolling up out of them
-                        if (Random.value < 0.65f) _fx.Flame(pt + Random.insideUnitSphere * v.Def.Radius * 0.5f + Vector3.up * 0.5f);
+                        if (Random.value < 0.65f) _fx.Flame(pt + Vector3.Scale(Random.insideUnitSphere, new Vector3(1f, 0f, 1f)) * v.Def.Radius * 0.6f);
                         if (Random.value < 0.2f) _fx.Fire(pt + Vector3.up * 0.8f, Vector3.up * Random.Range(2.5f, 4f), 1);
                     }
             }
             TickPyro(fighting);
+            TickSteam(fighting);
             if (_pylonTops.Count == 2 && fighting)
             {
                 // Now and then an arc jumps between the pylons

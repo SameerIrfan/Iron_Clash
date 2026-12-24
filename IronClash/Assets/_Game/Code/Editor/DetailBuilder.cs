@@ -39,6 +39,9 @@ namespace IronClash.EditorTools
             bool tangent = a.tangents.Length == a.vertexCount && b.tangents.Length == b.vertexCount;
             var uvs = new List<Vector2>(uv ? a.uv : new Vector2[0]);
             var tangents = new List<Vector4>(tangent ? a.tangents : new Vector4[0]);
+            // A chainsaw's links know their number (SawChain)
+            bool mark = a.uv2.Length == a.vertexCount && b.uv2.Length == b.vertexCount;
+            var marks = new List<Vector2>(mark ? a.uv2 : new Vector2[0]);
             var near = new List<int[]>();
             for (int i = 0; i < a.subMeshCount; i++) near.Add(a.GetTriangles(i, true));
             var far = new List<int>[a.subMeshCount];
@@ -49,6 +52,7 @@ namespace IronClash.EditorTools
             foreach (var v in b.vertices) verts.Add(at.MultiplyPoint3x4(v));
             foreach (var n in b.normals) normals.Add(at.MultiplyVector(n).normalized);
             if (uv) uvs.AddRange(b.uv);
+            if (mark) marks.AddRange(b.uv2);
             if (tangent)
                 foreach (var t in b.tangents)
                 {
@@ -73,6 +77,7 @@ namespace IronClash.EditorTools
             a.SetVertices(verts);
             a.SetNormals(normals);
             if (uv) a.SetUVs(0, uvs);
+            if (mark) a.SetUVs(1, marks);
             if (tangent) a.SetTangents(tangents);
             a.subMeshCount = near.Count;
             a.lodCount = 2;

@@ -10,9 +10,14 @@
 // _PAINTJOB (a robot's body paint with a pattern, number or stickers; PaintLayout.cs): the pattern is laid on from above
 // and from the sides in the robot's own space, stickers from above, both under the wear.
 // _ZONES (ZoneBaker.cs): many zones baked into one mesh, each vertex carrying its zone's colour, shine, glow and wear.
+// _CHAIN: zones as above, and the mesh is a chainsaw's chain (SawChain.cs): each link knows its number and is carried round
+// the bar in the vertex stage, in every pass, so its shadow and the ambient shading go with it.
 // Swatches (the owner's robot models, ArtSource/blender/import_owner_robots.py): a zone with _Swatch > 0 takes its surface
 // from slice _Swatch - 1 of the shared texture array _IC_Swatches through the mesh's UVs, times its colour (the paint slice
-// is grey, so the paint colour still decides), with the shared normal map _IC_SwatchNormal. Wear and damage go on top.
+// is grey, so the paint colour still decides; the red and blue corners take the owner's own enamel slices with a white
+// colour), with the shared normal map _IC_SwatchNormal. Wear and damage go on top.
+// Light and view (GameBootstrap.StudioLook): the robots are lit as much from every side as in the owner's Blender studio,
+// whatever the arena, and shown through his file's own view transform (AgX), a table baked by bake_robot_view.py.
 Shader "IronClash/Robot"
 {
     Properties
@@ -42,6 +47,10 @@ Shader "IronClash/Robot"
         _ToBodyZ ("Mesh to robot, z", Vector) = (0, 0, 1, 0)
         _Swatch ("Swatch slice + 1 (0 = plain colour)", Float) = 0
         _SwatchBump ("Swatch normal strength", Range(0, 1)) = 0.46
+        [HideInInspector] _ChainMid ("Chain: middle, how far it has run", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _ChainAlong ("Chain: along the bar, straight length", Vector) = (0, 0, 1, 1)
+        [HideInInspector] _ChainOut ("Chain: out to the pins, link length", Vector) = (0, 1, 0, 1)
+        [HideInInspector] _ChainAcross ("Chain: across the bar", Vector) = (1, 0, 0, 0)
     }
 
     SubShader
@@ -68,7 +77,42 @@ Shader "IronClash/Robot"
             float4 _ToBodyX, _ToBodyY, _ToBodyZ;
             float _Swatch;
             half _SwatchBump;
+            float4 _ChainMid, _ChainAlong, _ChainOut, _ChainAcross;
         CBUFFER_END
+
+        #ifdef _CHAIN
+        // The place of a pin so many metres round the ring: a straight and a half round, and the same again turned about
+        // the middle (saw_chain.py has the same sums and checks them against the model)
+        float3 ChainPin(float s)
+        {
+            float straight = _ChainAlong.w, radius = length(_ChainOut.xyz), way = straight + PI * radius;
+            s = frac(s / (2.0 * way)) * 2.0 * way;
+            float side = s >= way ? -1.0 : 1.0;
+            s -= s >= way ? way : 0.0;
+            float turn = max(s - straight, 0.0) / radius;
+            return _ChainMid.xyz + side * (_ChainAlong.xyz * (min(s, straight) - straight * 0.5 + radius * sin(turn)) + _ChainOut.xyz * cos(turn));
+        }
+
+        // Carries a link from where it was modelled to where the chain has run. mark: 1 + the link's number, and half more for
+        // a rivet, which keeps its size; plates and teeth reach from pin to pin
+        void RunChain(float mark, inout float3 pos, inout float3 normal, inout float3 tangent)
+        {
+            float home = (floor(mark) - 1.0) * _ChainOut.w, now = home + _ChainMid.w;
+            float3 p0 = ChainPin(home), q0 = ChainPin(now);
+            float3 t0 = ChainPin(home + _ChainOut.w) - p0, t1 = ChainPin(now + _ChainOut.w) - q0;
+            float c0 = length(t0), c1 = length(t1);
+            t0 /= c0;
+            t1 /= c1;
+            float3 n = normalize(cross(_ChainAlong.xyz, _ChainOut.xyz));
+            float3 w0 = cross(n, t0), w1 = cross(n, t1);
+            float3 d = pos - p0;
+            float3 across = _ChainAcross.xyz * (dot(d, n) / dot(_ChainAcross.xyz, n));
+            d -= across;
+            pos = q0 + t1 * (dot(d, t0) * (frac(mark) > 0.25 ? 1.0 : c1 / c0)) + w1 * dot(d, w0) + across;
+            normal = t1 * dot(normal, t0) + w1 * dot(normal, w0) + n * dot(normal, n);
+            tangent = t1 * dot(tangent, t0) + w1 * dot(tangent, w0) + n * dot(tangent, n);
+        }
+        #endif
         ENDHLSL
 
         Pass
@@ -88,8 +132,11 @@ Shader "IronClash/Robot"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
-            #pragma multi_compile_local _ _PAINTJOB _ZONES
+            #pragma multi_compile_local _ _PAINTJOB _ZONES _CHAIN
             #pragma multi_compile_instancing
+            #ifdef _CHAIN
+            #define _ZONES
+            #endif
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -103,6 +150,10 @@ Shader "IronClash/Robot"
             SAMPLER(sampler_IC_Swatches);
             TEXTURE2D(_IC_SwatchNormal);
             SAMPLER(sampler_IC_SwatchNormal);
+            TEXTURE3D(_IC_RobotView);
+            SAMPLER(sampler_IC_RobotView);
+            half4 _IC_StudioCam; // the camera's way across the floor (x, z), its fill light
+            half _IC_StudioOn; // 0 until the game has set the look up
 
             struct Attributes
             {
@@ -113,7 +164,7 @@ Shader "IronClash/Robot"
                 #ifdef _ZONES
                 float4 zoneColour : TEXCOORD1; // linear rgb, smoothness
                 float4 zoneGlow : TEXCOORD2;   // emission rgb, wear strength
-                float4 zoneWear : TEXCOORD3;   // metallic, everyday wear, swatch slice + 1
+                float4 zoneWear : TEXCOORD3;   // metallic, everyday wear, swatch slice + 1, chain link
                 #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -145,6 +196,10 @@ Shader "IronClash/Robot"
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
+                float3 home = v.positionOS.xyz; // the wear stays on the link it was on
+                #ifdef _CHAIN
+                RunChain(v.zoneWear.w, v.positionOS.xyz, v.normalOS, v.tangentOS.xyz);
+                #endif
                 VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
                 VertexNormalInputs n = GetVertexNormalInputs(v.normalOS, v.tangentOS);
                 o.positionCS = p.positionCS;
@@ -152,7 +207,7 @@ Shader "IronClash/Robot"
                 o.normalWS = n.normalWS;
                 // object space scaled by the object's size, so a tile stays about a metre on scaled pieces too
                 float3 scale = float3(length(UNITY_MATRIX_M._m00_m10_m20), length(UNITY_MATRIX_M._m01_m11_m21), length(UNITY_MATRIX_M._m02_m12_m22));
-                o.positionOS = v.positionOS.xyz * scale;
+                o.positionOS = home * scale;
                 o.normalOS = v.normalOS;
                 #ifdef _PAINTJOB
                 float4 at = float4(v.positionOS.xyz, 1.0);
@@ -223,6 +278,49 @@ Shader "IronClash/Robot"
             }
             #endif
 
+            // The studio stands round the camera as it does round his: into its axes (z: away from the camera)
+            half3 ToStudio(half3 d)
+            {
+                half2 ahead = _IC_StudioCam.xy;
+                return half3(d.x * ahead.y - d.z * ahead.x, d.y, d.x * ahead.x + d.z * ahead.y);
+            }
+
+            // The light a white surface gets in the owner's studio by the way it faces, measured in his file and turned so that
+            // his camera stands to the south
+            half3 Studio(half3 n)
+            {
+                half3 q = n * n;
+                return q.x * (n.x < 0.0 ? half3(0.530, 0.496, 0.460) : half3(0.610, 0.625, 0.655))
+                     + q.y * (n.y < 0.0 ? half3(0.050, 0.050, 0.050) : half3(1.694, 1.659, 1.647))
+                     + q.z * (n.z < 0.0 ? half3(0.548, 0.555, 0.580) : half3(0.715, 0.642, 0.548));
+            }
+
+            // The shine of one of his studio's three light panels
+            half3 Panel(BRDFData surface, half3 n, half3 v, half3 at, half3 light)
+            {
+                return DirectBRDFSpecular(surface, n, at, v) * saturate(dot(n, at)) * light;
+            }
+
+            // Its strength was set by measuring against his renders (ArtSource/tools/compare_colours.py)
+            half3 StudioShine(SurfaceData s, half3 n, half3 v, half smoothness)
+            {
+                BRDFData surface;
+                InitializeBRDFData(s.albedo, s.metallic, s.specular, smoothness, s.alpha, surface);
+                // where they stand round his robots, and how strong each is there (panel power / (pi x distance)^2)
+                return surface.specular * (Panel(surface, n, v, half3(-0.612, 0.733, -0.294), half3(0.870, 0.809, 0.748))
+                                         + Panel(surface, n, v, half3(0.523, 0.753, -0.404), half3(0.731, 0.805, 0.925))
+                                         + Panel(surface, n, v, half3(0.277, 0.545, 0.791), half3(0.930, 0.828, 0.698)));
+            }
+
+            // Linear light to what his Blender view shows for it
+            half3 StudioView(float3 c)
+            {
+                const float steps = 32.0, low = -8.0, high = 5.0; // as in bake_robot_view.py
+                float3 at = saturate((log2(max(c, 1e-5)) - low) / (high - low));
+                half3 shown = SAMPLE_TEXTURE3D_LOD(_IC_RobotView, sampler_IC_RobotView, at * ((steps - 1.0) / steps) + 0.5 / steps, 0).rgb;
+                return SRGBToLinear(shown);
+            }
+
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
@@ -259,17 +357,25 @@ Shader "IronClash/Robot"
                 half smoothness = shine;
 
                 // Chipped paint: coverage grows with wear; the chips show dark primer (never silver, ArtBible 3)
-                half coverage = (0.01 + worn * 0.08 + _Damage * 0.3) * k;
-                half chip = smoothstep(1.0 - coverage - 0.025, 1.0 - coverage + 0.025, m.r);
+                // The edge is crisp and a chip on any paint is solid: measured by luminance, red paint let the primer only half
+                // through, which read as flat see-through brown patches on a worn robot (phone test, 24 Dec 2026)
+                half coverage = (0.01 + worn * 0.08 + _Damage * 0.15) * k;
+                half chip = smoothstep(1.0 - coverage - 0.006, 1.0 - coverage + 0.006, m.r);
                 // chipping shows on paint; dark bare-steel parts barely change (primer on dark steel only reads as noise)
-                chip *= saturate(dot(paint, half3(0.3, 0.59, 0.11)) * 3.0);
-                albedo = lerp(albedo, _PrimerColor.rgb, chip);
+                half painted = saturate(max(paint.r, max(paint.g, paint.b)) * 5.0 - 0.3);
+                chip *= painted;
+                // the paint left standing round a chip is rubbed thin: a darker rim gives the chip a depth
+                half rim = smoothstep(1.0 - coverage - 0.05, 1.0 - coverage, m.r) * (1.0 - chip) * painted * saturate(_Damage * 4.0);
+                albedo *= 1.0 - rim * 0.35;
+                albedo = lerp(albedo, _PrimerColor.rgb * (0.7 + 0.9 * m.b), chip);
                 metallic = lerp(metallic, 0.2, chip);
                 smoothness = lerp(smoothness, 0.25, chip);
 
                 // Thin scratches through to bright steel
-                // thresholded so distant mip levels (lines blurred to grey) fade out instead of hazing the surface lighter
-                half scratch = smoothstep(0.45, 0.75, m.g) * saturate(0.15 + wear * 0.7) * k * (1.0 - chip);
+                // thresholded so distant mip levels (lines blurred to grey) fade out instead of hazing the surface lighter;
+                // never on the tyres (swatch slice 6): rubber has no steel under it, and grey lines read as worn-out pale tyres
+                half rubber = step(abs(slice - 7.0), 0.5);
+                half scratch = smoothstep(0.45, 0.75, m.g) * saturate(0.15 + wear * 0.7) * k * (1.0 - chip) * (1.0 - rubber);
                 albedo = lerp(albedo, half3(0.62, 0.63, 0.65), scratch * 0.75);
                 metallic = lerp(metallic, 1.0, scratch);
                 smoothness = lerp(smoothness, 0.7, scratch);
@@ -281,8 +387,9 @@ Shader "IronClash/Robot"
 
                 // Scorch from Heavily Damaged on (damage past 0.25), spreading as damage rises
                 half burn = saturate((_Damage - 0.25) * 1.6) * k;
-                half scorch = smoothstep(1.0 - burn * 0.55 - 0.06, 1.0 - burn * 0.55 + 0.06, m.a) * step(0.001, burn);
-                albedo = lerp(albedo, half3(0.035, 0.03, 0.028), scorch * 0.85);
+                // Soot: it fades in and out and darkens the paint it lies on. As a flat brown with an edge it read as camouflage
+                half scorch = smoothstep(1.0 - burn * 0.5 - 0.28, 1.0 - burn * 0.5 + 0.28, m.a) * saturate(burn * 4.0);
+                albedo *= lerp(half3(1.0, 1.0, 1.0), half3(0.30, 0.26, 0.25), scorch);
                 smoothness *= 1.0 - scorch * 0.3;
 
                 InputData input = (InputData)0;
@@ -302,6 +409,13 @@ Shader "IronClash/Robot"
                 input.vertexLighting = i.fogAndVertexLight.yzw;
                 #endif
                 input.bakedGI = SampleSH(input.normalWS);
+                if (_IC_StudioOn > 0.5)
+                {
+                    // Whatever the arena's own lamp leaves short of the studio's light is filled in; shadows stay
+                    half3 studio = Studio(ToStudio(input.normalWS)) + _IC_StudioCam.z * saturate(dot(input.normalWS, input.viewDirectionWS));
+                    Light lamp = GetMainLight();
+                    input.bakedGI = max(studio - lamp.color * saturate(dot(input.normalWS, lamp.direction)), studio * 0.3);
+                }
                 input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                 input.shadowMask = half4(1, 1, 1, 1);
 
@@ -314,9 +428,18 @@ Shader "IronClash/Robot"
                 #endif
                 half3 refl = reflect(-input.viewDirectionWS, input.normalWS);
                 half horizon = smoothstep(-0.1, 0.15, refl.y) * (1.0 - smoothstep(0.45, 0.7, refl.y));
-                half studio = 0.06 + horizon * 0.95 + smoothstep(0.7, 1.0, refl.y) * 0.45;
-                glow += chrome * studio * lerp(half3(0.3, 0.3, 0.3), albedo * 1.7 + 0.04, 0.75); // a black stripe stays dark
-                albedo = lerp(albedo, albedo * 0.3, chrome);
+                half studio = 0.06 + horizon * 0.95 + smoothstep(0.4, 0.7, refl.y) * 0.45;
+                glow += chrome * 1.4 * studio * lerp(half3(0.3, 0.3, 0.3), albedo * 1.7 + 0.01, 0.93); // a black stripe stays dark
+                albedo = lerp(albedo, albedo * 0.6, chrome);
+
+                half sharp = smoothness;
+                if (_IC_StudioOn > 0.5)
+                {
+                    // The arena's lamp (a point to the shader) burnt whole slanted panels out to pink and white: it only leaves a
+                    // broad soft sheen, and the shine comes from his studio's light panels, below
+                    half rough = (1.0 - smoothness) * (1.0 - smoothness);
+                    smoothness = 1.0 - sqrt(min(rough + 0.6 * (1.0 - chrome), 1.0));
+                }
 
                 SurfaceData s = (SurfaceData)0;
                 s.albedo = albedo;
@@ -328,7 +451,17 @@ Shader "IronClash/Robot"
                 s.normalTS = half3(0, 0, 1);
 
                 half4 c = UniversalFragmentPBR(input, s);
-                c.rgb = lerp(c.rgb, half3(1, 1, 1), _Flash);
+                if (_IC_StudioOn > 0.5)
+                {
+                    half rough = (1.0 - sharp) * (1.0 - sharp);
+                    c.rgb += 0.35 * StudioShine(s, ToStudio(input.normalWS), ToStudio(input.viewDirectionWS), 1.0 - sqrt(min(rough + 0.05, 1.0)));
+                }
+                if (_IC_StudioOn > 0.5)
+                {
+                    c.rgb = StudioView(c.rgb * (1.0 + _Flash * 8.0)); // a hit brightens the robot's own colours
+                    c.rgb = lerp(c.rgb, half3(1, 1, 1), _Flash * 0.25);
+                }
+                else c.rgb = lerp(c.rgb, half3(1, 1, 1), _Flash);
                 c.rgb = MixFog(c.rgb, input.fogCoord);
                 c.a = 1.0;
                 return c;
@@ -350,6 +483,7 @@ Shader "IronClash/Robot"
             #pragma fragment Frag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_vertex _ _CHAIN
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
             float3 _LightDirection;
@@ -359,12 +493,19 @@ Shader "IronClash/Robot"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                #ifdef _CHAIN
+                float4 zoneWear : TEXCOORD3;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             float4 Vert(Attributes v) : SV_POSITION
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                #ifdef _CHAIN
+                float3 tangent = 0;
+                RunChain(v.zoneWear.w, v.positionOS.xyz, v.normalOS, tangent);
+                #endif
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(v.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -392,16 +533,24 @@ Shader "IronClash/Robot"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_vertex _ _CHAIN
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
+                #ifdef _CHAIN
+                float4 zoneWear : TEXCOORD3;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             float4 Vert(Attributes v) : SV_POSITION
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                #ifdef _CHAIN
+                float3 normal = 0, tangent = 0;
+                RunChain(v.zoneWear.w, v.positionOS.xyz, normal, tangent);
+                #endif
                 return TransformObjectToHClip(v.positionOS.xyz);
             }
 
@@ -420,11 +569,15 @@ Shader "IronClash/Robot"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_vertex _ _CHAIN
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                #ifdef _CHAIN
+                float4 zoneWear : TEXCOORD3;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -437,6 +590,10 @@ Shader "IronClash/Robot"
             Varyings Vert(Attributes v)
             {
                 UNITY_SETUP_INSTANCE_ID(v);
+                #ifdef _CHAIN
+                float3 tangent = 0;
+                RunChain(v.zoneWear.w, v.positionOS.xyz, v.normalOS, tangent);
+                #endif
                 Varyings o;
                 o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);

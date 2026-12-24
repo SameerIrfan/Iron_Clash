@@ -81,6 +81,7 @@ namespace IronClash.Client
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(RefW, RefH);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // wider phones: more room between frames
+            gameObject.AddComponent<UI.RedrawOnRescale>();
             _font = Resources.Load<Font>("Fonts/Roboto-Bold");
             var json = Resources.Load<TextAsset>(Dir + "layout");
             _layout = JsonUtility.FromJson<Layout>(json.text);
@@ -95,6 +96,8 @@ namespace IronClash.Client
             _round = MakeText("Round", frame.rectTransform, t.round, 22, TextAnchor.MiddleCenter);
             _round.text = UI.L.T("battle.round", 1);
             _round.horizontalOverflow = HorizontalWrapMode.Overflow; // one line: a longer label shrinks instead (FitRound)
+            _round.resizeTextForBestFit = false; // FitRound picks the size (best fit would ignore it on an unwrapped line)
+            FitRound();
         }
 
         static Vector2 Size(int[] wh) => new Vector2(wh[0], wh[1]) * FrameScale;
@@ -145,7 +148,9 @@ namespace IronClash.Client
             // is 85 tall and reaches onto the bevel): the rival's name in its upper part, the robot's in the lower, with room
             // between them for descenders (the j of Ironjaw)
             int top = l.name[1] + 3;
-            s.Driver = MakeText("Driver", root, new[] { l.name[0], top - 1, l.name[2], 38 }, 23, align);
+            // The rival's box reaches down to where the robot's begins, so a descender (the q of Torque) stays in it; it reaches
+            // up onto the bevel by as much, where no ink goes, so the name sits where it did (the size is set by width alone)
+            s.Driver = MakeText("Driver", root, new[] { l.name[0], top - 7, l.name[2], 47 }, 23, align);
             s.Robot = MakeText("Robot", root, new[] { l.name[0], top + 40, l.name[2], 29 }, 16, align);
             // The field's lower corner carries a bolt: the robot's name stops short of it
             var rr = s.Robot.rectTransform;
@@ -394,7 +399,6 @@ namespace IronClash.Client
             s.Driver.enabled = s.Robot.enabled = driver != null;
             // The pack's portrait in the corner's colour, otherwise our own render.
             var sprite = Resources.Load<Sprite>($"{Dir}Portrait_{robot.Replace(" ", "").ToLowerInvariant()}_{colour}");
-            if (sprite == null) sprite = Resources.Load<Sprite>($"{Dir}Render_{robot}_{colour}");
             s.Portrait.sprite = sprite;
             s.Portrait.enabled = sprite != null;
             s.Shown = 1f;

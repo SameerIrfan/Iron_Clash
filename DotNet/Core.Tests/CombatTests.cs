@@ -58,6 +58,26 @@ namespace IronClash.Core.Tests
     [TestFixture]
     public class EffectTests
     {
+        [Test]
+        public void An_add_on_leaves_the_energy_of_one_claw_strike()
+        {
+            var s = TestMatches.Fighting(TestMatches.Loadout("brawler_bolt", WeaponType.ShockClaws, WeaponType.Flamethrower), TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer));
+            float strike = GameData.Weapon(WeaponType.ShockClaws).EnergyCost;
+            Assert.That(strike, Is.GreaterThan(0f));
+            s.Robots[0].Energy = strike + 20f;
+            float least = float.MaxValue;
+            bool burned = false;
+            for (int i = 0; i < 50 * 20; i++)
+            {
+                TestMatches.FaceOff(s, 9f); // out of reach: only the flames cost energy
+                Simulation.Step(s, new InputCmd { Buttons = InputButtons.Secondary }, InputCmd.Idle);
+                least = Math.Min(least, s.Robots[0].Energy);
+                burned |= s.Robots[0].AddOnWeapons[0].Firing;
+            }
+            Assert.That(burned, Is.True);
+            Assert.That(least, Is.GreaterThanOrEqualTo(strike - 0.001f).And.LessThan(strike + 5f), "it burns down to one strike and no further");
+        }
+
         /// <summary>Robot 1 has just been lit by a vent in Furnace Pit, with robot 0 far away.</summary>
         static MatchState Lit()
         {

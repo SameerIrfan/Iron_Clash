@@ -174,7 +174,7 @@ namespace IronClash.Core.Net
     public static class NetProtocol
     {
         public const uint Magic = 0x54434E49; // "INCT"
-        public const int Version = 16; // 11: flair (underglow and trail) with the paint; 12: a third arena (Substation); 13: the Championship Cage; 14: flags; 15: mastery rank and finishes with the paint; 16: horns
+        public const int Version = 18; // 11: flair (underglow and trail) with the paint; 12: a third arena (Substation); 13: the Championship Cage; 14: flags; 15: mastery rank and finishes with the paint; 16: horns; 17: weapons follow the owner's models (reach, rear mounts, the end that fires); 18: robots start on the painted pads, and the Cage's pit is square
         public const int MaxString = 40;
         public const int MaxPacket = 1200;
         /// <summary>A Hello is padded to this size, so a forged one cannot make the server send more than it received.</summary>
@@ -391,7 +391,8 @@ namespace IronClash.Core.Net
 
         public static SimEvent ReadEvent(ByteReader r) => new SimEvent
         {
-            Type = (SimEventType)r.Upto((int)SimEventType.Combo),
+            // Every kind: a duel in the Cage sends Eliminated for a robot that falls into the pit
+            Type = (SimEventType)r.Upto(Enum.GetValues(typeof(SimEventType)).Length - 1),
             Robot = r.Upto(2) - 1,
             Other = r.Upto(2) - 1,
             Amount = r.F32(),

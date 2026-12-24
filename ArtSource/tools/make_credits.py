@@ -56,6 +56,8 @@ def main():
              "# Sound effects",
              "Mixed for this game from recordings on Pixabay (Pixabay Content License):", "\n".join(pixabay),
              "And from Mixkit (Mixkit Sound Effects Free License):", "\n".join(mixkit),
+             "# Visual effects",
+             "Scorch marks\nParticle Pack by Kenney (www.kenney.nl)\nReleased under CC0 1.0",
              "# Font",
              read(os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "Fonts", "Roboto-LICENSE.txt")).split("\nUsed for")[0],
              "Bangers (Bangers-Regular.ttf)\nCopyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)\n"

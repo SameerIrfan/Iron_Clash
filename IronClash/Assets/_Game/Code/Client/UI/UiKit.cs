@@ -36,6 +36,7 @@ namespace IronClash.Client.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; // 16:9 to 21:9 phones and 4:3 tablets
+            go.AddComponent<RedrawOnRescale>();
             go.AddComponent<GraphicRaycaster>();
             var safe = new GameObject("SafeArea", typeof(RectTransform)).GetComponent<RectTransform>();
             safe.SetParent(go.transform, false);
@@ -71,6 +72,52 @@ namespace IronClash.Client.UI
             if (img.sprite != null && img.sprite.border != Vector4.zero) img.type = UImage.Type.Sliced;
             else img.preserveAspect = sprite != null;
             return img;
+        }
+
+        /// <summary>A picture cut to fill its box, centred, what does not fit trimmed off (the owner's mode pictures on cards
+        /// and buttons). Null when the picture is missing: the box stays empty.</summary>
+        public static UImage Cover(string name, RectTransform parent, string sprite, Vector2 anchor, Vector2 pos, Vector2 size)
+        {
+            var s = LoadSprite(sprite);
+            if (s == null) return null;
+            var box = Rect(name, parent, anchor, pos, size);
+            box.gameObject.AddComponent<RectMask2D>();
+            var img = Img("Picture", box, null, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+            img.sprite = s;
+            var fit = img.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fit.aspectRatio = s.rect.width / s.rect.height;
+            return img;
+        }
+
+        /// <summary>A picture in place of a button's icon, as tall as the button allows, the label moved over beside it.
+        /// Call it straight after <see cref="MakeButton"/>, before the label is changed.</summary>
+        public static UImage Thumb(UButton b, string sprite)
+        {
+            var rt = (RectTransform)b.transform;
+            var s = LoadSprite(sprite);
+            if (s == null) return null;
+            var size = rt.sizeDelta;
+            float h = size.y - 18f, w = Mathf.Min(h * s.rect.width / s.rect.height, size.x * 0.42f);
+            var icon = rt.Find("Icon");
+            if (icon != null) UnityEngine.Object.Destroy(icon.gameObject);
+            var pic = Cover("Thumb", rt, sprite, new Vector2(0f, 0.5f), new Vector2(9f, 0f), new Vector2(w, h));
+            if (rt.Find("Label") is RectTransform label)
+            {
+                // Beside the picture on one line, a little smaller when it is long ("Weekend event"), never wrapped
+                float left = 9f + w + 6f;
+                label.anchoredPosition = new Vector2((left - 22f) * 0.5f, label.anchoredPosition.y); // clear of the button's frame on the right
+                var t = label.GetComponent<Text>();
+                label.sizeDelta = new Vector2(size.x - left - 30f, t != null ? Mathf.Min(label.sizeDelta.y, t.fontSize * 1.3f) : label.sizeDelta.y);
+                if (t != null)
+                {
+                    t.resizeTextForBestFit = true;
+                    t.resizeTextMaxSize = t.fontSize;
+                    t.resizeTextMinSize = Mathf.Max(14, Mathf.RoundToInt(t.fontSize * 0.6f));
+                    t.verticalOverflow = VerticalWrapMode.Truncate; // best fit is skipped while text may overflow
+                }
+            }
+            return pic;
         }
 
         /// <summary>A stretchable panel from the menu kit (fixed corners, stretched edges and centre).</summary>
@@ -119,7 +166,8 @@ namespace IronClash.Client.UI
             var img = Img(name, parent, primary ? "Slice_button-primary" : "Slice_button", anchor, pos, size, raycast: true);
             var b = img.gameObject.AddComponent<UButton>();
             b.transition = Selectable.Transition.SpriteSwap;
-            b.spriteState = new SpriteState { pressedSprite = LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
+            // The yellow button stays yellow while it is held (it shrinks instead): on the dark pressed art its dark text was lost
+            b.spriteState = new SpriteState { pressedSprite = primary ? null : LoadSprite("Slice_button-pressed"), disabledSprite = LoadSprite("Slice_button-disabled") };
             b.onClick.AddListener(() => { GameAudio.Play(primary ? "ui_confirm" : "ui_click", ui: true); onClick?.Invoke(); });
             UiMotion.Pressable(b);
             float iconSize = size.y * 0.62f;

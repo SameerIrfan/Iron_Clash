@@ -22,12 +22,12 @@ namespace IronClash.Core.Matchmaking
 
     /// <summary>
     /// The events calendar (README.md, Appendix A, 7g): everything that changes by the day or the week, laid out ahead, so a
-    /// player can see what is coming and plan for it. Each day one of the four brawls is in the spotlight and pays half again
+    /// player can see what is coming and plan for it. Each day one of the five brawls is in the spotlight and pays half again
     /// its coins: a bonus for playing it that day, never a loss for missing it.
     /// </summary>
     public static class EventCalendar
     {
-        public static readonly MatchMode[] SpotlightModes = { MatchMode.Rumble, MatchMode.Hill, MatchMode.PushOut, MatchMode.Meltdown };
+        public static readonly MatchMode[] SpotlightModes = { MatchMode.Rumble, MatchMode.Hill, MatchMode.PushOut, MatchMode.Meltdown, MatchMode.TeamBrawl };
 
         /// <summary>What the spotlight adds to a brawl's coins, in percent (tuning: calendar.spotlight_percent).</summary>
         public static int SpotlightPercent { get; internal set; } = 50;
@@ -55,7 +55,7 @@ namespace IronClash.Core.Matchmaking
             return order;
         }
 
-        /// <summary>The brawl in the spotlight on a UTC day: each of the four once every four days, never the same two days running.</summary>
+        /// <summary>The brawl in the spotlight on a UTC day: each of the five once every five days, never the same two days running.</summary>
         public static MatchMode SpotlightFor(long day)
         {
             int n = SpotlightModes.Length;

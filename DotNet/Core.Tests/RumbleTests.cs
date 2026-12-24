@@ -41,7 +41,7 @@ namespace IronClash.Core.Tests
         {
             var s = Rumble(6);
             Assert.That(s.Robots.Count(r => r.Entered), Is.EqualTo(2));
-            Assert.That(s.Robots.Skip(2).Select(r => r.EnterAt), Is.EqualTo(new[] { 12f, 24f, 36f, 48f }));
+            Assert.That(s.Robots.Skip(2).Select(r => r.EnterAt), Is.EqualTo(new[] { 9f, 18f, 27f, 36f }));
             var events = new List<SimEvent>();
             // Robots standing still in the middle: nobody is out, so the drop-ins keep to time
             s.Robots[0].Pos = new Vec2(-1.5f, 0f);
@@ -61,6 +61,73 @@ namespace IronClash.Core.Tests
                 Assert.That(gap, Is.GreaterThan(3f), "clear of the robots already in");
             }
             Assert.That(s.Robots.All(r => r.Entered));
+        }
+
+        [Test]
+        public void A_saw_moved_from_one_robot_to_another_reports_each_robots_damage_against_that_robot()
+        {
+            var saw = RobotLoadout.For(GameData.Robot("brawler_bolt"), AddOnDef.Of(GameData.Weapon(WeaponType.Chainsaw)));
+            var foe = RobotLoadout.For(GameData.Robot("jugg_anvil"));
+            var s = Combat.Rumble.Create(Combat.Rumble.Scrapheap, new List<RobotLoadout> { saw, foe, foe }, 3);
+            var idle = new InputCmd[3];
+            // Everyone apart and still until the third has dropped in, and the vents are dead for the second the cuts take
+            while (!s.Robots[2].Entered || s.FightTime < 12f)
+            {
+                s.Robots[0].Pos = new Vec2(0f, -3f);
+                s.Robots[1].Pos = new Vec2(-6f, 5f);
+                foreach (var r in s.Robots) r.Vel = r.Knock = Vec2.Zero;
+                Simulation.Step(s, idle);
+            }
+            var a = s.Robots[0];
+            void Before(RobotSim t, RobotSim away)
+            {
+                a.Pos = new Vec2(0f, -3f);
+                a.Heading = 0f;
+                t.Pos = a.Pos + new Vec2(0f, 1f) * (Hull.Support(a, new Vec2(0f, 1f)) + Hull.Support(t, new Vec2(0f, -1f)) + 0.1f);
+                t.Heading = FMath.Pi;
+                away.Pos = new Vec2(6f, 5f);
+                foreach (var r in s.Robots) r.Vel = r.Knock = Vec2.Zero;
+            }
+            float before1 = s.Robots[1].DamageTaken, before2 = s.Robots[2].DamageTaken;
+            var reported = new float[3];
+            var cut = new[] { new InputCmd(0, 0, InputButtons.Secondary), InputCmd.Idle, InputCmd.Idle };
+            void Tick(InputCmd[] inputs)
+            {
+                Simulation.Step(s, inputs);
+                foreach (var e in s.Events)
+                    if (e.Type == SimEventType.ContinuousHit && e.Robot == 0) reported[e.Other] += e.Amount;
+            }
+            // Three ticks on robot 1 (one hit event, then two ticks' worth waiting for the next), then straight onto robot 2
+            for (int t = 0; t < 3; t++) { Before(s.Robots[1], s.Robots[2]); Tick(cut); }
+            for (int t = 0; t < 8; t++) { Before(s.Robots[2], s.Robots[1]); Tick(cut); }
+            Tick(idle); // the saw stops: what it was still holding goes out
+            float took1 = s.Robots[1].DamageTaken - before1, took2 = s.Robots[2].DamageTaken - before2;
+            Assert.That(took1, Is.GreaterThan(0f));
+            Assert.That(took2, Is.GreaterThan(0f));
+            Assert.That(reported[1], Is.EqualTo(took1).Within(0.01f), "robot 1's numbers are all robot 1's damage");
+            Assert.That(reported[2], Is.EqualTo(took2).Within(0.01f), "and none of it is shown on robot 2");
+        }
+
+        [Test]
+        public void When_the_last_two_in_go_out_together_the_one_still_waiting_drops_in_and_wins_in_the_arena()
+        {
+            var s = Rumble(3);
+            Assert.That(s.Robots[2].Entered, Is.False);
+            s.Robots[0].Health = s.Robots[1].Health = 0f; // both destroyed on the same tick
+            var events = new List<SimEvent>();
+            for (int t = 0; t < SimConstants.TickRate * 5 && !s.IsOver; t++)
+            {
+                Simulation.Step(s, new InputCmd[3]);
+                events.AddRange(s.Events);
+            }
+            Assert.That(s.IsOver, Is.True);
+            Assert.That(s.Winner, Is.EqualTo(2));
+            Assert.That(s.Reason, Is.EqualTo(WinReason.Destroyed));
+            Assert.That(s.Robots[2].Entered, Is.True, "it came into the arena before winning");
+            Assert.That(s.Robots[2].Place, Is.EqualTo(1));
+            Assert.That(MathF.Max(MathF.Abs(s.Robots[2].Pos.X), MathF.Abs(s.Robots[2].Pos.Y)), Is.LessThan(s.Arena.HalfSize), "the winner stands in the arena");
+            Assert.That(events.FindIndex(e => e.Type == SimEventType.Entered && e.Robot == 2), Is.GreaterThanOrEqualTo(0), "its drop-in is announced");
+            Assert.That(new[] { s.Robots[0].Place, s.Robots[1].Place }, Is.EquivalentTo(new[] { 2, 3 }));
         }
 
         [Test]
@@ -205,8 +272,9 @@ namespace IronClash.Core.Tests
         public void At_time_up_the_robots_still_in_are_placed_by_health_left()
         {
             var s = Rumble(4);
-            s.FightSeconds = 20f;
-            s.PhaseTimer = 20f;
+            float end = s.Rumble.EntryInterval * 1.7f; // after the third robot is in, before the fourth
+            s.FightSeconds = end;
+            s.PhaseTimer = end;
             for (int t = 0; t < SimConstants.TickRate * 40 && !s.IsOver; t++)
             {
                 // Everyone stands apart and still, so nothing changes but the health set below
@@ -218,8 +286,8 @@ namespace IronClash.Core.Tests
             }
             Assert.That(s.IsOver);
             Assert.That(s.Reason, Is.EqualTo(WinReason.Timeout));
-            Assert.That(s.Robots[2].Entered, Is.True, "robot 2 dropped in at 12 s");
-            Assert.That(s.Robots[3].Entered, Is.False, "robot 3 was still waiting at 20 s");
+            Assert.That(s.Robots[2].Entered, Is.True, "robot 2 dropped in at its time");
+            Assert.That(s.Robots[3].Entered, Is.False, "robot 3 was still waiting");
             Assert.That(s.Robots.Select(r => r.Place), Is.EqualTo(new[] { 3, 2, 1, 4 }), "robot 2 untouched, robot 1 at 90%, robot 0 at 50%, then the one still waiting");
             Assert.That(s.Winner, Is.EqualTo(2));
         }
@@ -332,6 +400,71 @@ namespace IronClash.Core.Tests
             var clone = Rumble(5).Clone();
             Assert.That(clone.Robots.Length, Is.EqualTo(5));
             Assert.That(clone.Rumble, Is.Not.Null);
+        }
+
+        [Test]
+        public void A_robots_crowd_number_counts_in_a_scrap_rumble_and_nowhere_else()
+        {
+            var six = GameData.Robots.Take(6).Select(r => RobotLoadout.For(r)).ToList();
+            foreach (var r in Combat.Rumble.Create(Combat.Rumble.Scrapheap, six, 5u).Robots)
+                Assert.That(r.RuleDamage, Is.EqualTo(r.Def.CrowdDamage), r.Def.Name);
+            foreach (var other in new[] { Hill.Create(Combat.Rumble.Scrapheap, six, 5u), Meltdown.Create(Combat.Rumble.Scrapheap, six, 5u), Simulation.CreateMatch(Arenas.All[0], six[3], six[5], 5u) })
+                foreach (var r in other.Robots) Assert.That(r.RuleDamage, Is.EqualTo(1f), r.Def.Name);
+        }
+
+        static AddOnDef[] TwoAddOns(RobotDef robot, System.Random rng)
+        {
+            var fits = GameData.AllAddOns().Where(robot.CanMount).ToList();
+            var one = fits[rng.Next(fits.Count)];
+            fits.Remove(one);
+            return new[] { one, fits[rng.Next(fits.Count)] };
+        }
+
+        /// <summary>Bots with random add-ons, as in the game: none wins far more or less than its share (RoboRage once won 0.46 of it).</summary>
+        [Test]
+        public void No_robot_is_hopeless_or_a_must_have_in_a_scrap_rumble()
+        {
+            const int rumbles = 480;
+            var wins = new System.Collections.Concurrent.ConcurrentBag<string>();
+            var entries = new System.Collections.Concurrent.ConcurrentBag<string>();
+            System.Threading.Tasks.Parallel.For(0, rumbles, m =>
+            {
+                var rng = new System.Random(m);
+                // Every robot comes in as often as any other, in every place of the order
+                var crew = Enumerable.Range(0, 6).Select(i => GameData.Robots[(m + i * (1 + 2 * (m / 8 % 4))) % GameData.Robots.Count]).ToList();
+                var s = Combat.Rumble.Create(Combat.Rumble.Scrapheap, crew.Select(r => RobotLoadout.For(r, TwoAddOns(r, rng))).ToList(), (uint)(900 + m));
+                var bots = Enumerable.Range(0, 6).Select(i => new BotBrain(i, (m + i) % 2 == 0 ? BotDifficulty.Normal : BotDifficulty.Hard, (uint)(m * 31 + i))).ToArray();
+                var inputs = new InputCmd[6];
+                for (int t = 0; t < 60 * 240 && !s.IsOver; t++)
+                {
+                    for (int i = 0; i < 6; i++) inputs[i] = bots[i].Think(s);
+                    Simulation.Step(s, inputs);
+                }
+                foreach (var r in crew) entries.Add(r.Name);
+                if (s.Winner >= 0) wins.Add(crew[s.Winner].Name);
+            });
+            foreach (var r in GameData.Robots)
+            {
+                double share = wins.Count(w => w == r.Name) * 6.0 / entries.Count(e => e == r.Name);
+                TestContext.Out.WriteLine($"{r.Name}: {share:0.00}");
+                Assert.That(share, Is.InRange(0.6, 1.45), r.Name);
+            }
+        }
+
+        [Test]
+        public void The_two_that_open_a_scrap_rumble_start_with_more_health_and_no_other_brawl_does()
+        {
+            var four = Enumerable.Range(0, 4).Select(_ => RobotLoadout.For(GameData.Robots[0])).ToList();
+            var s = Combat.Rumble.Create(Combat.Rumble.Scrapheap, four, 5u);
+            float plain = s.Robots[2].MaxHealth, more = plain * (1f + s.Rumble.OpenerBonus);
+            foreach (int i in new[] { 0, 1 })
+            {
+                Assert.That(s.Robots[i].MaxHealth, Is.EqualTo(more).Within(0.01f));
+                Assert.That(s.Robots[i].Health, Is.EqualTo(more).Within(0.01f), "full from the start");
+            }
+            Assert.That(s.Robots[3].Health, Is.EqualTo(plain));
+            foreach (var other in new[] { Hill.Create(Combat.Rumble.Scrapheap, four, 5u), PushOut.Create(Combat.Rumble.Scrapheap, four, 5u), Meltdown.Create(Combat.Rumble.Scrapheap, four, 5u) })
+                Assert.That(other.Robots[0].MaxHealth, Is.EqualTo(other.Robots[2].MaxHealth));
         }
     }
 }

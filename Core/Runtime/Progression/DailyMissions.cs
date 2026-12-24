@@ -128,7 +128,7 @@ namespace IronClash.Core.Progression
         }
 
         /// <summary>Whether a match of this kind counts.</summary>
-        public static bool Counts(MatchSummary m) => !m.Left && (Milestones.PaysExtras(m.Mode) || m.Mode == MatchMode.Rumble || m.Mode == MatchMode.Hill || m.Mode == MatchMode.Gauntlet || m.Mode == MatchMode.Circuit || m.Mode == MatchMode.PushOut || m.Mode == MatchMode.Meltdown || m.Mode == MatchMode.BossBrawl);
+        public static bool Counts(MatchSummary m) => !m.Left && (Milestones.PaysExtras(m.Mode) || m.Mode == MatchMode.Rumble || m.Mode == MatchMode.Hill || m.Mode == MatchMode.Gauntlet || m.Mode == MatchMode.Circuit || m.Mode == MatchMode.PushOut || m.Mode == MatchMode.Meltdown || m.Mode == MatchMode.BossBrawl || m.Mode == MatchMode.TeamBrawl);
 
         /// <summary>Adds a match to today's missions. Returns the missions it finished (to be paid once each).</summary>
         public static List<Mission> Record(MissionState s, MatchSummary m)

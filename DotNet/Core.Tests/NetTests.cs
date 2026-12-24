@@ -28,11 +28,11 @@ namespace IronClash.Core.Tests
         public int AheadCount;
         int _ticks;
 
-        public NetRig(double oneWay = 0, double jitter = 0, float loss = 0, float repeat = 0, LoadoutSpec a = null, LoadoutSpec b = null, uint seed = 5)
+        public NetRig(double oneWay = 0, double jitter = 0, float loss = 0, float repeat = 0, LoadoutSpec a = null, LoadoutSpec b = null, uint seed = 5, int arena = 0)
         {
             a ??= new LoadoutSpec { Robot = "brawler_bolt", AddOns = { "chainsaw_t0" } };
             b ??= new LoadoutSpec { Robot = "jugg_anvil", AddOns = { "shield_front_t0" } };
-            Server = new NetMatchServer(0, a, b, TokenA, TokenB, seed);
+            Server = new NetMatchServer(arena, a, b, TokenA, TokenB, seed);
             Clients = new[] { new NetMatchClient(TokenA, a), new NetMatchClient(TokenB, b) };
             Up = new[] { new BadLink(oneWay, jitter, loss, repeat, seed + 1), new BadLink(oneWay, jitter, loss, repeat, seed + 2) };
             Down = new[] { new BadLink(oneWay, jitter, loss, repeat, seed + 3), new BadLink(oneWay, jitter, loss, repeat, seed + 4) };
@@ -113,6 +113,53 @@ namespace IronClash.Core.Tests
             }
             Assert.That(copy.Robots[0].Pos, Is.EqualTo(s.Robots[0].Pos));
             Assert.That(copy.Robots[1].Health, Is.EqualTo(s.Robots[1].Health));
+        }
+
+        [Test]
+        public void A_robot_driven_into_the_Cage_pit_online_ends_the_match_on_both_phones()
+        {
+            // The pit's knockout is an event the duel had never sent before the Cage: a client that refused it threw away
+            // every snapshot after it (the server repeats events until they are taken) and the match froze on the phones
+            int cage = Arenas.All.ToList().IndexOf(Arenas.Cage);
+            var rig = new NetRig(oneWay: 0.03, arena: cage);
+            rig.Drivers[0] = s =>
+            {
+                var to = -s.Robots[0].Pos;
+                return to.Length > 0.05f ? new InputCmd(to.Normalized.X, to.Normalized.Y, InputButtons.None) : InputCmd.Idle;
+            };
+            rig.Run(SimConstants.CountdownSeconds + 0.5);
+            rig.Server.State.FightTime = Arenas.PitOpensAt - 4f; // skip ahead to just before the pit opens
+            for (int i = 0; i < SimConstants.TickRate * 15 && !(rig.Clients[0].View.IsOver && rig.Clients[1].View.IsOver); i++) rig.Tick();
+            Assert.That(rig.Server.State.IsOver, "the server saw the robot fall");
+            Assert.That(rig.Server.State.Robots[0].Fell);
+            for (int c = 0; c < 2; c++)
+            {
+                Assert.That(rig.Clients[c].View.IsOver, $"client {c} saw the end");
+                Assert.That(rig.Seen[c].Any(e => e.Type == SimEventType.Eliminated), $"client {c} heard the fall");
+            }
+            Assert.That(rig.Clients[0].View.Winner, Is.EqualTo(1), "the player who fell lost");
+            Assert.That(rig.Clients[0].View.Loser, Is.EqualTo(0));
+            Assert.That(rig.Clients[0].View.Robots[0].Fell, "the phone knows it fell (the results say so)");
+            Assert.That(rig.Clients[1].View.Robots[1].Fell, "and so does the other phone, mirrored");
+            Assert.That(rig.Clients[1].View.Winner, Is.EqualTo(0), "seen from the other side: robot 0 is that player, who won");
+        }
+
+        [Test]
+        public void Every_kind_of_event_crosses_the_wire()
+        {
+            foreach (SimEventType t in Enum.GetValues(typeof(SimEventType)))
+            {
+                var e = new SimEvent { Type = t, Robot = 1, Other = 0, Amount = 2.5f, Position = new Vec2(1f, -2f), Weapon = WeaponType.SawDisc, Zone = HitZone.Rear, Absorbed = 1f };
+                var w = new ByteWriter();
+                NetProtocol.WriteEvent(w, e);
+                var r = new ByteReader(w.ToArray());
+                var back = NetProtocol.ReadEvent(r);
+                Assert.That(r.Ok, t.ToString());
+                Assert.That(back.Type, Is.EqualTo(t));
+                Assert.That(back.Robot, Is.EqualTo(1));
+                Assert.That(back.Other, Is.EqualTo(0));
+                Assert.That(back.Zone, Is.EqualTo(HitZone.Rear));
+            }
         }
 
         [Test]

@@ -167,7 +167,6 @@ namespace IronClash.EconomySim
                     owned.Add(new Owned { Robot = new RobotInstance { InstanceId = u.id, DefId = u.id, IsStarter = u.id == "brawler_bolt", Condition = 1f } });
 
                 var row = new DayRow { Scenario = sc.Name, Day = day, Robots = owned.Count, MatchesWanted = SessionsPerDay * MatchesPerSession };
-                long balanceBefore = wallet.Get(Currency.Coins);
                 long repairSpent = 0;
                 wallet.Apply(Transaction.Grant(Tx(), Currency.Coins, DailyLoginCoins + DailySpinCoins, "daily"));
                 long earned = DailyLoginCoins + DailySpinCoins;

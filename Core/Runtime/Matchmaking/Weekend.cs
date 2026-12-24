@@ -127,7 +127,7 @@ namespace IronClash.Core.Matchmaking
             if (fight == null) return 0;
             var me = fight.Robots[0];
             bool crowd = fight.Rumble != null;
-            bool boss = fight.Rumble?.Boss != null;
+            bool boss = fight.Rumble?.Boss != null, team = fight.Rumble?.Team != null;
             switch (kind)
             {
                 case WeekendKind.Knockouts:
@@ -135,7 +135,7 @@ namespace IronClash.Core.Matchmaking
                     if (crowd) return me.Knockouts;
                     return won && fight.Reason == WinReason.Destroyed ? 1 : 0;
                 case WeekendKind.Podiums:
-                    if (boss) return won ? 3 : 0;
+                    if (boss || team) return won ? 3 : 0; // a team's win, not a place
                     if (!crowd) return 0;
                     return me.Place >= 1 && me.Place <= 3 ? 4 - me.Place : 0;
                 default:
@@ -173,6 +173,27 @@ namespace IronClash.Core.Matchmaking
             // Had before this weekend: Power Cells instead. Won at this very goal this weekend: it paid the flag
             bool had = s.Flags != null && s.Flags.Contains(e.FlagId) && !(i < s.Paid && FlagWonNow(s));
             return had ? new WeekendGoal { Index = i, Reward = FlagHadReward } : new WeekendGoal { Index = i, Flag = e.FlagId };
+        }
+
+        /// <summary>
+        /// Puts an edited or old save right: known flags once each, points and goals paid in range, no week from the future.
+        /// Returns how many values were wrong.
+        /// </summary>
+        public static int Clean(WeekendState s, long nowUnix)
+        {
+            int wrong = 0;
+            if (s.Flags == null) { s.Flags = new List<string>(); wrong++; }
+            var seen = new HashSet<string>();
+            wrong += s.Flags.RemoveAll(f => !Array.Exists(Events, e => e.FlagId == f) || !seen.Add(f));
+            long week = WeekOf(DailyRewards.Day(nowUnix));
+            if (s.Week > week) { s.Week = -1; wrong++; } // the clock was set back: this week counts afresh
+            if (s.FlagWeek > week) { s.FlagWeek = -1; wrong++; }
+            if (s.Points < 0) { s.Points = 0; wrong++; }
+            int most = 0;
+            foreach (var e in Events) most = Math.Max(most, e.Goals.Length);
+            int paid = Math.Clamp(s.Paid, 0, most); // below 0, the next goal would pay a reward that does not exist
+            if (paid != s.Paid) { s.Paid = paid; wrong++; }
+            return wrong;
         }
 
         static long FloorDiv(long a, long b) => a >= 0 ? a / b : -((-a + b - 1) / b);

@@ -52,6 +52,7 @@ namespace IronClash.BalanceSim
             var rules = new RumbleRules();
             float Env(string k, float d) => float.TryParse(Environment.GetEnvironmentVariable(k), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : d;
             rules.EntryInterval = Env("RUMBLE_INTERVAL", rules.EntryInterval);
+            rules.OpenerBonus = Env("RUMBLE_OPENER", rules.OpenerBonus);
             rules.KnockoutRepair = Env("RUMBLE_KO", rules.KnockoutRepair);
             rules.RestRepair = Env("RUMBLE_REST", rules.RestRepair);
             rules.ArrivalRepair = Env("RUMBLE_ARRIVE", rules.ArrivalRepair);

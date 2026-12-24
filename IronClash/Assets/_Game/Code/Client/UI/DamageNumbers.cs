@@ -77,6 +77,21 @@ namespace IronClash.Client.UI
             _live.Add(new Pop { Text = t, World = world + Vector3.up * 1.2f + jitter, Age = 0f, Scale = scale });
         }
 
+        /// <summary>A few words in place of a number (the gap to the ghost at a course's gate).</summary>
+        public void Say(Vector3 world, string text, Tone tone, float scale)
+        {
+            if (_said != null) _said.Age = Life; // one at a time: gates can be close together
+            var t = _pool.Count > 0 ? _pool.Pop() : MakeText();
+            t.gameObject.SetActive(true);
+            t.text = text;
+            BattleText.SetTone(t, tone);
+            t.color = Color.white;
+            t.rectTransform.localRotation = Quaternion.identity;
+            _live.Add(_said = new Pop { Text = t, World = world + Vector3.up * 1.2f, Age = 0f, Scale = scale });
+        }
+
+        Pop _said;
+
         Text MakeText()
         {
             var go = new GameObject("Number", typeof(RectTransform), typeof(Text));

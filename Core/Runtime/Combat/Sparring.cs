@@ -60,8 +60,6 @@ namespace IronClash.Core.Combat
         public float Tell => _tell < 0f ? 0f : FMath.Clamp01(_tell / TellSeconds);
         /// <summary>The dummy's strike is under way (from the end of the tell until it is judged).</summary>
         public bool Striking => _judgeAt < float.MaxValue;
-        /// <summary>Resting after a strike: it will not ready another until this is over (the moment to get in close).</summary>
-        public float Resting => _tell < 0f && _hold <= 0f && !Striking ? MathF.Max(MathF.Max(0f, _rest), _cool) : 0f;
         float _cool;
 
         public InputCmd Think(MatchState s)

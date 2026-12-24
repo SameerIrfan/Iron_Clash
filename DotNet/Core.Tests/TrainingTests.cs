@@ -13,9 +13,8 @@ namespace IronClash.Core.Tests
 
         static MatchState Training(RobotLoadout dummy = null)
         {
-            var s = Simulation.CreateMatch(Arenas.ScrapYard, TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer),
+            var s = Simulation.CreateTraining(Arenas.ScrapYard, TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer),
                 dummy ?? TestMatches.Loadout("jugg_anvil", WeaponType.SledgeHammer), 42);
-            s.Training = true;
             while (s.Phase == MatchPhase.Countdown) Simulation.Step(s, InputCmd.Idle, InputCmd.Idle);
             return s;
         }

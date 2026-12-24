@@ -96,6 +96,19 @@ namespace IronClash.Core.Combat
             _ => 0.35f
         };
 
+        // A weapon mounted at the back: how close the opponent must be for the bot to keep its tail on it, and how fast it creeps
+        // away meanwhile. It never turns round just to use one: hits from behind hurt it half as much again, and bots that did
+        // lost most of their fights.
+        const float TailRoom = 1f, TailSpeed = 0.2f;
+
+        /// <summary>It has a weapon at its back that could strike now.</summary>
+        static bool TailReady(RobotSim me)
+        {
+            foreach (var w in me.AddOnWeapons)
+                if (w.Def.Rear && w.Cooldown <= 0.4f && me.Energy >= w.Def.EnergyCost * (w.Def.Mode == DamageMode.Burst ? 1f : 0.5f)) return true;
+            return false;
+        }
+
         void PickManeuver(RobotSim me, RobotSim foe)
         {
             float attack = Difficulty switch { BotDifficulty.Easy => 0.5f, BotDifficulty.Normal => 0.6f, _ => 0.7f };
@@ -153,6 +166,7 @@ namespace IronClash.Core.Combat
             var foe = PickTarget(s, me);
             if (s.Rumble?.Hill != null && GoForHill(s, me, foe, out var hillCmd)) return hillCmd;
             if (s.Rumble?.Push != null) return Shove(s, me, foe);
+            if (s.Rumble?.Team != null && GoRescue(s, me, foe, out var rescueCmd)) return rescueCmd;
             if (foe == null)
             {
                 // Alone in a rumble, waiting for the next robot to drop in: idle towards the middle, clear of the pits
@@ -184,6 +198,8 @@ namespace IronClash.Core.Combat
                     break;
                 case Maneuver.Reposition:
                     desired = RotateDir(dir, 140f * _strafeSign);
+                    // With a weapon at its back it does not run: it turns its tail to the opponent and lets it come
+                    if (TailReady(me) && dist - touch < TailRoom) desired = dir * -TailSpeed;
                     break;
                 case Maneuver.Flank:
                 {
@@ -206,11 +222,20 @@ namespace IronClash.Core.Combat
                     break;
             }
 
+            // An opponent that has got right behind it meets the weapon there: it stays tail on instead of turning round, as long
+            // as the opponent's own weapon is not ready to strike
+            if (_maneuver != Maneuver.Flank && TailReady(me) && dist - touch < TailRoom &&
+                Vec2.Dot(Vec2.FromHeading(me.Heading), dir) < -0.7f && (foe.Primary == null || foe.Primary.Cooldown > 0.2f))
+                desired = dir * -TailSpeed;
+
             _runUpCooldown -= ReactionTime;
             var press = InputButtons.None;   // traits say fire this now
             var hold = InputButtons.None;    // traits say not yet
             bool stand = false;              // traits say stay put, no dodging
-            if (_rng.NextFloat() < TraitPlay) desired = PlayTraits(s, me, foe, dir, dist, desired, ref press, ref hold, ref stand);
+            bool plays = _rng.NextFloat() < TraitPlay;
+            // A saw that is biting is worth staying on, with the button held: only a beginner wanders off it or lets go
+            plays |= PlaysTraits && Difficulty != BotDifficulty.Easy && (WithTrait(me, WeaponEffect.Bite, out _)?.BiteTime ?? 0f) > 0f;
+            if (plays) desired = PlayTraits(s, me, foe, dir, dist, desired, ref press, ref hold, ref stand);
 
             // Dodge a wind-up attack that is about to land.
             var foeBurst = foe.Primary;
@@ -228,6 +253,14 @@ namespace IronClash.Core.Combat
                 buttons |= InputButtons.Primary;
             foreach (var w in me.AddOnWeapons)
                 if (attackRoll && Simulation.InReach(me, foe, w.Def)) { buttons |= InputButtons.Secondary; break; }
+            // A saw or a blade costs nothing to run: past beginner it is kept running from just before it touches
+            if (Difficulty != BotDifficulty.Easy)
+            {
+                if (Runs(me.Primary) && Near(me, foe, primary, dist - touch)) buttons |= InputButtons.Primary;
+                bool all = me.AddOnWeapons.Length > 0, any = false;
+                foreach (var w in me.AddOnWeapons) { all &= Runs(w); any |= Near(me, foe, w.Def, dist - touch); }
+                if (all && any) buttons |= InputButtons.Secondary; // one button fires both: never waste a hammer's swing on it
+            }
 
             if (Difficulty != BotDifficulty.Easy && dist - touch > 1f && dist - touch < 5f && me.Energy > 40f && _rng.NextFloat() < BoostChance)
             {
@@ -264,6 +297,7 @@ namespace IronClash.Core.Combat
                 float score = Vec2.Distance(r.Pos, me.Pos) + TargetHealthWeight * r.HealthFraction;
                 // King of the Hill: whoever is on (or nearly on) the hill matters; the rest can wait
                 if (hill != null && Vec2.Distance(r.Pos, s.HillAt) > hill.Radius + HillReach) score += 8f;
+                if (s.Rumble.Team != null && ByTheDown(s, r)) score -= 3f; // stop their rescue, or clear the way for ours
                 if (r.Slot == _target) score -= 2.5f;
                 if (me.LastHitBy == r.Slot && me.SinceHitBy < 2f) score -= 3f;
                 if (score < bestScore) { bestScore = score; best = r; }
@@ -303,6 +337,75 @@ namespace IronClash.Core.Combat
             // A long way off and lined up: boost there
             if (Difficulty != BotDifficulty.Easy && mine > 7f && me.Energy > 50f && desired.Length > 0f
                 && Vec2.Dot(Vec2.FromHeading(me.Heading), desired) > 0.97f && _rng.NextFloat() < BoostChance)
+                buttons |= InputButtons.Boost;
+            var move = desired.ClampLength(1f);
+            cmd = new InputCmd(move.X, move.Y, buttons);
+            return true;
+        }
+
+        /// <summary>Team Brawl: true when an opponent stands beside a robot that is down, its own team's or ours.</summary>
+        static bool ByTheDown(MatchState s, RobotSim foe)
+        {
+            foreach (var d in s.Robots)
+                if (TeamBrawl.Down(s, d) && Vec2.Distance(d.Pos, foe.Pos) <= s.Rumble.Team.RescueReach) return true;
+            return false;
+        }
+
+        /// <summary>Team Brawl: how long a team-mate has been down (seconds), to stop two bots both waiting for the other to go.</summary>
+        float _downFor;
+
+        /// <summary>
+        /// Team Brawl: true (with the command) when the bot should see to a team-mate that is down rather than fight. The
+        /// nearest free team-mate goes; the others keep fighting, unless nobody has come after a few seconds. It fights
+        /// instead while an opponent is beside the wreck (the work stands still) or on its own tail, and an Easy bot only
+        /// goes when nobody is close to it. Beside the wreck it stays put, faces the nearest opponent and swings at anything
+        /// in reach; nearly done, it finishes the job whatever happens.
+        /// </summary>
+        bool GoRescue(MatchState s, RobotSim me, RobotSim foe, out InputCmd cmd)
+        {
+            cmd = InputCmd.Idle;
+            var team = s.Rumble.Team;
+            RobotSim down = null;
+            float mine = float.MaxValue;
+            foreach (var r in s.Robots)
+            {
+                if (r.Team != me.Team || !TeamBrawl.Down(s, r)) continue;
+                float d = Vec2.Distance(r.Pos, me.Pos) - 4f * r.RescueWork; // one half done first
+                if (d < mine) { mine = d; down = r; }
+            }
+            if (down == null) { _downFor = 0f; return false; }
+            _downFor += ReactionTime;
+            mine = Vec2.Distance(down.Pos, me.Pos);
+            bool there = mine <= team.RescueReach * 0.85f;
+            bool finishing = there && down.RescueWork > 0.6f;
+            foreach (var r in s.Robots)
+            {
+                if (r == me || r.Team != me.Team || !r.InPlay || r.Disabled) continue;
+                float theirs = Vec2.Distance(r.Pos, down.Pos);
+                if (theirs <= team.RescueReach && !there) return false; // somebody is on it
+                if (_downFor < 4f && theirs < mine - 0.5f) return false; // somebody is nearer
+            }
+            if (TeamBrawl.Beside(s, down, false) > 0) return false; // clear them off first (PickTarget goes for them)
+            float gap = foe != null ? Vec2.Distance(foe.Pos, me.Pos) : float.MaxValue;
+            if (!finishing)
+            {
+                if (Difficulty == BotDifficulty.Easy && gap < 5f) return false;
+                if (foe != null && me.LastHitBy == foe.Slot && me.SinceHitBy < 1.2f && gap < 3.5f) return false; // under attack
+            }
+
+            Vec2 desired;
+            if (there) desired = foe != null && gap < 9f ? (foe.Pos - me.Pos).Normalized * 0.12f : Vec2.Zero;
+            else desired = AvoidHazards(s, me, (down.Pos - me.Pos).Normalized);
+            var buttons = InputButtons.None;
+            if (foe != null && _rng.NextFloat() < AttackChance)
+            {
+                if (me.Primary != null && Simulation.InReach(me, foe, me.Primary.Def)) buttons |= InputButtons.Primary;
+                foreach (var w in me.AddOnWeapons)
+                    if (Simulation.InReach(me, foe, w.Def)) { buttons |= InputButtons.Secondary; break; }
+            }
+            // A long way off and lined up: boost there
+            if (Difficulty != BotDifficulty.Easy && mine > 7f && me.Energy > 50f && desired.Length > 0f
+                && Vec2.Dot(Vec2.FromHeading(me.Heading), desired.Normalized) > 0.97f && _rng.NextFloat() < BoostChance)
                 buttons |= InputButtons.Boost;
             var move = desired.ClampLength(1f);
             cmd = new InputCmd(move.X, move.Y, buttons);
@@ -419,6 +522,10 @@ namespace IronClash.Core.Combat
             return false;
         }
 
+        /// <summary>A weapon that cuts for as long as its button is held, at no cost.</summary>
+        static bool Runs(WeaponSim w) => w != null && w.Def.Mode == DamageMode.Continuous && w.Def.EnergyCost <= 0f;
+        static bool Near(RobotSim me, RobotSim foe, WeaponDef w, float gap) => gap < w.Range + 0.6f && Facing(me, foe, w);
+
         static bool Ready(WeaponSim w) => w.Cooldown <= 0f && !w.Winding;
 
         /// <summary>True when the attacker has a weapon ready (or already swinging) with the target in reach.</summary>
@@ -435,7 +542,7 @@ namespace IronClash.Core.Combat
         {
             if (w.ArcDegrees >= 360f) return true;
             var d = foe.Pos - me.Pos;
-            float angle = MathF.Abs(FMath.WrapAngle(d.ToHeading() - me.Heading));
+            float angle = MathF.Abs(FMath.WrapAngle(d.ToHeading() - (w.Rear ? me.Heading + FMath.Pi : me.Heading)));
             return angle <= w.ArcDegrees * 0.5f * FMath.Deg2Rad + MathF.Atan2(foe.Radius, MathF.Max(d.Length, 0.01f));
         }
 
@@ -549,14 +656,19 @@ namespace IronClash.Core.Combat
                 if (incoming || slowSwing) press |= hammerButton;
             }
 
-            var saw = WithTrait(me, WeaponEffect.Bite, out _);
+            var saw = WithTrait(me, WeaponEffect.Bite, out var sawButton);
             if (saw != null && saw.BiteTime > 0f)
             {
                 // The bite grows while the saw stays on: keep pressing in, no wandering off, no dodging
-                _maneuver = Maneuver.Attack;
-                _maneuverTimer = MathF.Max(_maneuverTimer, 0.5f);
-                desired = dir * 0.5f;
-                stand = true;
+                // (a flanker goes round as ever, cutting as it goes)
+                if (Style != BotStyle.Flanker)
+                {
+                    _maneuver = Maneuver.Attack;
+                    _maneuverTimer = MathF.Max(_maneuverTimer, 0.5f);
+                    desired = dir * 0.5f;
+                    stand = true;
+                }
+                press |= sawButton; // let go and the bite starts again from nothing
             }
 
             var claws = WithTrait(me, WeaponEffect.Drain, out _);
@@ -640,7 +752,7 @@ namespace IronClash.Core.Combat
             foreach (var h in s.Arena.Hazards)
             {
                 if (h.Type != HazardType.Pit || h.SecondsUntilActive(s.FightTime) > 2.5f) continue;
-                float keep = h.Radius + me.Radius + (Difficulty == BotDifficulty.Easy ? 0.5f : Difficulty == BotDifficulty.Normal ? 0.9f : 1.3f);
+                float keep = h.HalfExtents.X + me.Radius + (Difficulty == BotDifficulty.Easy ? 0.5f : Difficulty == BotDifficulty.Normal ? 0.9f : 1.3f);
                 var look = me.Pos + desired.Normalized * 1.8f;
                 var from = me.Pos - h.Center;
                 if (from.Length >= keep && Vec2.Distance(look, h.Center) >= keep) continue;

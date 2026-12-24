@@ -24,6 +24,7 @@ namespace IronClash.Client
         readonly RobotView _winner, _loser;
         readonly Fx _fx;
         readonly CameraRig _cam;
+        readonly float _walls;
         readonly FinalBlowRating _rating;
         readonly Move _move;
         readonly WeaponType _weapon;
@@ -55,12 +56,13 @@ namespace IronClash.Client
 
         /// <param name="addOn">The add-on slot of the weapon, or -1 for the robot's base weapon.</param>
         /// <param name="variant">0 the weapon's first move, 1 its second.</param>
-        public Finisher(RobotView winner, RobotView loser, WeaponType weapon, int addOn, FinalBlowRating rating, Fx fx, CameraRig cam, float arenaHalf, int variant = 0)
+        public Finisher(RobotView winner, RobotView loser, WeaponType weapon, int addOn, FinalBlowRating rating, Fx fx, CameraRig cam, float arenaHalf, int variant = 0, IronClash.Core.Combat.ArenaDef arena = null)
         {
             _winner = winner;
             _loser = loser;
             _fx = fx;
             _cam = cam;
+            _walls = arenaHalf;
             _rating = rating;
             _weapon = weapon;
             _addOn = addOn;
@@ -109,11 +111,11 @@ namespace IronClash.Client
             _toHeading = Quaternion.LookRotation(_dir).eulerAngles.y;
             _dirYaw = _toHeading;
             _gap = _move == Move.Inferno || _move == Move.Wildfire ? 1.1f : 0.12f; // the flamethrower torches it from a little way off
-            _stand = _loserAt - _dir * (winner.Front + loser.Extent(-_dir) + _gap); // footprints just apart (Combat.Hull)
+            _stand = _loserAt - _dir * (winner.StandOff(addOn) + loser.Extent(-_dir) + _gap); // footprints just apart (Combat.Hull)
             _room = Room(_loserAt, _dir, arenaHalf - loser.Radius - 0.15f);
             _approach = Mathf.Clamp(Vector3.Distance(_from, _stand) / 14f, 0.25f, 0.8f);
             Seconds = _approach + _moveTime + (NameKey == null ? 0.7f : 1.5f);
-            _side = CameraSide(Vector3.Lerp(_stand, _loserAt, 0.5f), _dirYaw, arenaHalf);
+            _side = CameraSide(Vector3.Lerp(_stand, _loserAt, 0.5f), _dirYaw, arenaHalf, arena);
         }
 
         /// <summary>0 the weapon's first move, 1 its second.</summary>
@@ -130,13 +132,15 @@ namespace IronClash.Client
             return Mathf.Max(0f, room);
         }
 
-        /// <summary>Films from whichever side keeps the camera inside the arena (+1 or -1 round from the line of attack).</summary>
-        public static float CameraSide(Vector3 middle, float lineYaw, float arenaHalf)
+        /// <summary>Films from whichever side keeps the camera inside the arena (+1 or -1 round from the line of attack), and of two
+        /// that do, the one with the stands behind the robots.</summary>
+        public static float CameraSide(Vector3 middle, float lineYaw, float arenaHalf, IronClash.Core.Combat.ArenaDef arena = null)
         {
             float Out(float s)
             {
                 var p = middle - Quaternion.Euler(0f, lineYaw + 75f * s, 0f) * Vector3.forward * 7f;
-                return Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)) - arenaHalf;
+                float past = Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)) - arenaHalf;
+                return Mathf.Max(0f, past) * 3f + past * 0.1f + 2f * ArenaView.Bare(arena, lineYaw + 75f * s);
             }
             return Out(1f) <= Out(-1f) ? 1f : -1f;
         }
@@ -148,7 +152,7 @@ namespace IronClash.Client
         Vector3 Round(float sweep)
         {
             var out_ = Quaternion.Euler(0f, sweep, 0f) * -_dir;
-            return _loserAt + out_ * (_winner.Front + _loser.Extent(out_) + _gap);
+            return _loserAt + out_ * (_winner.StandOff(_addOn) + _loser.Extent(out_) + _gap);
         }
         Vector3 Contact => Vector3.Lerp(_winner.transform.position, _loser.transform.position, 0.55f) + Vector3.up * 0.5f;
         Vector3 Tip => _winner.WeaponTip(_addOn);
@@ -544,6 +548,8 @@ namespace IronClash.Client
                 }
             }
 
+            // A weapon at its back: it swings round and does all of this in reverse
+            if (_winner.AtBack(_addOn)) { heading += 180f * Mathf.Clamp01(a * 2f); winnerTilt = new Vector3(-winnerTilt.x, 0f, -winnerTilt.z); }
             _winner.Stage(at, heading, winnerLift, winnerTilt);
             Pose(windup, strike, spin);
             _loser.Stage(loserAt, _loserHeading + loserTurn, lift, tilt, _dir);
@@ -572,17 +578,17 @@ namespace IronClash.Client
             if (NameKey == null) return;
             var mid = Vector3.Lerp(_winner.transform.position, _loser.transform.position, 0.5f) + Vector3.up * 0.4f;
             if (_t < _approach)
-                _cam.Cinematic(mid, _dirYaw + 85f * _side, 22f, 8f);
+                _cam.Cinematic(mid, _dirYaw + 85f * _side, 22f, 8f, _walls);
             else if (!_broken)
             {
                 float k = Mathf.SmoothStep(0f, 1f, Time01(_t, _approach, hit));
-                _cam.Cinematic(Vector3.Lerp(mid, Contact, k), _dirYaw + Mathf.Lerp(85f, 55f, k) * _side, Mathf.Lerp(22f, 14f, k), Mathf.Lerp(8f, 5.2f, k));
+                _cam.Cinematic(Vector3.Lerp(mid, Contact, k), _dirYaw + Mathf.Lerp(85f, 55f, k) * _side, Mathf.Lerp(22f, 14f, k), Mathf.Lerp(8f, 5.2f, k), _walls);
             }
             else
             {
                 _orbit += realDt * 20f;
                 float k = Mathf.SmoothStep(0f, 1f, _sinceLand / 2.5f);
-                _cam.Cinematic(Middle(0.4f), _dirYaw + (55f + _orbit) * _side, Mathf.Lerp(14f, 30f, k), Mathf.Lerp(5.2f, 9f, k));
+                _cam.Cinematic(Middle(0.4f), _dirYaw + (55f + _orbit) * _side, Mathf.Lerp(14f, 30f, k), Mathf.Lerp(5.2f, 9f, k), _walls);
             }
         }
 
@@ -632,7 +638,7 @@ namespace IronClash.Client
             if (fire) _fx.Scorch(pos, 3f);
             switch (_move)
             {
-                case Move.Quake: _fx.Shockwave(Middle(0.02f), 9f); _fx.Dust(Middle(0.1f), 20); break;
+                case Move.Quake: _fx.Shockwave(Middle(0.02f), 9f); _fx.Crack(Middle(0.02f), 4f); _fx.Dust(Middle(0.1f), 20); break;
                 case Move.Rod:
                     _fx.Bolt(Middle(6f), pos, 0.25f);
                     _fx.Bolt(Middle(6f) + new Vector3(1.2f, 0f, -0.8f), pos, 0.2f);

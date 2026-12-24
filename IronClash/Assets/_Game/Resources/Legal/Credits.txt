@@ -91,11 +91,7 @@ Facility alarm sound
 
 # Visual effects
 
-Explosion, fireball, flame and smoke flipbooks
-Free VFX image sequences and flipbooks by Unity Technologies (Unity Labs)
-Released under CC0 1.0
-
-Lightning, scorch, glint and slash sprites
+Scorch marks
 Particle Pack by Kenney (www.kenney.nl)
 Released under CC0 1.0
 

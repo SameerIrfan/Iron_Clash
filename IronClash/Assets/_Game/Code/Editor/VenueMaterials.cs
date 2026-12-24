@@ -38,6 +38,15 @@ namespace IronClash.EditorTools
 
         static readonly Spec[] Specs =
         {
+            new Spec { Name = "Brass", Colour = new Color(0.88f, 0.43f, 0.015f), Metallic = 0.56f, Roughness = 0.34f },
+            new Spec { Name = "Copper", Colour = new Color(0.66f, 0.19f, 0.053f), Metallic = 0.56f, Roughness = 0.34f },
+            new Spec { Name = "Ceramic", Colour = new Color(0.67f, 0.76f, 0.74f), Metallic = 0.56f, Roughness = 0.34f },
+            new Spec { Name = "Green", Colour = new Color(0.11f, 0.24f, 0.2f), Metallic = 0.56f, Roughness = 0.34f },
+            new Spec { Name = "Glass", Colour = new Color(0.23f, 0.48f, 0.6f, 0.095f), Metallic = 0.56f, Roughness = 0.34f },
+            new Spec { Name = "Audience_Foundry", Map = "Crowd_Foundry.png", Glow = "Crowd_Foundry.png", Emission = Color.white, GlowStrength = 0.72f, Cutout = true },
+            new Spec { Name = "Audience_Substation", Map = "Crowd_Substation.png", Glow = "Crowd_Substation.png", Emission = Color.white, GlowStrength = 0.72f, Cutout = true },
+            new Spec { Name = "Audience_Scrapheap", Map = "Crowd_Scrapheap.png", Glow = "Crowd_Scrapheap.png", Emission = Color.white, GlowStrength = 0.72f, Cutout = true },
+            new Spec { Name = "Audience_Cage", Map = "Crowd_Cage.png", Glow = "Crowd_Cage.png", Emission = Color.white, GlowStrength = 0.72f, Cutout = true },
             Painted("Black", 0.64f, 0.61f),
             Painted("Blue", 0.23f, 0.43f),
             Painted("Caution", 0.64f, 0.43f),
@@ -126,7 +135,18 @@ namespace IronClash.EditorTools
 
             m.SetFloat("_AlphaClip", s.Cutout ? 1f : 0f);
             m.SetFloat("_Cutoff", 0.5f);
-            if (s.Cutout)
+            if (s.Name == "Glass")
+            {
+                m.SetFloat("_Surface", 1f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                m.SetFloat("_ZWrite", 0f);
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                m.SetShaderPassEnabled("ShadowCaster", false);
+            }
+            else if (s.Cutout)
             {
                 m.EnableKeyword("_ALPHATEST_ON");
                 m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;

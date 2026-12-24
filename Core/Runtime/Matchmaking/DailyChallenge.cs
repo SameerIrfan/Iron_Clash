@@ -107,7 +107,7 @@ namespace IronClash.Core.Matchmaking
         /// Cage's pit opens once, at its usual time.</summary>
         public static ArenaDef Storm(ArenaDef a) => new ArenaDef
         {
-            Id = a.Id, Name = a.Name, HalfSize = a.HalfSize, Octagon = a.Octagon,
+            Id = a.Id, Name = a.Name, HalfSize = a.HalfSize, Octagon = a.Octagon, Pad = a.Pad,
             Hazards = a.Hazards.Select(h => h.Type == HazardType.Pit ? h : new HazardDef
             {
                 Id = h.Id, Type = h.Type, Shape = h.Shape, Center = h.Center, HalfExtents = h.HalfExtents, Radius = h.Radius,

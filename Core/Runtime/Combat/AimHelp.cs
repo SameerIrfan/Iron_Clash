@@ -27,6 +27,9 @@ namespace IronClash.Core.Combat
             var foe = Simulation.NearestFoe(s, me);
             if (foe == null || !me.InPlay || me.Disabled || foe.Disabled) return cmd;
 
+            // Nothing to aim with when the button held only fires weapons mounted at the back
+            if (!cmd.Has(InputButtons.Primary) && me.AddOnWeapons.Length > 0 && Array.TrueForAll(me.AddOnWeapons, w => w.Def.Rear)) return cmd;
+
             var to = foe.Pos - me.Pos;
             if (to.Length > me.Def.Front + Reach(me) + ExtraReach + foe.Radius) return cmd;
             float want = to.ToHeading();
@@ -54,7 +57,7 @@ namespace IronClash.Core.Combat
         static float Reach(RobotSim r)
         {
             float reach = r.Primary?.Def.Range ?? 0f;
-            foreach (var w in r.AddOnWeapons) reach = MathF.Max(reach, w.Def.Range);
+            foreach (var w in r.AddOnWeapons) if (!w.Def.Rear) reach = MathF.Max(reach, w.Def.Range);
             return reach;
         }
     }

@@ -20,7 +20,7 @@ namespace IronClash.Client
         static readonly (string robot, WeaponType addOn)[] AddOns =
         {
             ("jugg_bulwark", WeaponType.SledgeHammer), ("striker_dart", WeaponType.Flamethrower), ("vanguard_ironcrusher", WeaponType.Chainsaw),
-            ("brawler_bolt", WeaponType.ElectricShocker), ("ripper_roborage", WeaponType.SpinningBlade), ("brawler_riveter", WeaponType.SledgeHammer),
+            ("ripper_roborage", WeaponType.ElectricShocker), ("brawler_bolt", WeaponType.SpinningBlade), ("jugg_anvil", WeaponType.SpinningBlade),
         };
 
         readonly List<(RobotView view, RobotSim sim)> _views = new List<(RobotView, RobotSim)>();
@@ -56,10 +56,10 @@ namespace IronClash.Client
                 var weapon = addOns ? a.AddOnWeapons[0].Def : a.Primary.Def;
                 float gap = Mathf.Max(0f, weapon.Range - 0.05f);
                 var centre = only >= 0 ? Vec2.Zero : new Vec2(-7.5f + (i % columns) * (15f / Mathf.Max(1, columns - 1)), 4f - (i / columns) * 6f);
-                float d = a.Def.Front + b.Def.Front + gap;
+                float d = a.Def.Edge(weapon.Rear) + b.Def.Front + gap;
                 a.Pos = centre - new Vec2(d * 0.5f, 0f);
                 b.Pos = centre + new Vec2(d * 0.5f, 0f);
-                a.Heading = FMath.Pi * 0.5f;  // facing +X
+                a.Heading = FMath.Pi * (weapon.Rear ? -0.5f : 0.5f);  // the weapon's end towards +X
                 b.Heading = -FMath.Pi * 0.5f; // facing back
                 var va = RobotView.Create(a, PracticeSession.PlayerPaint, fx, transform);
                 var vb = RobotView.Create(b, PracticeSession.OpponentPaint, fx, transform);

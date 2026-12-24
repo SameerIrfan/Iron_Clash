@@ -1,5 +1,5 @@
 """
-Brings the owner's finished robot models (Editable_Robots/<Name>/<Name>_Red.blend) into the game.
+Brings the owner's finished robot models (ArtSource/OwnerArtPacks/Robots/models/<Name>/<Name>_Red.blend) into the game.
 
 The owner's files are made for rendering: every part is a group of small objects, one a material, with bevel modifiers and
 eight shared tiling textures packed in. The game wants (README section 7, Modelling conventions):
@@ -147,7 +147,7 @@ def strip_textures():
 
 def convert(entry, repo):
     src, folder, asset, half, weapon_groups, spin_groups, addon, smoke = entry
-    path = os.path.join(repo, "Editable_Robots", src, src + "_Red.blend")
+    path = os.path.join(repo, "ArtSource", "OwnerArtPacks", "Robots", "models", src, src + "_Red.blend")
     bpy.ops.wm.open_mainfile(filepath=path)
     for o in [o for o in bpy.data.objects if o.type not in ("MESH", "EMPTY")]:
         bpy.data.objects.remove(o)

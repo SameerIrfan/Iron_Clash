@@ -14,7 +14,7 @@ namespace IronClash.EditorTools
         public static void Run()
         {
             var sb = new StringBuilder();
-            foreach (var root in new[] { "Assets/_Game/Art/Robots", "Assets/_Game/Art/Weapons", "Assets/_Game/Art/Shields" })
+            foreach (var root in new[] { "Assets/_Game/Art/Robots", "Assets/_Game/Art/AddOns" })
             {
                 if (!AssetDatabase.IsValidFolder(root)) continue;
                 foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { root }))

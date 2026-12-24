@@ -23,7 +23,7 @@ namespace IronClash.Core.Tests
         public void Equip_best_keeps_the_kinds_fitted_and_takes_the_strongest_copy_of_each()
         {
             var owned = Inventory();
-            var robot = new RobotInstance { InstanceId = "r", DefId = "jugg_anvil", AddOnIds = new[] { "a1", "a5" } }; // hammer t0, front shield t0
+            var robot = new RobotInstance { InstanceId = "r", DefId = "jugg_bulwark", AddOnIds = new[] { "a1", "a5" } }; // hammer t0, front shield t0
             var best = Loadouts.Best(robot, owned);
             Assert.That(best.Select(a => a.InstanceId), Is.EqualTo(new[] { "a2", "a6" }), "hammer t2 and front shield t3, in the same slots");
 
@@ -32,11 +32,11 @@ namespace IronClash.Core.Tests
             Assert.That(Loadouts.Best(robot, owned).Select(a => a.InstanceId), Is.EqualTo(robot.AddOnIds));
 
             // Of two equal copies, the fitted one stays
-            var saw = new RobotInstance { InstanceId = "s", DefId = "jugg_anvil", AddOnIds = new[] { "a11", null } };
+            var saw = new RobotInstance { InstanceId = "s", DefId = "jugg_bulwark", AddOnIds = new[] { "a11", null } };
             Assert.That(Loadouts.Best(saw, owned)[0].InstanceId, Is.EqualTo("a11"));
 
             // The player's choice of two shields stays theirs
-            var shields = new RobotInstance { InstanceId = "t", DefId = "jugg_anvil", AddOnIds = new[] { "a5", "a7" } };
+            var shields = new RobotInstance { InstanceId = "t", DefId = "jugg_bulwark", AddOnIds = new[] { "a5", "a7" } };
             Assert.That(Loadouts.Best(shields, owned).Select(a => a.InstanceId), Is.EqualTo(new[] { "a6", "a7" }));
         }
 
@@ -58,7 +58,7 @@ namespace IronClash.Core.Tests
             }
 
             // Only shields owned: one, never two. Only weapons: two.
-            var anvil = new RobotInstance { InstanceId = "r", DefId = "jugg_anvil" };
+            var anvil = new RobotInstance { InstanceId = "r", DefId = "jugg_bulwark" };
             Assert.That(Loadouts.Best(anvil, owned.Where(a => a.Def.Kind == AddOnKind.Shield)).Count, Is.EqualTo(1));
             var weapons = Loadouts.Best(anvil, owned.Where(a => a.Def.Kind == AddOnKind.Weapon));
             Assert.That(weapons.Count, Is.EqualTo(2));
@@ -73,7 +73,7 @@ namespace IronClash.Core.Tests
             var owned = Inventory();
             AddOnInstance Find(string id) => owned.FirstOrDefault(a => a.InstanceId == id);
             // An old save: what is fitted becomes the first set
-            var robot = new RobotInstance { InstanceId = "r", DefId = "jugg_anvil", AddOnIds = new[] { "a1", "a5" }, Loadouts = null };
+            var robot = new RobotInstance { InstanceId = "r", DefId = "jugg_bulwark", AddOnIds = new[] { "a1", "a5" }, Loadouts = null };
             Loadouts.Ensure(robot);
             Assert.That(robot.Loadouts.Count, Is.EqualTo(Loadouts.Sets));
             Assert.That(robot.ActiveLoadout, Is.EqualTo(0));

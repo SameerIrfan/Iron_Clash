@@ -42,9 +42,6 @@ namespace IronClash.Core.Data
             foreach (var r in GameData.Robots) if (Fits(r)) list.Add(r);
             return list;
         }
-
-        /// <summary>The stock part every robot comes with in this area: tier 0 of the family that fits it, no bonuses.</summary>
-        public bool IsStock => Tier == Tier.Common;
     }
 
     /// <summary>The parts catalogue. Common is the stock part; better tiers add a little and wear slower.</summary>

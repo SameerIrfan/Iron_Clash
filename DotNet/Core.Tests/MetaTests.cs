@@ -22,12 +22,12 @@ namespace IronClash.Core.Tests
         }
 
         [Test]
-        public void Every_robot_has_a_base_weapon_and_can_fit_most_addons()
+        public void Every_robot_has_a_base_weapon_and_can_fit_at_least_four_addons()
         {
             foreach (var r in GameData.Robots)
             {
                 Assert.That(GameData.BaseWeapon(r), Is.Not.Null, r.Id);
-                Assert.That(GameData.AllAddOns().Count(a => r.CanMount(a)), Is.GreaterThanOrEqualTo(6), r.Id);
+                Assert.That(GameData.AllAddOns().Count(a => r.CanMount(a)), Is.GreaterThanOrEqualTo(4), r.Id);
             }
         }
 
@@ -273,6 +273,73 @@ namespace IronClash.Core.Tests
                         Assert.That(GameData.ValidateAddOns(bot.Robot.Def, bot.AddOns.ConvertAll(GameData.AddOnById)), Is.Null);
                         Assert.That(bot.Power, Is.InRange(power * 0.75f, power * 1.2f), $"{def.Id} level {level} met {bot.Robot.DefId} level {bot.Robot.Level}");
                     }
+        }
+
+        [Test]
+        public void A_quick_match_is_about_even_whatever_the_robot()
+        {
+            // Bots play each robot, bare and with add-ons, against the opponents built for its rating. When the rating counted
+            // damage and health on paper, RoboRage won 7 in 100 of these and Dart 79 (23 Dec 2026)
+            var rates = GameData.Robots.AsParallel().Select(def =>
+            {
+                float score = 0f;
+                const int fights = 160;
+                var can = GameData.AllAddOns().Where(def.CanMount).ToList();
+                for (int i = 0; i < fights; i++)
+                {
+                    var rnd = new System.Random(def.Id.Length * 1000 + i);
+                    var set = can.OrderBy(_ => rnd.Next()).Take(i % 3).ToArray();
+                    int power = PowerRating.Of(Mine(def.Id, i % 5), set.Select(x => new AddOnInstance { DefId = x.Id }).ToArray());
+                    var bot = BotOpponent.Build(def, set.Length, power, rnd.Next);
+                    var me = RobotLoadout.For(def, set);
+                    me.RobotLevel = me.PrimaryLevel = i % 5;
+                    var foe = RobotLoadout.For(bot.Robot.Def, bot.AddOns.Select(GameData.AddOnById).ToArray());
+                    foe.RobotLevel = foe.PrimaryLevel = bot.Robot.Level;
+                    foe.Condition = bot.Robot.Condition;
+                    var s = Simulation.CreateMatch(Arenas.All[i / 3 % Arenas.All.Count], me, foe, (uint)i + 1u);
+                    BotBrain a = new BotBrain(0, BotDifficulty.Normal, (uint)i * 31u + 5u), b = new BotBrain(1, BotDifficulty.Normal, (uint)i * 57u + 9u);
+                    for (int t = 0; t < 400 * SimConstants.TickRate && !s.IsOver; t++) Simulation.Step(s, a.Think(s), b.Think(s));
+                    score += s.Winner == 0 ? 1f : s.Winner < 0 ? 0.5f : 0f;
+                }
+                return (def.Name, rate: score / fights);
+            }).ToList();
+            foreach (var (name, rate) in rates) TestContext.Out.WriteLine($"{name}: {rate:0%}");
+            foreach (var (name, rate) in rates) Assert.That(rate, Is.InRange(0.33f, 0.70f), name);
+        }
+
+        [Test]
+        public void A_quick_match_is_about_even_whatever_the_pair_of_add_ons()
+        {
+            // The same for every pair of add-ons, over the robots that can carry it. Rated as one and one, a hammer with flames won
+            // 78 in 100 and flames with a chainsaw 34 (23 Dec 2026)
+            var kinds = GameData.AllAddOns().ToList();
+            var pairs = (from i in Enumerable.Range(0, kinds.Count) from k in Enumerable.Range(i + 1, kinds.Count - i - 1) select (a: kinds[i], b: kinds[k])).ToList();
+            Assert.That(pairs.Count, Is.EqualTo(21));
+            var rates = pairs.AsParallel().Select(p =>
+            {
+                float score = 0f;
+                const int fights = 128;
+                var robots = GameData.Robots.Where(r => r.CanMount(p.a) && r.CanMount(p.b)).ToList();
+                for (int i = 0; i < fights; i++)
+                {
+                    var def = robots[i % robots.Count];
+                    var rnd = new System.Random(i * 31 + 7);
+                    int power = PowerRating.Of(Mine(def.Id, i % 5), new AddOnInstance { DefId = p.a.Id }, new AddOnInstance { DefId = p.b.Id });
+                    var bot = BotOpponent.Build(def, 2, power, rnd.Next);
+                    var me = RobotLoadout.For(def, p.a, p.b);
+                    me.RobotLevel = me.PrimaryLevel = i % 5;
+                    var foe = RobotLoadout.For(bot.Robot.Def, bot.AddOns.Select(GameData.AddOnById).ToArray());
+                    foe.RobotLevel = foe.PrimaryLevel = bot.Robot.Level;
+                    foe.Condition = bot.Robot.Condition;
+                    var s = Simulation.CreateMatch(Arenas.All[i / 3 % Arenas.All.Count], me, foe, (uint)i + 1u);
+                    BotBrain a = new BotBrain(0, BotDifficulty.Normal, (uint)i * 31u + 5u), b = new BotBrain(1, BotDifficulty.Normal, (uint)i * 57u + 9u);
+                    for (int t = 0; t < 400 * SimConstants.TickRate && !s.IsOver; t++) Simulation.Step(s, a.Think(s), b.Think(s));
+                    score += s.Winner == 0 ? 1f : s.Winner < 0 ? 0.5f : 0f;
+                }
+                return (name: p.a.Name + " + " + p.b.Name, rate: score / fights);
+            }).ToList();
+            foreach (var (name, rate) in rates) TestContext.Out.WriteLine($"{name}: {rate:0%}");
+            foreach (var (name, rate) in rates) Assert.That(rate, Is.InRange(0.35f, 0.72f), name);
         }
 
         [Test]

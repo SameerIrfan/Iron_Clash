@@ -34,8 +34,6 @@ namespace IronClash.Core.Economy
 
         public long Get(Currency c) => _balances.TryGetValue(c, out var v) ? v : 0;
 
-        public bool HasApplied(string transactionId) => _applied.Contains(transactionId);
-
         public TransactionResult Apply(Transaction tx)
         {
             if (tx == null || string.IsNullOrEmpty(tx.Id) || tx.Deltas.Count == 0) return TransactionResult.Invalid;
@@ -52,7 +50,7 @@ namespace IronClash.Core.Economy
 
     /// <summary>Rumble: Scrap Rumble against bots, paid by place and knockouts (Combat.Rumble.Coins), no lasting damage.
     /// Gauntlet: bots one after another, paid by round (Matchmaking.Gauntlet), no lasting damage.</summary>
-    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill, Rumble, Gauntlet, Hill, Circuit, PushOut, Meltdown, BossBrawl }
+    public enum MatchMode { QuickMatch, Ranked, Practice, Friendly, BotBackfill, Rumble, Gauntlet, Hill, Circuit, PushOut, Meltdown, BossBrawl, TeamBrawl }
 
     public enum FinalBlowRating { None, Missed, Good, Excellent, Perfect }
 
@@ -83,6 +81,7 @@ namespace IronClash.Core.Economy
                 case MatchMode.PushOut: return 0;  // paid by place instead: Combat.PushOut.Coins
                 case MatchMode.Meltdown: return 0; // paid by place instead: Combat.Meltdown.Coins
                 case MatchMode.BossBrawl: return 0; // paid by result and share instead: Combat.BossBrawl.Coins
+                case MatchMode.TeamBrawl: return 0; // paid by result, knockouts and rescues instead: Combat.TeamBrawl.Coins
                 case MatchMode.Friendly:
                     return friendlyMatchesRewardedToday < FriendlyRewardedMatchesPerDay ? FriendlyCoinsPerMatch : 0;
             }
@@ -105,6 +104,7 @@ namespace IronClash.Core.Economy
         public static bool AppliesPersistentDamage(MatchMode mode) =>
             mode == MatchMode.QuickMatch || mode == MatchMode.Ranked || mode == MatchMode.BotBackfill;
 
+        /// <summary>For the Ranked mode to come.</summary>
         public static bool ChangesRank(MatchMode mode) => mode == MatchMode.Ranked;
     }
 }

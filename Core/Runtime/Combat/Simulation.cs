@@ -27,8 +27,25 @@ namespace IronClash.Core.Combat
                 PhaseTimer = SimConstants.CountdownSeconds,
                 Rng = new DetRandom(seed),
             };
-            s.Robots[0] = CreateRobot(0, a, new Vec2(0f, -arena.HalfSize * 0.6f), 0f);
-            s.Robots[1] = CreateRobot(1, b, new Vec2(0f, arena.HalfSize * 0.6f), FMath.Pi);
+            for (int i = 0; i < 2; i++)
+            {
+                var at = arena.StartOf(i);
+                s.Robots[i] = CreateRobot(i, i == 0 ? a : b, at, (-at).ToHeading()); // facing the other, across the middle
+            }
+            return s;
+        }
+
+        /// <summary>Training and trials: the dummy bolted to its post (<see cref="ArenaDef.Post"/>), the player across from it.</summary>
+        public static MatchState CreateTraining(ArenaDef arena, RobotLoadout player, RobotLoadout dummy, uint seed)
+        {
+            var s = CreateMatch(arena, player, dummy, seed);
+            s.Training = true;
+            for (int i = 0; i < 2; i++)
+            {
+                var r = s.Robots[i];
+                r.Pos = r.Home = i == 0 ? arena.Post : -arena.Post;
+                r.Heading = r.HomeHeading = (-r.Home).ToHeading();
+            }
             return s;
         }
 
@@ -38,6 +55,7 @@ namespace IronClash.Core.Combat
             var weapons = new System.Collections.Generic.List<WeaponSim>();
             var shields = new System.Collections.Generic.List<ShieldSim>();
             float speedPenalty = 0f;
+            var fits = Fittings.For(l.Robot, l.AddOns);
             if (l.AddOns != null)
             {
                 // Only the first AddOnSlots count; the server validates loadouts before a match (GameData.ValidateAddOns).
@@ -49,7 +67,7 @@ namespace IronClash.Core.Combat
                     {
                         weapons.Add(new WeaponSim
                         {
-                            Def = a.Weapon,
+                            Def = Fittings.Mounted(l.Robot, a.Weapon, fits[i]),
                             DamageMultiplier = Upgrades.WeaponDamageMultiplier(l.AddOnLevel) * SimConstants.AddOnWeaponDamage,
                             EffectMultiplier = SimConstants.AddOnWeaponDamage,
                         });
@@ -85,7 +103,7 @@ namespace IronClash.Core.Combat
                 Slot = slot, Team = slot, Def = l.Robot, Stats = stats, MaxHealth = stats.Health,
                 Health = stats.Health * FMath.Clamp(l.Condition, 0.01f, 1f),
                 Energy = stats.Energy, Pos = pos, Heading = heading, Home = pos, HomeHeading = heading,
-                Primary = l.Primary != null ? new WeaponSim { Def = l.Primary, DamageMultiplier = Upgrades.WeaponDamageMultiplier(l.PrimaryLevel) * (1f + damage), CooldownScale = 1f + cooldown } : null,
+                Primary = l.Primary != null ? new WeaponSim { Def = Fittings.MountedBase(l.Robot, l.Primary, l.AddOns), DamageMultiplier = Upgrades.WeaponDamageMultiplier(l.PrimaryLevel) * (1f + damage), CooldownScale = 1f + cooldown } : null,
                 AddOnWeapons = weapons.ToArray(),
                 Shields = shields.ToArray(),
                 RegenScale = 1f + regen,
@@ -162,17 +180,19 @@ namespace IronClash.Core.Combat
 
             foreach (var r in rs) if (r.InPlay) UpdateTimers(r);
             foreach (var r in rs) if (r.InPlay) Malfunctions.Tick(s, r);
-            for (int i = 0; i < rs.Length; i++) if (rs[i].InPlay) Drive(s, rs[i], inputs[i]);
-            for (int i = 0; i < rs.Length; i++) if (rs[i].InPlay) Weapons(s, rs[i], inputs[i], seen != null && i < seen.Length ? seen[i] : null);
+            for (int i = 0; i < rs.Length; i++)
+                if (TeamBrawl.Active(s, rs[i])) Drive(s, rs[i], inputs[i]);
+                else rs[i].Vel = Vec2.Zero; // Team Brawl: a robot that is down only gets shoved about
+            for (int i = 0; i < rs.Length; i++) if (TeamBrawl.Active(s, rs[i])) Weapons(s, rs[i], inputs[i], seen != null && i < seen.Length ? seen[i] : null);
             foreach (var r in rs) if (r.InPlay) Integrate(r);
             for (int i = 0; i < rs.Length; i++)
                 for (int j = i + 1; j < rs.Length; j++)
                     if (rs[i].InPlay && rs[j].InPlay) CollideRobots(s, rs[i], rs[j]);
             foreach (var r in rs) if (r.InPlay) CollideWalls(s, r);
             UnstickAll(s, s.Training);
-            foreach (var r in rs) if (r.InPlay) Hazards(s, r);
-            foreach (var r in rs) if (r.InPlay) Burn(s, r);
-            foreach (var r in rs) if (r.InPlay) Pressure(s, r);
+            foreach (var r in rs) if (TeamBrawl.Active(s, r)) Hazards(s, r);
+            foreach (var r in rs) if (TeamBrawl.Active(s, r)) Burn(s, r);
+            foreach (var r in rs) if (TeamBrawl.Active(s, r)) Pressure(s, r);
 
             if (!Duel(s))
             {
@@ -296,6 +316,14 @@ namespace IronClash.Core.Combat
         public static void Forfeit(MatchState s, int leavingSlot)
         {
             if (s.IsOver) return;
+            if (s.Rumble?.Team != null)
+            {
+                // Team Brawl: the other team's, not the next slot's (that is a team-mate)
+                int others = 1 - s.Robots[leavingSlot].Team;
+                foreach (var r in s.Robots) r.Place = r.Team == others ? 1 : 2;
+                EndMatch(s, others == 0 ? 0 : TeamBrawl.Best(s, 1).Slot, WinReason.Forfeit);
+                return;
+            }
             EndMatch(s, 1 - leavingSlot, WinReason.Forfeit);
         }
 
@@ -421,12 +449,13 @@ namespace IronClash.Core.Combat
 
         /// <summary>
         /// The same for a target standing at <paramref name="at"/>: the strike lands up to the weapon's Range beyond the
-        /// attacker's front, within its arc, and hits if any of the target's footprint is there (as the models show it).
+        /// attacker's front (its back, for a weapon mounted there), within its arc, and hits if any of the target's footprint is
+        /// there (as the models show it).
         /// </summary>
         public static bool InReach(RobotSim attacker, RobotSim target, Pose at, WeaponDef w)
         {
             float halfArc = w.ArcDegrees >= 360f ? FMath.Pi : w.ArcDegrees * 0.5f * FMath.Deg2Rad;
-            return Hull.InSector(attacker.Pos, attacker.Heading, attacker.Def.Front + w.Range, halfArc, target.Def, at);
+            return Hull.InSector(attacker.Pos, w.Rear ? attacker.Heading + FMath.Pi : attacker.Heading, attacker.Def.Edge(w.Rear) + w.Range, halfArc, target.Def, at);
         }
 
         static void Weapons(MatchState s, RobotSim me, InputCmd input, Pose? seen)
@@ -434,8 +463,37 @@ namespace IronClash.Core.Combat
             bool stunned = me.StunTimer > 0f || Malfunctions.PowerCut(me) || BossBrawl.Rooted(s, me);
             UseWeapon(s, me, me.Primary, !stunned && input.Has(InputButtons.Primary), seen);
             // Every add-on weapon fires on the Secondary button; each keeps its own reach, cooldown and energy cost.
+            // With one at each end, only the end the opponent is at fires, so the other does not spend energy on thin air.
+            bool pressed = !stunned && input.Has(InputButtons.Secondary);
+            bool bothEnds = pressed && BothEnds(me);
             foreach (var w in me.AddOnWeapons)
-                UseWeapon(s, me, w, !stunned && input.Has(InputButtons.Secondary), seen);
+                UseWeapon(s, me, w, pressed && (!bothEnds || w.Def.Rear == NearestIsBehind(s, me, seen) || Struck(s, me, w.Def, seen, out _) != null), seen);
+        }
+
+        /// <summary>The robot has an add-on weapon at the front and another at the back.</summary>
+        static bool BothEnds(RobotSim me)
+        {
+            bool front = false, rear = false;
+            foreach (var w in me.AddOnWeapons) { if (w.Def.Rear) rear = true; else front = true; }
+            return front && rear;
+        }
+
+        /// <summary>The nearest opponent (in a duel, where this player saw it) is behind the robot rather than ahead of it.</summary>
+        static bool NearestIsBehind(MatchState s, RobotSim me, Pose? seen)
+        {
+            var to = Vec2.Zero;
+            if (Duel(s)) to = (seen ?? Pose.Of(s.Robots[1 - me.Slot])).Pos - me.Pos;
+            else
+            {
+                float nearest = float.MaxValue;
+                foreach (var r in s.Robots)
+                {
+                    if (r == me || !r.InPlay || r.Disabled || r.Team == me.Team) continue;
+                    float d = Vec2.Distance(r.Pos, me.Pos);
+                    if (d < nearest) { nearest = d; to = r.Pos - me.Pos; }
+                }
+            }
+            return Vec2.Dot(Vec2.FromHeading(me.Heading), to) < 0f;
         }
 
         /// <summary>
@@ -514,7 +572,7 @@ namespace IronClash.Core.Combat
                         }
                     }
                 }
-                else if (held && w.Cooldown <= 0f && me.Energy >= def.EnergyCost)
+                else if (held && w.Cooldown <= 0f && me.Energy >= def.EnergyCost + KeptBack(me, w))
                 {
                     me.Energy -= def.EnergyCost;
                     w.Winding = true;
@@ -527,13 +585,17 @@ namespace IronClash.Core.Combat
 
             // Continuous weapons
             float cost = def.EnergyCost * Dt;
-            if (!held || me.Energy < cost) { w.BiteTime = w.Contact = 0f; return; }
-            if (Malfunctions.WeaponCut(me, w)) { w.BiteTime = w.Contact = 0f; return; } // the mechanism has stopped for a moment
+            if (!held || me.Energy < cost + KeptBack(me, w)) { EndCut(s, me, w, def); w.BiteTime = w.Contact = 0f; return; }
+            if (Malfunctions.WeaponCut(me, w)) { EndCut(s, me, w, def); w.BiteTime = w.Contact = 0f; return; } // the mechanism has stopped for a moment
             me.Energy -= cost;
             w.Firing = true;
             var target = Struck(s, me, def, seenFoe, out var at);
-            if (target == null) { w.BiteTime = w.Contact = 0f; w.Cutting = -1; return; }
-            if (!Duel(s) && target.Slot != w.Cutting) w.BiteTime = w.Contact = 0f; // a new robot under the saw: a new cut
+            if (target == null) { EndCut(s, me, w, def); w.BiteTime = w.Contact = 0f; w.Cutting = -1; return; }
+            if (target.Slot != w.Cutting)
+            {
+                EndCut(s, me, w, def); // what the last robot took is its own, not the next one's
+                if (!Duel(s)) w.BiteTime = w.Contact = 0f; // a new robot under the saw: a new cut
+            }
             w.Cutting = target.Slot;
             bool fresh = w.Contact <= 0f; // the cut begins
             w.Contact += Dt;
@@ -556,13 +618,38 @@ namespace IronClash.Core.Combat
             if (fresh && d + soaked > 0f) me.SinceHit[(int)(w == me.Primary ? HitKind.Base : HitKind.AddOn)] = 0f;
             w.PendingDealt += d;
             w.PendingSoaked += soaked;
-            if (w.HitEventTimer <= 0f)
+            if (w.HitEventTimer <= 0f || target.Health <= 0f)
             {
-                // One event per 0.1 s carrying everything dealt since the last one (effects and damage numbers add up right).
+                // One event per 0.1 s carrying everything dealt since the last one (effects and damage numbers add up right);
+                // at once when this cut wrecked the robot, so the finishing damage is shown
                 w.HitEventTimer = 0.1f;
                 s.Emit(new SimEvent { Type = SimEventType.ContinuousHit, Robot = me.Slot, Other = target.Slot, Amount = w.PendingDealt, Position = target.Pos, Weapon = def.Type, Zone = hitZone, Absorbed = w.PendingSoaked });
                 w.PendingDealt = w.PendingSoaked = 0f;
             }
+        }
+
+        /// <summary>
+        /// Energy an add-on must leave alone: one strike of the robot's own base weapon. Without this a flamethrower drank
+        /// everything Bolt's claws live on, and fitting one made the robot far worse.
+        /// </summary>
+        internal static float KeptBack(RobotSim me, WeaponSim w) => w == me.Primary || me.Primary == null ? 0f : me.Primary.Def.EnergyCost;
+
+        /// <summary>
+        /// A continuous weapon's cut has ended or moved to another robot: what it dealt since its last hit event goes out now,
+        /// to the robot that took it, rather than being added to the next robot's.
+        /// </summary>
+        static void EndCut(MatchState s, RobotSim me, WeaponSim w, WeaponDef def)
+        {
+            if ((w.PendingDealt > 0f || w.PendingSoaked > 0f) && w.Cutting >= 0 && w.Cutting < s.Robots.Length)
+            {
+                var was = s.Robots[w.Cutting];
+                s.Emit(new SimEvent
+                {
+                    Type = SimEventType.ContinuousHit, Robot = me.Slot, Other = was.Slot, Amount = w.PendingDealt, Position = was.Pos,
+                    Weapon = def.Type, Zone = ZoneOf(was, me.Pos), Absorbed = w.PendingSoaked,
+                });
+            }
+            w.PendingDealt = w.PendingSoaked = 0f;
         }
 
         /// <summary>Front within 50 degrees of the heading, rear within 40 degrees of straight behind, sides in between.</summary>
@@ -971,7 +1058,7 @@ namespace IronClash.Core.Combat
                 var phase = h.PhaseAt(s.FightTime);
                 if (h.Type == HazardType.Pit)
                 {
-                    if (phase == HazardPhase.Active && !r.Disabled && Vec2.Distance(r.Pos, h.Center) < h.Radius) IntoThePit(s, r);
+                    if (phase == HazardPhase.Active && !r.Disabled && h.Contains(r.Pos, 0f, s.Arena)) IntoThePit(s, r);
                     continue;
                 }
                 if (phase != HazardPhase.Active || !h.Contains(r.Pos, r.Radius, s.Arena)) continue;

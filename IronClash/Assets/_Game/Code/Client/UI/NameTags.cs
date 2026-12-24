@@ -66,12 +66,6 @@ namespace IronClash.Client.UI
                 {
                     sp = _cam.WorldToScreenPoint(views[i].transform.position + Vector3.up * (1.9f * s.Robots[i].Def.Scale)); // over a Titan's head too
                     show = sp.z > 0f;
-                    // A call-out banner takes the stage: a tag it would cover waits until it has gone
-                    if (show && BattleOverlay.CalloutOn)
-                    {
-                        float hw = 120f / k, hh = 36f / k;
-                        show = !BattleOverlay.CalloutArea.Overlaps(new Rect(sp.x - hw, sp.y - 8f / k, hw * 2f, hh + 8f / k));
-                    }
                 }
                 tag.Root.gameObject.SetActive(show);
                 if (!show) continue;
@@ -95,7 +89,38 @@ namespace IronClash.Client.UI
                 tag.Fill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(tag.Shown), BarHeight);
                 _placed.Add(tag.Root);
             }
-            Unstack(Screen.height * k);
+            Unstack(Screen.width * k, Screen.height * k);
+            // A call-out banner, the line in the middle, or the knockouts on the left, take the stage: a tag it covers where it ended up waits until it has gone
+            if (BattleOverlay.CalloutOn || Hud.StatusOn || Hud.FeedOn)
+                foreach (var t in _placed)
+                {
+                    var p = t.anchoredPosition;
+                    var area = new Rect((p.x - TagHalfWidth) / k, p.y / k, TagHalfWidth * 2f / k, TagTall / k);
+                    if (BattleOverlay.CalloutOn && BattleOverlay.CalloutArea.Overlaps(area) || Hud.StatusOn && Hud.StatusArea.Overlaps(area)
+                        || Hud.FeedOn && OverFeed(t, p, k)) t.gameObject.SetActive(false);
+                }
+        }
+
+        /// <summary>A tag over the list of knockouts on the left (by its own name's width, so one beside the list stays).</summary>
+        static bool OverFeed(RectTransform tag, Vector2 p, float k)
+        {
+            var name = tag.GetComponentInChildren<Text>();
+            float half = name != null ? Mathf.Min(name.preferredWidth, 220f) * 0.6f + 34f : TagHalfWidth;
+            return Hud.FeedArea.Overlaps(new Rect((p.x - half) / k, p.y / k, half * 2f / k, TagTall / k));
+        }
+
+        /// <summary>A tag's reach from its anchor (the middle of its bar's foot) at the focus size, 1.15x: the mastery badge
+        /// left of a long name, and the name's top.</summary>
+        const float TagHalfWidth = 145f, TagTall = 52f;
+
+        /// <summary>
+        /// The highest a tag's foot may sit at this x: under the HUD's frames along the top. Beside the clock that is just the
+        /// frames; under each side's frame are the wear badges, the opponent's weapon plate and the pause button.
+        /// </summary>
+        static float Ceiling(float x, float w, float top)
+        {
+            bool middle = Mathf.Abs(x - w * 0.5f) < 170f + TagHalfWidth; // the clock's frame
+            return top - (middle ? 206f : 250f) - TagTall; // the middle: the clock, and the points or team board under it
         }
 
         readonly List<RectTransform> _placed = new List<RectTransform>();
@@ -105,10 +130,9 @@ namespace IronClash.Client.UI
         /// already placed moves up just clear of it; any that end up under the HUD's frames are brought down and stacked
         /// downward from there instead.
         /// </summary>
-        void Unstack(float top)
+        void Unstack(float width, float top)
         {
             const float TagW = 210f, TagH = 50f; // the focus tag is drawn at 1.15x
-            float limit = top - 230f; // below the HUD's frames along the top and their wear badges
             bool Overlap(Vector2 p, Vector2 q) => Mathf.Abs(p.x - q.x) < TagW && Mathf.Abs(p.y - q.y) < TagH - 0.5f;
 
             // Upward from the lowest: a tag that lands on one already placed moves up just clear of it. It only ever moves
@@ -129,16 +153,16 @@ namespace IronClash.Client.UI
                     if (!moved) break;
                 }
                 _placed[i].anchoredPosition = p;
-                over |= p.y > limit;
+                over |= p.y > Ceiling(p.x, width, top);
             }
-            if (!over && (_placed.Count == 0 || _placed[0].anchoredPosition.y <= limit)) return;
+            if (!over && (_placed.Count == 0 || _placed[0].anchoredPosition.y <= Ceiling(_placed[0].anchoredPosition.x, width, top))) return;
 
             // Some went past the top (robots off the screen above are pressed against it): there, downward from the highest
             _placed.Sort((a, b) => b.anchoredPosition.y.CompareTo(a.anchoredPosition.y));
             for (int i = 0; i < _placed.Count; i++)
             {
                 var p = _placed[i].anchoredPosition;
-                p.y = Mathf.Min(p.y, limit);
+                p.y = Mathf.Min(p.y, Ceiling(p.x, width, top));
                 for (int pass = 0; pass < i; pass++)
                 {
                     bool moved = false;
@@ -208,13 +232,31 @@ namespace IronClash.Client.UI
             var centre = new Vector2(w * 0.5f, h * 0.5f);
             var dir = pos - centre;
             if (dir.sqrMagnitude < 1f) dir = Vector2.up;
-            float left = 150f, right = w - 150f, bottom = 90f, top = h - 200f; // room for the head beyond the label
-            float t = float.MaxValue;
-            if (dir.x > 0f) t = Mathf.Min(t, (right - centre.x) / dir.x);
-            if (dir.x < 0f) t = Mathf.Min(t, (left - centre.x) / dir.x);
-            if (dir.y > 0f) t = Mathf.Min(t, (top - centre.y) / dir.y);
-            if (dir.y < 0f) t = Mathf.Min(t, (bottom - centre.y) / dir.y);
-            a.Root.anchoredPosition = centre + dir * t;
+            // Room for the head beyond the label; under the clock's frame in the middle, and lower at the sides, under the
+            // wear badges, the opponent's weapon plate and the pause button
+            float Reach(float top)
+            {
+                float left = 150f, right = w - 150f, bottom = 90f;
+                float t = float.MaxValue;
+                if (dir.x > 0f) t = Mathf.Min(t, (right - centre.x) / dir.x);
+                if (dir.x < 0f) t = Mathf.Min(t, (left - centre.x) / dir.x);
+                if (dir.y > 0f) t = Mathf.Min(t, (top - centre.y) / dir.y);
+                if (dir.y < 0f) t = Mathf.Min(t, (bottom - centre.y) / dir.y);
+                return t;
+            }
+            var spot = centre + dir * Reach(h - 250f); // under the clock and the board below it
+            if (Mathf.Abs(spot.x - centre.x) > 170f + 150f && spot.y > h - 300f) spot = centre + dir * Reach(h - 300f);
+            // A name tag pressed against the same edge: the arrow stops short of it, further in along its line
+            for (int pass = 0; pass < 12 && Vector2.Distance(spot, centre) > 120f; pass++)
+            {
+                bool clear = true;
+                foreach (var t in _placed)
+                    if (t.gameObject.activeSelf && Mathf.Abs(t.anchoredPosition.x - spot.x) < TagHalfWidth + 110f
+                        && spot.y + 40f > t.anchoredPosition.y && spot.y - 40f < t.anchoredPosition.y + TagTall) { clear = false; break; }
+                if (clear) break;
+                spot -= dir.normalized * 30f;
+            }
+            a.Root.anchoredPosition = spot;
             // Under a call-out banner it waits until the banner has gone
             if (BattleOverlay.CalloutOn)
             {

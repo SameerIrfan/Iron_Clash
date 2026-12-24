@@ -77,12 +77,40 @@ namespace IronClash.Core.Tests
 
             // At the rim (middle still on the floor) it does not fall
             s = Fighting(Arenas.PitOpensAt + 5f);
-            s.Robots[0].Pos = new Vec2(0f, -(Arenas.PitRadius + 0.1f));
+            s.Robots[0].Pos = new Vec2(0f, -(Arenas.PitHalf + 0.1f));
             Simulation.Step(s, InputCmd.Idle, InputCmd.Idle);
             Assert.That(s.Robots[0].Fell, Is.False);
             Assert.That(Arenas.OverOpenPit(Arenas.Cage, s.FightTime, new Vec2(0.3f, 0f)), Is.True);
+            Assert.That(Arenas.OverOpenPit(Arenas.Cage, s.FightTime, new Vec2(2f, -2f)), Is.True, "the hole is square: its corners are open too");
             Assert.That(Arenas.OverOpenPit(Arenas.Cage, 10f, new Vec2(0.3f, 0f)), Is.False);
             Assert.That(Arenas.OverOpenPit(Arenas.Substation, 100f, new Vec2(0.3f, 0f)), Is.False);
+        }
+
+        [Test]
+        public void Duels_start_on_the_painted_pads_and_training_on_the_dummys_posts()
+        {
+            var a = TestMatches.Loadout("brawler_bolt", WeaponType.SledgeHammer);
+            foreach (var arena in Arenas.All)
+            {
+                var s = Simulation.CreateMatch(arena, a, a, 1);
+                var (me, foe) = (s.Robots[0], s.Robots[1]);
+                Assert.That(Vec2.Distance(me.Pos, arena.Pad ?? arena.Post), Is.LessThan(0.01f), arena.Name);
+                Assert.That(Vec2.Distance(foe.Pos, -me.Pos), Is.LessThan(0.01f), arena.Name);
+                foreach (var r in s.Robots)
+                {
+                    Assert.That(Vec2.Dot(Vec2.FromHeading(r.Heading), (-r.Pos).Normalized), Is.GreaterThan(0.999f), "it faces the other: " + arena.Name);
+                    Assert.That(Vec2.Distance(r.Home, r.Pos), Is.LessThan(0.01f));
+                    Assert.That(arena.EdgeDistance(r.Pos) + r.Radius, Is.LessThan(arena.HalfSize), "clear of the wall: " + arena.Name);
+                    foreach (var h in arena.Hazards)
+                        if (h.Shape != HazardShape.EdgeBand) Assert.That(h.Contains(r.Pos, r.Radius, arena), Is.False, arena.Name + ": " + h.Id);
+                }
+                var storm = IronClash.Core.Matchmaking.DailyChallenge.Storm(arena);
+                Assert.That(Vec2.Distance(storm.StartOf(0), arena.StartOf(0)), Is.LessThan(0.01f), "a hazard storm keeps the pads");
+                var t = Simulation.CreateTraining(arena, a, a, 1);
+                Assert.That(t.Training);
+                Assert.That(Vec2.Distance(t.Robots[1].Home, new Vec2(0f, 6f)), Is.LessThan(0.01f), "the dodge courses are laid out round the dummy here");
+            }
+            Assert.That(Arenas.ScrapYard.StartOf(0).X, Is.LessThan(0f), "the player's red pad is on the left");
         }
 
         [Test]

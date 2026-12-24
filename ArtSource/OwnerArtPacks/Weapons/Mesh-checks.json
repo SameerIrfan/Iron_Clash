@@ -1,0 +1,818 @@
+{
+  "AN-01": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Flamethrower - front shield",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 2768,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 18519,
+      "lowZ": -0.0023
+    }
+  },
+  "AN-02": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Flamethrower - rear outlet",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 3252,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 19003,
+      "lowZ": -0.0023
+    }
+  },
+  "AN-03": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Spinning blade",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 4,
+      "triangles": 6500,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 11,
+      "triangles": 22251,
+      "lowZ": -0.0023
+    }
+  },
+  "AN-05": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Electric shockers",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 2764,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 18515,
+      "lowZ": -0.0023
+    }
+  },
+  "AN-06": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Front shield",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 2872,
+      "lowZ": 0.0146
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 18623,
+      "lowZ": -0.0023
+    }
+  },
+  "AN-07": {
+    "source": "Anvil.blend",
+    "chassis": "Anvil",
+    "name": "Wrap armour",
+    "pairScenes": 14,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 7624,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 23375,
+      "lowZ": -0.0023
+    }
+  },
+  "BO-01": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Spinning blade",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 4888,
+      "lowZ": 0.0655
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 21264,
+      "lowZ": -0.0025
+    }
+  },
+  "BO-02": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Chainsaw",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 9600,
+      "lowZ": 0.528
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 25976,
+      "lowZ": -0.0025
+    }
+  },
+  "BO-03": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Flamethrower",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.515
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 18016,
+      "lowZ": -0.0025
+    }
+  },
+  "BO-04": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Hammer",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 1612,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 17988,
+      "lowZ": -0.0025
+    }
+  },
+  "BO-05": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Front shield",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1504,
+      "lowZ": 0.005
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17880,
+      "lowZ": -0.0025
+    }
+  },
+  "BO-06": {
+    "source": "Bolt.blend",
+    "chassis": "Bolt",
+    "name": "Wrap armour",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 5956,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 22332,
+      "lowZ": -0.0025
+    }
+  },
+  "BU-01": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Spinning blade",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 4888,
+      "lowZ": 0.0315
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 20873,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-02": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Chainsaw",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 12624,
+      "lowZ": 0.616
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 28609,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-03": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Electric shockers",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1032,
+      "lowZ": 0.011
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17017,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-04": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Flamethrower",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1100,
+      "lowZ": 0.585
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17085,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-05": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Hammer",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 1612,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 17597,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-06": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Front shield",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 960,
+      "lowZ": 0.0174
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 16945,
+      "lowZ": -0.0027
+    }
+  },
+  "BU-07": {
+    "source": "Bulwark.blend",
+    "chassis": "Bulwark",
+    "name": "Wrap armour",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 6012,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 21997,
+      "lowZ": -0.0027
+    }
+  },
+  "DA-01": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Spinning blade",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 4888,
+      "lowZ": 0.0918
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 20888,
+      "lowZ": -0.0017
+    }
+  },
+  "DA-02": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Chainsaw",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 8592,
+      "lowZ": 0.0583
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 24592,
+      "lowZ": -0.0017
+    }
+  },
+  "DA-03": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Electric shockers",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1088,
+      "lowZ": 0.0899
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17088,
+      "lowZ": -0.0017
+    }
+  },
+  "DA-04": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Flamethrower",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1100,
+      "lowZ": 0.3064
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17100,
+      "lowZ": -0.0017
+    }
+  },
+  "DA-05": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Front shield",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 136,
+      "lowZ": 0.0122
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 16136,
+      "lowZ": -0.0017
+    }
+  },
+  "DA-06": {
+    "source": "Dart.blend",
+    "chassis": "Dart",
+    "name": "Wrap armour",
+    "pairScenes": 15,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 6012,
+      "lowZ": 0.015
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 22012,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-01": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Spinning blade",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 6792,
+      "lowZ": 0.0892
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 22788,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-02": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Chainsaw",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 14496,
+      "lowZ": 0.0141
+    },
+    "Assembled": {
+      "meshes": 11,
+      "triangles": 30492,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-03": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Electric shockers",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 2064,
+      "lowZ": 0.0455
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 18060,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-04": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Flamethrower",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.4841
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17636,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-05": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Hammer",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 1612,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 17608,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-06": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Front shield",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1568,
+      "lowZ": 0.0173
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17564,
+      "lowZ": -0.0017
+    }
+  },
+  "IC-07": {
+    "source": "IronCrusher.blend",
+    "chassis": "IronCrusher",
+    "name": "Wrap armour",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 6012,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 22008,
+      "lowZ": -0.0017
+    }
+  },
+  "RI-01": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Spinning blade",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 3,
+      "triangles": 10784,
+      "lowZ": 0.1142
+    },
+    "Assembled": {
+      "meshes": 11,
+      "triangles": 26773,
+      "lowZ": -0.002
+    }
+  },
+  "RI-02": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Chainsaw",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 10104,
+      "lowZ": 0.612
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 26093,
+      "lowZ": -0.002
+    }
+  },
+  "RI-03": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Electric shockers",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1152,
+      "lowZ": 0.0325
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17141,
+      "lowZ": -0.002
+    }
+  },
+  "RI-04": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Flamethrower",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.5382
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17629,
+      "lowZ": -0.002
+    }
+  },
+  "RI-05": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Hammer",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 1612,
+      "lowZ": 0.0175
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 17601,
+      "lowZ": -0.002
+    }
+  },
+  "RI-06": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Front shield",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 896,
+      "lowZ": 0.051
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 16885,
+      "lowZ": -0.002
+    }
+  },
+  "RI-07": {
+    "source": "Riveter.blend",
+    "chassis": "Riveter",
+    "name": "Wrap armour",
+    "pairScenes": 21,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 6012,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 22001,
+      "lowZ": -0.002
+    }
+  },
+  "RR-01": {
+    "source": "RoboRage.blend",
+    "chassis": "RoboRage",
+    "name": "Electric shockers",
+    "pairScenes": 9,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1344,
+      "lowZ": 0.1556
+    },
+    "Assembled": {
+      "meshes": 8,
+      "triangles": 17368,
+      "lowZ": -0.0022
+    }
+  },
+  "RR-02": {
+    "source": "RoboRage.blend",
+    "chassis": "RoboRage",
+    "name": "Flamethrower",
+    "pairScenes": 9,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.1453
+    },
+    "Assembled": {
+      "meshes": 8,
+      "triangles": 17664,
+      "lowZ": -0.0022
+    }
+  },
+  "RR-02B": {
+    "source": "RoboRage.blend",
+    "chassis": "RoboRage",
+    "name": "Flamethrower - Front outlets",
+    "pairScenes": 9,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1808,
+      "lowZ": 0.1865
+    },
+    "Assembled": {
+      "meshes": 8,
+      "triangles": 17832,
+      "lowZ": -0.0022
+    }
+  },
+  "RR-03": {
+    "source": "RoboRage.blend",
+    "chassis": "RoboRage",
+    "name": "Front shield",
+    "pairScenes": 9,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 840,
+      "lowZ": 0.0221
+    },
+    "Assembled": {
+      "meshes": 8,
+      "triangles": 16864,
+      "lowZ": -0.0022
+    }
+  },
+  "RR-04": {
+    "source": "RoboRage.blend",
+    "chassis": "RoboRage",
+    "name": "Wrap armour",
+    "pairScenes": 9,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 4092,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 8,
+      "triangles": 20116,
+      "lowZ": -0.0022
+    }
+  },
+  "YD-01": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Spinning blade",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 5392,
+      "lowZ": 0.0542
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 21392,
+      "lowZ": -0.002
+    }
+  },
+  "YD-02": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Chainsaw",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 2,
+      "triangles": 7752,
+      "lowZ": 0.102
+    },
+    "Assembled": {
+      "meshes": 10,
+      "triangles": 23752,
+      "lowZ": -0.002
+    }
+  },
+  "YD-03": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Electric shockers",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1032,
+      "lowZ": 0.0589
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17032,
+      "lowZ": -0.002
+    }
+  },
+  "YD-04": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Flamethrower",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.3872
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17640,
+      "lowZ": -0.002
+    }
+  },
+  "YD-04B": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Flamethrower - Larger outlets",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1640,
+      "lowZ": 0.4128
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17640,
+      "lowZ": -0.002
+    }
+  },
+  "YD-05": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Front shield",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 1204,
+      "lowZ": 0.0121
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 17204,
+      "lowZ": -0.002
+    }
+  },
+  "YD-06": {
+    "source": "YardDog.blend",
+    "chassis": "YardDog",
+    "name": "Wrap armour",
+    "pairScenes": 20,
+    "FBX": {
+      "meshes": 1,
+      "triangles": 6012,
+      "lowZ": 0.047
+    },
+    "Assembled": {
+      "meshes": 9,
+      "triangles": 22012,
+      "lowZ": -0.002
+    }
+  }
+}

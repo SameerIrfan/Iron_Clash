@@ -58,6 +58,7 @@ namespace IronClash.Core.Analytics
             ["trial_end"] = new[] { "trial", "robot", "score", "medal", "new_medals" },
             ["circuit_stars"] = new[] { "event", "stars", "total" },
             ["circuit_league"] = new[] { "league" },
+            ["ad_end"] = new[] { "place", "result" },
             ["series_end"] = new[] { "mode", "rounds", "won", "lost", "result" },
         };
 

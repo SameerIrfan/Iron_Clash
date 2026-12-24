@@ -3,13 +3,12 @@ Imports the owner's broadcast art pack (ArtSource/OwnerArtPacks/Iron-Clash-Broad
 
   python ArtSource/tools/import_broadcast_pack.py
 
-Copies the battle HUD frames, the health fill and the robot portraits into Assets/_Game/Resources/HUD/Pack,
+Copies the battle HUD frames and the health fill into Assets/_Game/Resources/HUD/Pack,
 and measures each frame so the game can place live text and health exactly inside the frame's dark fields:
   - portrait socket (the transparent octagon), name field and health field of each player frame
   - timer field and round field of the timer frame
 It writes layout.json (pixel rectangles in each PNG, origin top-left) plus three generated sprites per frame:
   socket backdrop (dark octagon behind the portrait), health mask (exact field shape for clipping the fill).
-Our own robot renders (ArtSource/out/Portraits) are copied too, as fallbacks for robots the pack has no portrait of.
 """
 import json
 import os
@@ -21,7 +20,6 @@ from PIL import Image, ImageDraw
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PACK = os.path.join(ROOT, "ArtSource", "OwnerArtPacks", "Iron-Clash-Broadcast-Art-Pack", "Iron Clash Broadcast", "in-game", "broadcast-hud")
 OUT = os.path.join(ROOT, "IronClash", "Assets", "_Game", "Resources", "HUD", "Pack")
-OWN = os.path.join(ROOT, "ArtSource", "out", "Portraits")
 
 # Seed points inside each region, in the red frame's pixels (the blue frame is its mirror image).
 RED_SEEDS = {"socket": (137, 108), "name": (400, 120), "health": (850, 122)}
@@ -97,18 +95,7 @@ def main():
     fill.save(os.path.join(OUT, "HealthFill_red.png"))
     fill.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(OUT, "HealthFill_blue.png"))
 
-    # Portraits come from the expansion pack (import_expansion_pack.py: every robot in both corner colours).
-    # Our own renders stay as fallbacks for any robot without one.
-    if os.path.isdir(OWN):
-        for f in os.listdir(OWN):
-            if f.endswith(".png"):
-                # crop to the robot (found by brightness against the dark studio), square with a small margin
-                im = Image.open(os.path.join(OWN, f)).convert("RGBA")
-                bb = im.convert("L").point(lambda v: 255 if v > 34 else 0).getbbox() or (0, 0, im.width, im.height)
-                cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
-                half = max(bb[2] - bb[0], bb[3] - bb[1]) * 0.5 * 1.04
-                box = [int(cx - half), int(cy - half), int(cx + half), int(cy + half)]
-                im.crop(box).resize((384, 384), Image.LANCZOS).save(os.path.join(OUT, f"Render_{f}"))
+    # Portraits are taken in the game (make_robot_pictures.py: every robot in both corner colours).
 
     with open(os.path.join(OUT, "layout.json"), "w", encoding="utf-8") as fh:
         json.dump(layout, fh, indent=1)

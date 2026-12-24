@@ -1,0 +1,150 @@
+﻿IRON CLASH   /   EDITABLE_ROBOTS
+Attachment and removal list for the original Blue and Red Blender files
+
+WHAT TO HIDE
+
+For the 51 individual fittings, leave every original part in place except for
+Bolt BO-05. The longer Anvil hammer is an optional, separate replacement.
+Hide the named group AND its mesh children in the viewport and render.
+Keep the originals in the file so you can restore them. Never delete the root.
+
+BOLT   /   BO-05 FRONT SHIELD ONLY
+The shield includes two flush contact pads. Hide the two projecting prong
+groups below to prevent their tips passing through the shield. This applies
+to any Pair collection containing BO-05 as well. Restore them for every
+other Bolt setup, including the rear blade.
+
+Bolt > Arc_-1
+    Arc_-1 • Black
+    Arc_-1 • Plasma
+    Arc_-1 • Rim
+
+Bolt > Arc_1
+    Arc_1 • Black
+    Arc_1 • Plasma
+    Arc_1 • Rim
+
+ANVIL   /   OPTIONAL LONG HAMMER
+If you want the stock hammer, append only the desired fitting or pair.
+If you want the longer hammer shown in the approved pictures, also append
+exactly one Hammer collection and hide this original group with its children.
+
+Anvil > Upper arm
+    Upper arm • Iron
+    Upper arm • Iron.001
+    Upper arm • Rim
+    Upper arm • Stripe
+    Upper arm • Stripe.001
+    Upper arm • Stripe.002
+    Upper arm • Stripe.003
+    Upper arm • Stripe.004
+    Upper arm • Stripe.005
+
+Keep Upper links -1 and Upper links 1 as the original hinge supports.
+Use Hammer C for AN-03, including any pair containing AN-03.
+Otherwise use Hammer B for AN-05, including pairs containing AN-05.
+Use Hammer A for all other Anvil loadouts. The hammer replaces the original
+arm and is separate from the two add-on slots. AN-04 was excluded by request.
+
+ALL OTHER ROBOTS
+Bulwark, Dart, Ironcrusher, Riveter, Roborage and Yarddog keep every original
+part. The guards, rails, contacts and skins fit over existing bodywork.
+Keep Roborage > Front disc and both guards. Keep Yarddog's two original forks.
+
+HOW TO FIT
+
+1. Open your original .blend in Editable_Robots. Save a working copy.
+2. Select File > Append and open the matching robot and colour in this pack.
+   Open Collection and select one ID, or select ONE Pair collection for two
+   add-ons. The pair already includes both parts at their fitted positions.
+   Do not append two loose singles on top of each other. Do not append Scene.
+3. Leave the imported transforms as supplied. Disable any option to place at
+   the 3D cursor or instance collections. The fit uses the original scene
+   coordinates and scale. If the robot was moved, fit it in the original
+   pose first. No manual rescaling is needed.
+4. Apply only the hide instructions above. In Object Mode select the top
+   empty of the appended fitting or pair, then Shift-select the original
+   robot root last and use Ctrl+P > Object (Keep Transform). Do the same
+   for the separate Anvil hammer if fitted. Keep the child pivots intact.
+5. When swapping, unlink the previous appended collection and restore hidden
+   original parts as appropriate. Save a new copy before exporting.
+
+FIT NOTES
+
+These files contain only attachments, mounting empties and their materials.
+The previous assembled exports used scaled, joined game meshes. This pack
+uses your editable files' original coordinates and retains mesh separation.
+The RoboRage shield opening was widened slightly to clear the original axle.
+Static checks cover the original rest pose. Fixed mount surfaces overlap
+body panels by design. Check moving parts through their travel if animating.
+There are no animation clips, physics components or gameplay scripts.
+
+INDIVIDUAL FITTINGS   /   BOTH COLOURS
+
+Anvil   /   367 original meshes
+  AN-01   Flamethrower - front shield         Keep all
+  AN-02   Flamethrower - rear outlet          Keep all
+  AN-03   Spinning blade                      Keep all
+  AN-05   Electric shockers                   Keep all
+  AN-06   Front shield                        Keep all
+  AN-07   Wrap armour                         Keep all
+
+Bolt   /   297 original meshes
+  BO-01   Spinning blade                      Keep all
+  BO-02   Chainsaw                            Keep all
+  BO-03   Flamethrower                        Keep all
+  BO-04   Hammer                              Keep all
+  BO-05   Front shield                        Hide Arc_-1 and Arc_1
+  BO-06   Wrap armour                         Keep all
+
+Bulwark   /   350 original meshes
+  BU-01   Spinning blade                      Keep all
+  BU-02   Chainsaw                            Keep all
+  BU-03   Electric shockers                   Keep all
+  BU-04   Flamethrower                        Keep all
+  BU-05   Hammer                              Keep all
+  BU-06   Front shield                        Keep all
+  BU-07   Wrap armour                         Keep all
+
+Dart   /   178 original meshes
+  DA-01   Spinning blade                      Keep all
+  DA-02   Chainsaw                            Keep all
+  DA-03   Electric shockers                   Keep all
+  DA-04   Flamethrower                        Keep all
+  DA-05   Front shield                        Keep all
+  DA-06   Wrap armour                         Keep all
+
+Ironcrusher   /   299 original meshes
+  IC-01   Spinning blade                      Keep all
+  IC-02   Chainsaw                            Keep all
+  IC-03   Electric shockers                   Keep all
+  IC-04   Flamethrower                        Keep all
+  IC-05   Hammer                              Keep all
+  IC-06   Front shield                        Keep all
+  IC-07   Wrap armour                         Keep all
+
+Riveter   /   371 original meshes
+  RI-01   Spinning blade                      Keep all
+  RI-02   Chainsaw                            Keep all
+  RI-03   Electric shockers                   Keep all
+  RI-04   Flamethrower                        Keep all
+  RI-05   Hammer                              Keep all
+  RI-06   Front shield                        Keep all
+  RI-07   Wrap armour                         Keep all
+
+Roborage   /   292 original meshes
+  RR-01   Electric shockers                   Keep all
+  RR-02   Flamethrower                        Keep all
+  RR-02B  Flamethrower - Front outlets        Keep all
+  RR-03   Front shield                        Keep all
+  RR-04   Wrap armour                         Keep all
+
+Yarddog   /   342 original meshes
+  YD-01   Spinning blade                      Keep all
+  YD-02   Chainsaw                            Keep all
+  YD-03   Electric shockers                   Keep all
+  YD-04   Flamethrower                        Keep all
+  YD-04B  Flamethrower - Larger outlets       Keep all
+  YD-05   Front shield                        Keep all
+  YD-06   Wrap armour                         Keep all
+

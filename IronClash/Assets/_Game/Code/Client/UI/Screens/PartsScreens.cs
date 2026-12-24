@@ -159,6 +159,9 @@ namespace IronClash.Client.UI.Screens
 
         public PartsScreen(RobotInstance robot) { _robot = robot; }
 
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
+
         public override void Build()
         {
             Hub.Clear(Root);
@@ -250,6 +253,9 @@ namespace IronClash.Client.UI.Screens
         float _tick;
         long _period;
         GameObject _modal;
+
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
 
         public override void Build()
         {
@@ -351,6 +357,9 @@ namespace IronClash.Client.UI.Screens
 
         /// <summary>The tab to open on next time (0 new, 1 used, 2 sell, 3 my listings).</summary>
         public static void ShowTab(int tab) { _tab = tab; _filter = 0; }
+
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
 
         public override void Build()
         {

@@ -256,8 +256,8 @@ namespace IronClash.Core.Matchmaking
             if (s.BestRounds < 0 || s.BestRounds > Rounds) { s.BestRounds = Math.Clamp(s.BestRounds, 0, Rounds); wrong++; }
             if (s.AllTimeRounds < s.BestRounds || s.AllTimeRounds > Rounds) { s.AllTimeRounds = Math.Clamp(Math.Max(s.AllTimeRounds, s.BestRounds), 0, Rounds); wrong++; }
             if (s.Score < 0) { s.Score = 0; wrong++; }
+            if (s.BestScore < 0) { s.BestScore = 0; wrong++; } // first: the start's best is clamped to it
             if (s.BestAtStart < 0 || s.BestAtStart > s.BestScore) { s.BestAtStart = Math.Clamp(s.BestAtStart, 0, s.BestScore); wrong++; }
-            if (s.BestScore < 0) { s.BestScore = 0; wrong++; }
             if (s.AllTimeScore < s.BestScore) { s.AllTimeScore = s.BestScore; wrong++; }
             if (s.Runs < 0) { s.Runs = 0; wrong++; }
             if (s.Clears < 0 || s.Clears > s.Runs) { s.Clears = Math.Clamp(s.Clears, 0, s.Runs); wrong++; }

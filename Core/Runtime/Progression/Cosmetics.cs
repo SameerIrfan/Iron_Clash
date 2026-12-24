@@ -102,8 +102,9 @@ namespace IronClash.Core.Progression
                 PoseId = Poses[next(Poses.Length)],
             };
             for (int i = 0; i < StickerSlots; i++) c.DecalIds[i] = next(2) == 0 ? "" : Stickers[next(Stickers.Length)];
-            // Some bots show off flair too, so players see what can be earned
-            if (next(3) == 0) c.GlowId = Flair.Glows[1 + next(Flair.Glows.Length - 1)].Id;
+            // Some bots show off flair too, so players see what can be earned. Never an underglow: round a rival it reads as a
+            // power-up. (The dice are still thrown, so every bot keeps the rest of its look.)
+            if (next(3) == 0) next(Flair.Glows.Length - 1);
             if (next(3) == 0) c.TrailId = Flair.Trails[1 + next(Flair.Trails.Length - 1)].Id;
             if (next(3) == 0) c.FlagId = Flair.Flags[1 + next(Flair.Flags.Length - 1)].Id;
             // and every bot has a horn, half of them one that has to be earned

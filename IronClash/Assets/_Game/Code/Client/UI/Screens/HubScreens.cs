@@ -91,13 +91,16 @@ namespace IronClash.Client.UI.Screens
 
     /// <summary>
     /// Repairs (GDD 7, MVP-Specs section 6): every damaged robot, its repair cost and time, the running repairs with a
-    /// countdown, Special Cash speed-ups and the free starter bay. Rewarded-ad speed-ups arrive with ads (Phase 8).
+    /// countdown, Special Cash and ad speed-ups and the free starter bay.
     /// </summary>
     public sealed class WorkshopScreen : UiScreen
     {
         public override string Background => "Bg_workshop";
         float _refresh, _scroll;
         readonly List<(RobotInstance robot, Text time, Text price)> _running = new List<(RobotInstance, Text, Text)>();
+
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
 
         public override void Build()
         {
@@ -190,8 +193,12 @@ namespace IronClash.Client.UI.Screens
                 price.resizeTextMaxSize = price.fontSize;
                 UiKit.Img("Cash", b.GetComponent<RectTransform>(), "Currency_special-cash", new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(40f, 40f)).preserveAspect = true;
                 _running.Add((r, t, price));
-                var ad = UiKit.MakeButton("Ad", p, "workshop.watch_ad", null, new Vector2(1f, 0f), new Vector2(-360f, 16f), new Vector2(260f, 76f));
-                UiKit.SetEnabled(ad, false);
+                if (left >= AdRules.ShortestRepair)
+                {
+                    int cut = Repair.AdSpeedUpSeconds(job.DurationSeconds);
+                    AdButton.Make(p, AdPrize.Repair, () => cut >= LocalPlayer.RepairOf(r)?.RemainingSeconds(LocalPlayer.Now) ? L.T("workshop.ad_finish") : L.T("workshop.ad_cut", cut / 60),
+                        () => WatchAd(r), new Vector2(1f, 0f), new Vector2(-352f, 16f), new Vector2(320f, 76f));
+                }
             }
         }
 
@@ -205,6 +212,12 @@ namespace IronClash.Client.UI.Screens
             Router.Toast(L.T("workshop.result." + result.ToString().ToLowerInvariant()));
             Build();
         }
+
+        void WatchAd(RobotInstance r) => Ads.Watch(AdPrize.Repair, () =>
+        {
+            int cut = LocalPlayer.AdRepair(r);
+            return cut == 0 ? null : LocalPlayer.InRepair(r) ? L.T("workshop.ad_cut_done", cut / 60) : L.T("workshop.repaired", r.Def.Name);
+        }, () => { if (Router.Current == this) Build(); });
 
         void SpeedUp(RobotInstance r)
         {
@@ -240,6 +253,9 @@ namespace IronClash.Client.UI.Screens
         /// <summary>The tab to open on next time (0 robots, 1 parts, 2 add-ons, 3 materials).</summary>
         public static void ShowTab(int tab) => _tab = tab;
 
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
+
         public override void Build()
         {
             Hub.Clear(Root);
@@ -256,11 +272,13 @@ namespace IronClash.Client.UI.Screens
         void Room()
         {
             int used = LocalPlayer.InventoryUsed, cap = LocalPlayer.InventoryCapacity;
-            var t = Hub.Small(Root, L.T("inventory.room", used, cap), 24, TopRight, new Vector2(-396f, -200f), new Vector2(240f, 40f), used >= cap ? new Color(1f, 0.45f, 0.38f) : UiKit.TextColour, TextAnchor.MiddleRight);
+            // On its own plate, clear of the button and of whatever the background shows behind it
+            var plate = UiKit.Img("RoomPlate", Root, "Slice_tab", TopRight, new Vector2(-394f, -196f), new Vector2(264f, 76f)).rectTransform;
+            var t = Hub.Small(plate, L.T("inventory.room", used, cap), 24, new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(240f, 34f), used >= cap ? new Color(1f, 0.45f, 0.38f) : UiKit.TextColour, TextAnchor.MiddleCenter);
             t.fontStyle = FontStyle.Bold;
-            var bar = UiKit.Img("RoomBar", Root, null, TopRight, new Vector2(-396f, -248f), new Vector2(230f, 16f));
+            var bar = UiKit.Img("RoomBar", plate, null, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(228f, 12f));
             bar.color = new Color(0.12f, 0.13f, 0.15f);
-            var fill = UiKit.Img("Fill", bar.rectTransform, null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(230f * Mathf.Clamp01((float)used / cap), 16f));
+            var fill = UiKit.Img("Fill", bar.rectTransform, null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(228f * Mathf.Clamp01((float)used / cap), 12f));
             fill.rectTransform.pivot = new Vector2(0f, 0.5f);
             fill.color = used >= cap ? new Color(1f, 0.45f, 0.38f) : used >= cap * 0.85f ? UiKit.Hazard : new Color(0.55f, 0.85f, 0.45f);
             long cost = InventoryLimit.UpgradeCost(LocalPlayer.Data.InventoryUpgrades);
@@ -343,7 +361,7 @@ namespace IronClash.Client.UI.Screens
                 if (d.Kind == AddOnKind.Weapon && Art.TraitIcon(d.Weapon) != null)
                     UiKit.Img("Trait", card, Art.TraitIcon(d.Weapon), TopRight, new Vector2(-10f, -10f), new Vector2(56f, 56f)).preserveAspect = true;
                 Hub.Small(card, d.Name, 24, new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(270f, 36f), UiKit.TextColour).fontStyle = FontStyle.Bold;
-                Hub.Small(card, L.T("inventory.owned", g.Count(), Art.TierName(d.Tier)), 20, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(270f, 30f), UiKit.Muted);
+                Hub.Small(card, L.T(d.Tier >= Tier.Mythic ? "inventory.owned_max" : "inventory.owned", g.Count(), Art.TierName(d.Tier)), 20, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(270f, 30f), UiKit.Muted);
             }
         }
 
@@ -377,53 +395,129 @@ namespace IronClash.Client.UI.Screens
     public sealed class CraftingScreen : UiScreen
     {
         public override string Background => "Bg_workshop";
-        static string _selected;
+        const Tier Top = Tier.Mythic;
+        string _selected;
         float _scroll;
+
+        /// <summary>One kind of add-on at one tier: the copies that are not fitted to a robot, and what can be done with them.</summary>
+        sealed class Stack
+        {
+            public AddOnDef Def;
+            public List<AddOnInstance> Free;
+            public bool Max => Def.Tier >= Top;
+            public bool Ready => !Max && Free.Count >= 2;
+            /// <summary>Ready to fuse first, then what still needs a copy, then what is finished.</summary>
+            public int Order => Ready ? 0 : Max ? 2 : 1;
+        }
+
+        /// <summary>Back from the screen above it: what was bought there may have made a pair, which is then the one shown.</summary>
+        public override void OnShown()
+        {
+            if (!Stacks().Any(x => x.Def.Id == _selected && x.Ready)) _selected = null;
+            Build();
+        }
+
+        /// <summary>Opens an add-on's recipe (for autoplay's screen tour).</summary>
+        public void ShowItem(string defId) { _selected = defId; Build(); }
+
+        static List<Stack> Stacks()
+        {
+            var data = LocalPlayer.Data;
+            return data.AddOns.GroupBy(a => a.DefId)
+                .Select(g => new Stack { Def = GameData.AddOnById(g.Key), Free = g.Where(a => !data.Robots.Any(r => r.AddOnIds != null && r.AddOnIds.Contains(a.InstanceId))).ToList() })
+                .OrderBy(x => x.Order).ThenBy(x => x.Def.Name).ThenBy(x => x.Def.Tier).ToList();
+        }
 
         public override void Build()
         {
             Hub.Clear(Root);
             Hub.Title(Root, "nav.crafting");
-            var data = LocalPlayer.Data;
-            // Stacks of identical items with at least two copies that are not fitted
-            var fusable = data.AddOns.GroupBy(a => a.DefId)
-                .Select(g => (def: g.Key, free: g.Where(a => !data.Robots.Any(r => r.AddOnIds != null && r.AddOnIds.Contains(a.InstanceId))).ToList()))
-                .Where(x => x.free.Count >= 2 && GameData.AddOnById(x.def).Tier < Tier.Mythic).ToList();
-            if (fusable.Count == 0)
+            // Everything owned is listed, so that what is finished (the highest tier) can be seen to be
+            var stacks = Stacks();
+            if (stacks.Count == 0)
             {
                 var p = UiKit.Panel("Empty", Root, Centre, new Vector2(0f, -40f), new Vector2(1100f, 360f)).rectTransform;
                 UiKit.Label("Text", p, "crafting.none", 30, TextAnchor.MiddleCenter, Centre, new Vector2(0f, 40f), new Vector2(1000f, 200f));
                 UiKit.MakeButton("Shop", p, "nav.shop", () => Router.Push(new ShopScreen()), new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(320f, 90f), "Icon_shop");
                 return;
             }
-            if (_selected == null || !fusable.Any(f => f.def == _selected)) _selected = fusable[0].def;
-            var list = UiKit.Scroll("List", Root, 50f, 200f, 600f, 10f, fusable.Count * 104f + 10f, _scroll, y => _scroll = y);
-            for (int i = 0; i < fusable.Count; i++)
+            var pick = stacks.FirstOrDefault(x => x.Def.Id == _selected) ?? stacks[0];
+            _selected = pick.Def.Id;
+            var list = UiKit.Scroll("List", Root, 50f, 200f, 600f, 10f, stacks.Count * 112f + 10f, _scroll, y => _scroll = y);
+            for (int i = 0; i < stacks.Count; i++)
             {
-                var f = fusable[i];
-                var d = GameData.AddOnById(f.def);
-                var card = Hub.Card(list, "F" + i, TopLeft, new Vector2(10f, -10f - i * 104f), new Vector2(560f, 96f), f.def == _selected, () => { _selected = f.def; Build(); }).rectTransform;
-                UiKit.Img("Tier", card, Art.Rarity(d.Tier), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(70f, 70f));
-                Hub.Small(card, L.T("crafting.stack", d.Name, f.free.Count), 26, new Vector2(0f, 0.5f), new Vector2(100f, 0f), new Vector2(440f, 80f), UiKit.TextColour, TextAnchor.MiddleLeft);
+                var x = stacks[i];
+                var card = Hub.Card(list, "F" + i, TopLeft, new Vector2(10f, -10f - i * 112f), new Vector2(560f, 104f), x == pick, () => { _selected = x.Def.Id; Build(); }).rectTransform;
+                UiKit.Img("Tier", card, Art.Rarity(x.Def.Tier), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(70f, 70f));
+                Hub.Small(card, x.Def.Name, 26, TopLeft, new Vector2(106f, -14f), new Vector2(430f, 38f), UiKit.TextColour, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+                string state = x.Max ? L.T("crafting.state_max") : x.Ready ? L.T("crafting.state_ready", x.Free.Count) : L.T("crafting.state_need", 2 - x.Free.Count);
+                Hub.Small(card, Art.TierName(x.Def.Tier) + "  ·  " + state, 22, TopLeft, new Vector2(106f, -54f), new Vector2(430f, 34f), x.Max ? MaxColour : x.Ready ? UiKit.Hazard : UiKit.Muted, TextAnchor.MiddleLeft);
             }
 
-            var pick = fusable.First(f => f.def == _selected);
-            var from = GameData.AddOnById(pick.def);
-            var to = GameData.AddOnById(Fusion.ResultId(pick.def));
+            var from = pick.Def;
+            var panel = UiKit.Panel("Recipe", Root, TopRight, new Vector2(-60f, -200f), new Vector2(1120f, 850f)).rectTransform;
+            Ladder(panel, from.Tier);
+            if (pick.Max)
+            {
+                Item(panel, from, new Vector2(50f, -290f), 1);
+                Hub.Small(panel, L.T("crafting.max_title"), 40, TopLeft, new Vector2(450f, -300f), new Vector2(620f, 60f), MaxColour, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
+                Hub.Small(panel, L.T("crafting.max_text", from.Name, Art.TierName(Top)), 28, TopLeft, new Vector2(450f, -370f), new Vector2(620f, 120f), UiKit.TextColour, TextAnchor.UpperLeft);
+                Hub.Small(panel, from.Kind == AddOnKind.Weapon ? L.T("crafting.max_weapon", from.Weapon.Damage.ToString("0")) : L.T("crafting.max_shield", from.Shield.Health.ToString("N0")),
+                    26, TopLeft, new Vector2(450f, -520f), new Vector2(620f, 50f), UiKit.Hazard, TextAnchor.MiddleLeft);
+                return;
+            }
+            var to = GameData.AddOnById(Fusion.ResultId(from.Id));
             var cost = Fusion.Cost(from.Tier);
-            var panel = UiKit.Panel("Recipe", Root, TopRight, new Vector2(-60f, -210f), new Vector2(1120f, 700f)).rectTransform;
-            Hub.Small(panel, L.T("crafting.in"), 26, TopLeft, new Vector2(50f, -40f), new Vector2(500f, 40f), UiKit.Muted, TextAnchor.MiddleLeft);
-            Item(panel, from, new Vector2(50f, -90f), 2);
-            Hub.Small(panel, "→", 120, TopLeft, new Vector2(430f, -150f), new Vector2(200f, 160f), UiKit.Hazard);
-            Hub.Small(panel, L.T("crafting.out"), 26, TopLeft, new Vector2(660f, -40f), new Vector2(400f, 40f), UiKit.Muted, TextAnchor.MiddleLeft);
-            Item(panel, to, new Vector2(660f, -90f), 1);
-            string costLine = string.Join("   ", cost.Select(c => $"{c.Value:N0} {Hub.CurrencyName(c.Key)}"));
-            Hub.Small(panel, L.T("crafting.cost", costLine), 28, TopLeft, new Vector2(50f, -430f), new Vector2(1020f, 50f), UiKit.TextColour, TextAnchor.MiddleLeft);
+            Hub.Small(panel, L.T("crafting.in"), 26, TopLeft, new Vector2(50f, -222f), new Vector2(500f, 40f), UiKit.Muted, TextAnchor.MiddleLeft);
+            Item(panel, from, new Vector2(50f, -266f), 2);
+            Hub.Small(panel, "→", 120, TopLeft, new Vector2(460f, -330f), new Vector2(200f, 160f), UiKit.Hazard);
+            Hub.Small(panel, L.T("crafting.out"), 26, TopLeft, new Vector2(710f, -222f), new Vector2(360f, 40f), UiKit.Muted, TextAnchor.MiddleLeft);
+            Item(panel, to, new Vector2(710f, -266f), 1);
+            string costLine = string.Join("   ", cost.Select(c => $"{c.Value:N0} {Hub.CurrencyName(c.Key, c.Value)}"));
+            Hub.Small(panel, L.T("crafting.cost", costLine), 28, TopLeft, new Vector2(50f, -586f), new Vector2(1020f, 44f), UiKit.TextColour, TextAnchor.MiddleLeft);
             string gain = from.Kind == AddOnKind.Weapon
                 ? L.T("crafting.gain_weapon", from.Weapon.Damage.ToString("0"), to.Weapon.Damage.ToString("0"))
                 : L.T("crafting.gain_shield", from.Shield.Health.ToString("N0"), to.Shield.Health.ToString("N0"));
-            Hub.Small(panel, gain, 26, TopLeft, new Vector2(50f, -480f), new Vector2(1020f, 50f), UiKit.Hazard, TextAnchor.MiddleLeft);
-            UiKit.MakeButton("Fuse", panel, "crafting.fuse", () => Confirm(pick.free[0], pick.free[1], from, to), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(460f, 110f), "Icon_upgrade", primary: true);
+            Hub.Small(panel, gain, 26, TopLeft, new Vector2(50f, -632f), new Vector2(1020f, 44f), UiKit.Hazard, TextAnchor.MiddleLeft);
+            if (pick.Ready)
+            {
+                UiKit.MakeButton("Fuse", panel, "crafting.fuse", () => Confirm(pick.Free[0], pick.Free[1], from, to), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(460f, 110f), "Icon_upgrade", primary: true);
+                return;
+            }
+            // One copy short: say what is missing, and where the first tier is sold
+            var need = Hub.Small(panel, L.T("crafting.need", Art.TierName(from.Tier), from.Name, pick.Free.Count), 26, new Vector2(0f, 0f), new Vector2(50f, 36f), new Vector2(660f, 110f), UiKit.Muted, TextAnchor.MiddleLeft);
+            need.horizontalOverflow = HorizontalWrapMode.Wrap;
+            UiKit.MakeButton("Shop", panel, "nav.shop", () => Router.Push(new ShopScreen()), new Vector2(1f, 0f), new Vector2(-50f, 42f), new Vector2(320f, 96f), "Icon_shop");
+        }
+
+        static readonly Color MaxColour = new Color(1f, 0.45f, 0.72f); // the Mythic badge's pink
+
+        /// <summary>Every tier from the lowest to the highest: where this add-on is, where the next fusion takes it, and which is the last.</summary>
+        static void Ladder(RectTransform panel, Tier at)
+        {
+            Hub.Small(panel, L.T("crafting.ladder"), 24, TopLeft, new Vector2(50f, -26f), new Vector2(1020f, 34f), UiKit.Muted, TextAnchor.MiddleLeft);
+            int count = (int)Top + 1;
+            const float step = 172f, left = 44f;
+            for (int i = 0; i < count; i++)
+            {
+                var t = (Tier)i;
+                bool here = t == at, next = i == (int)at + 1;
+                var box = UiKit.Rect("Tier" + i, panel, TopLeft, new Vector2(left + i * step, -62f), new Vector2(step, 146f));
+                if (here)
+                {
+                    var plate = UiKit.Img("Here", box, "Slice_tab-selected", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(128f, 152f));
+                    plate.raycastTarget = false;
+                }
+                var badge = UiKit.Img("Badge", box, Art.Rarity(t), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(66f, 66f));
+                bool ahead = i > (int)at + 1;
+                if (ahead) badge.color = new Color(1f, 1f, 1f, 0.5f);
+                Hub.Small(box, Art.TierName(t), 22, new Vector2(0.5f, 1f), new Vector2(0f, -74f), new Vector2(step, 30f), here ? UiKit.Hazard : ahead ? UiKit.Muted : UiKit.TextColour).fontStyle = FontStyle.Bold;
+                string tag = t == Top ? L.T("crafting.ladder_max") : here ? L.T("crafting.ladder_here") : next ? L.T("crafting.ladder_next") : null;
+                if (tag != null) Hub.Small(box, tag, 20, new Vector2(0.5f, 1f), new Vector2(0f, -102f), new Vector2(step, 28f), t == Top ? MaxColour : here ? UiKit.Hazard : UiKit.TextColour);
+            }
+            // Over the boxes, so that the highlighted one does not cover the arrow leading to it
+            for (int i = 0; i < count - 1; i++)
+                Hub.Small(panel, "→", 34, TopLeft, new Vector2(left + (i + 1) * step - 21f, -82f), new Vector2(42f, 46f), i < (int)at ? UiKit.TextColour : i == (int)at ? UiKit.Hazard : UiKit.Muted);
         }
 
         static void Item(RectTransform parent, AddOnDef d, Vector2 pos, int count)
@@ -441,7 +535,8 @@ namespace IronClash.Client.UI.Screens
             Router.Confirm(L.T("crafting.confirm", from.Name, Art.TierName(from.Tier), Art.TierName(to.Tier)), "crafting.fuse", () =>
             {
                 var made = LocalPlayer.Fuse(a, b, out string reason);
-                Router.Toast(made != null ? L.T("crafting.made", made.Def.Name, Art.TierName(made.Def.Tier)) : reason);
+                Router.Toast(made == null ? reason : L.T(made.Def.Tier >= Top ? "crafting.made_max" : "crafting.made", made.Def.Name, Art.TierName(made.Def.Tier)));
+                if (made != null) _selected = made.DefId; // what was made, with its place on the ladder
                 Build();
             });
         }
@@ -468,7 +563,7 @@ namespace IronClash.Client.UI.Screens
 
         sealed class Offer
         {
-            public string NameKey, Name, Picture;
+            public string Name, Picture;
             public Currency Price;
             public long Cost;
             public Action Give;
@@ -480,6 +575,9 @@ namespace IronClash.Client.UI.Screens
             public string RobotId;
         }
 
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
+
         public override void Build()
         {
             Hub.Clear(Root);
@@ -487,6 +585,7 @@ namespace IronClash.Client.UI.Screens
             Hub.Tabs(Root, TabKeys, _tab, i => { _tab = i; Build(); }, new Vector2(60f, -200f));
             var offers = _tab switch { 0 => Featured(), RobotsTab => RobotOffers(), 2 => AddOnOffers(), 3 => MaterialOffers(), _ => CashOffers() };
             for (int i = 0; i < offers.Count; i++) Card(offers[i], i);
+            if (_tab == 0 && Ads.Available) SuppliesCard(offers.Count);
             if (_tab == 0)
                 Hub.Small(Root, L.T("shop.rotates"), 24, new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1400f, 40f), UiKit.Muted);
             if (_tab == RobotsTab)
@@ -623,6 +722,20 @@ namespace IronClash.Client.UI.Screens
             new Offer { Name = "1,000 " + Hub.CurrencyName(Currency.SpecialCash), Picture = "Currency_special-cash", RealMoney = true },
         };
 
+        /// <summary>The day's supplies, beside the featured offers: free for an ad, and always what the card shows.</summary>
+        void SuppliesCard(int i)
+        {
+            var card = UiKit.Panel("Supplies", Root, TopLeft, new Vector2(60f + (i % 4) * 450f, -310f - (i / 4) * 360f), new Vector2(430f, 340f)).rectTransform;
+            var r = LocalPlayer.NextSupplies;
+            int left = LocalPlayer.AdsLeft(AdPrize.Supplies);
+            UiKit.Img("Pic", card, Hub.CurrencyIcon(r.Currency), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(180f, 160f)).preserveAspect = true;
+            if (left > 0) Hub.Small(card, L.T("shop.supplies_left", left), 22, TopRight, new Vector2(-34f, -22f), new Vector2(120f, 34f), UiKit.Hazard, TextAnchor.MiddleRight).fontStyle = FontStyle.Bold;
+            Hub.Small(card, L.T("shop.supplies", r.Amount, Hub.CurrencyName(r.Currency, r.Amount)), 26, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(410f, 40f), UiKit.TextColour).fontStyle = FontStyle.Bold;
+            AdButton.Make(card, AdPrize.Supplies, () => L.T("shop.supplies_ad"), () => Ads.Watch(AdPrize.Supplies,
+                () => LocalPlayer.AdSupplies(out var got) ? L.T("daily.got", got.Amount, Hub.CurrencyName(got.Currency, got.Amount)) : null,
+                () => { if (Router.Current == this) Build(); }), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(390f, 84f));
+        }
+
         void Card(Offer o, int i)
         {
             var card = UiKit.Panel("Offer" + i, Root, TopLeft, new Vector2(60f + (i % 4) * 450f, -310f - (i / 4) * 360f), new Vector2(430f, 340f)).rectTransform;
@@ -637,7 +750,7 @@ namespace IronClash.Client.UI.Screens
             }
             if (o.Picture != null) UiKit.Img("Pic", card, o.Picture, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(180f, 160f));
             else Hub.Small(card, L.T("garage.kind_shield"), 30, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(400f, 60f), new Color(0.62f, 0.78f, 1f));
-            if (o.Badge != null) Hub.Small(card, o.Badge, 22, TopRight, new Vector2(-16f, -14f), new Vector2(160f, 34f), UiKit.Hazard, TextAnchor.MiddleRight).fontStyle = FontStyle.Bold;
+            if (o.Badge != null) Hub.Small(card, o.Badge, 22, TopRight, new Vector2(-34f, -22f), new Vector2(160f, 34f), UiKit.Hazard, TextAnchor.MiddleRight).fontStyle = FontStyle.Bold;
             Hub.Small(card, o.Name, 26, new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(410f, 40f), UiKit.TextColour).fontStyle = FontStyle.Bold;
             if (o.RealMoney || o.Owned)
             {
@@ -663,7 +776,7 @@ namespace IronClash.Client.UI.Screens
 
     // ------------------------------------------------------------------------------------------ Daily rewards
 
-    /// <summary>The 7-day login calendar and the free daily spin, with its odds shown (GDD 14). Rewarded ads arrive in Phase 8.</summary>
+    /// <summary>The 7-day login calendar and the free daily spin, with its odds shown (GDD 14); more spins for ads.</summary>
     public sealed class DailyRewardsScreen : UiScreen
     {
         public override string Background => "Bg_crew";
@@ -713,8 +826,8 @@ namespace IronClash.Client.UI.Screens
             bool canSpin = DailyRewards.CanSpin(login, now);
             var sb = UiKit.MakeButton("SpinBtn", spin, canSpin ? "daily.spin" : "daily.spin_used", Spin, new Vector2(0f, 0f), new Vector2(40f, 26f), new Vector2(420f, 90f), primary: canSpin);
             if (!canSpin) UiKit.SetEnabled(sb, false);
-            var ad = UiKit.MakeButton("Ad", spin, "daily.extra_spin_ad", null, new Vector2(1f, 0f), new Vector2(-40f, 26f), new Vector2(420f, 90f));
-            UiKit.SetEnabled(ad, false);
+            AdButton.Make(spin, AdPrize.Spin, () => L.T("daily.ad_spin", LocalPlayer.AdsLeft(AdPrize.Spin)), AdSpin, new Vector2(1f, 0f), new Vector2(-40f, 26f), new Vector2(460f, 90f),
+                () => _spinTarget >= 0 ? L.T("daily.spinning") : DailyRewards.CanSpin(LocalPlayer.Data.Login, LocalPlayer.Now) ? L.T("daily.free_first") : null);
             Missions();
         }
 
@@ -818,13 +931,20 @@ namespace IronClash.Client.UI.Screens
 
         void Claim()
         {
-            if (LocalPlayer.ClaimLogin(out var r)) Router.Toast(L.T("daily.got", r.Amount, Hub.CurrencyName(r.Currency)));
+            if (LocalPlayer.ClaimLogin(out var r)) Router.Toast(L.T("daily.got", r.Amount, Hub.CurrencyName(r.Currency, r.Amount)));
             Build();
         }
 
+        /// <summary>The wheel starts once the ad is closed (Tick).</summary>
+        void AdSpin() => Ads.Watch(AdPrize.Spin, () =>
+        {
+            if (LocalPlayer.AdSpin(out int seg)) { _spinTarget = seg; _spinAge = 0f; }
+            return "";
+        }, null);
+
         void Spin()
         {
-            if (!LocalPlayer.FreeSpin(out int seg)) return;
+            if (_spinTarget >= 0 || !LocalPlayer.FreeSpin(out int seg)) return;
             _spinTarget = seg;
             _spinAge = 0f;
         }
@@ -832,7 +952,7 @@ namespace IronClash.Client.UI.Screens
         public override void Tick()
         {
             if (_newIn != null) NewIn();
-            if (_spinTarget < 0 || _segments == null) return;
+            if (_spinTarget < 0 || _segments == null || Ads.Busy) return;
             _spinAge += Time.deltaTime;
             // The highlight steps round, slowing down, for 2.4 s, then stops on the result
             const float duration = 2.4f;
@@ -844,7 +964,7 @@ namespace IronClash.Client.UI.Screens
             if (t >= 1f)
             {
                 var r = DailyRewards.Spin[_spinTarget].reward;
-                Router.Toast(L.T("daily.got", r.Amount, Hub.CurrencyName(r.Currency)));
+                Router.Toast(L.T("daily.got", r.Amount, Hub.CurrencyName(r.Currency, r.Amount)));
                 _spinTarget = -1;
                 Build();
             }
@@ -912,6 +1032,9 @@ namespace IronClash.Client.UI.Screens
     {
         public override string Background => "Bg_crew";
 
+        /// <summary>Back from the screen above it: something may have been bought, sold, fitted or won there.</summary>
+        public override void OnShown() => Build();
+
         public override void Build()
         {
             Hub.Clear(Root);
@@ -975,7 +1098,8 @@ namespace IronClash.Client.UI.Screens
             }
             var links = UiKit.Panel("Links", Root, TopRight, new Vector2(-60f, -750f), new Vector2(940f, 200f)).rectTransform;
             Hub.Small(links, L.T("profile.linked"), 28, TopLeft, new Vector2(40f, -26f), new Vector2(540f, 40f), UiKit.TextColour, TextAnchor.MiddleLeft).fontStyle = FontStyle.Bold;
-            Hub.Small(links, L.T("profile.linked_none"), 24, TopLeft, new Vector2(40f, -80f), new Vector2(540f, 100f), UiKit.Muted, TextAnchor.UpperLeft);
+            string linked = Account.LoggedIn ? L.T("account.logged_in_note", Account.Name) + "\n" + Account.SavedLine : L.T(Account.Available ? "account.guest_note" : "profile.linked_none");
+            Hub.Small(links, linked, 24, TopLeft, new Vector2(40f, -80f), new Vector2(540f, 100f), UiKit.Muted, TextAnchor.UpperLeft);
             // Three ways on: the Collection book (with a marker when a prize waits), rivals, finishing moves
             var book = UiKit.MakeButton("Collection", links, "profile.collection", () => Router.Push(new CollectionScreen()), TopRight, new Vector2(-30f, -12f), new Vector2(330f, 56f), "Icon_trophy");
             if (LocalPlayer.CollectionWaiting > 0)

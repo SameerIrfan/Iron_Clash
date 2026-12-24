@@ -13,7 +13,7 @@ namespace IronClash.Client
 {
     /// <summary>
     /// Unattended run for checks and soak tests. Launch the player with:
-    ///   IronClash.exe -autoplay -shotdir C:\path\to\shots [-matches 3] [-screensshot] [-boss] [-uikitshot] [-wearshot robot_id] [-tiershot] [-paintshot] [-training] [-connect host:port [-joincancel] [-room create:CODE or join:CODE]] [-robot n] [-profile name] [-netlag ms] [-netloss percent] [-touchui] [-pause]
+    ///   IronClash.exe -autoplay -shotdir C:\path\to\shots [-matches 3] [-screensshot] [-boss] [-team] [-weak] [-uikitshot] [-wearshot robot_id] [-fitshot robot_id[-rear][-n]] [-paintshot] [-training] [-connect host:port [-joincancel] [-room create:CODE or join:CODE]] [-robot n] [-profile name] [-netlag ms] [-netloss percent] [-touchui] [-pause]
     /// It uses its own throwaway profile, optionally photographs every menu screen, then plays AI against AI through the
     /// real flow (versus intro, battle, results), saves screenshots at key moments, logs each result and quits.
     /// </summary>
@@ -36,6 +36,7 @@ namespace IronClash.Client
         bool _readied;
         float _readyWait;
         GameObject _kit;
+        bool _fxShots, _lookShots;
         bool _shotFight, _shotLate, _shotFinal, _shotResult, _shotCount, _shotGo, _shotRating, _shotVersus, _shotStats, _shotPose;
         /// <summary>-replay: 0 not yet, 1 watching, 2 done; the fight's end to compare the replay's with; the next photograph.</summary>
         int _replayStage, _replayShots;
@@ -70,6 +71,17 @@ namespace IronClash.Client
         // -boss: pictures of a Boss Brawl (the start, the fight later on), a slam winding up, the Titan enraged
         static readonly (float at, string name)[] BossShots = { (2f, "b1_start"), (30f, "b2_fight"), (70f, "b3_later"), (110f, "b4_late") };
         bool _bossLogged, _shotSlam, _shotRage;
+        // -team: pictures of a Team Brawl: the start and later on, the first robot down on each side, a rescue under way, the player down and got running
+        static readonly (float at, string name)[] TeamShots = { (2f, "t1_start"), (25f, "t2_fight"), (60f, "t3_later"), (100f, "t4_late") };
+        readonly HashSet<string> _teamSeen = new HashSet<string>();
+        bool _teamLogged;
+        float _weakAt;
+
+        /// <summary>A Team Brawl moment, photographed the first time it comes in each match.</summary>
+        void TeamMoment(string name, bool now)
+        {
+            if (now && _teamSeen.Add(name)) Shot(name);
+        }
         /// <summary>Spectating after a rumble knock-out: 0 not yet, then screenshot, next robot, screenshot, (-leaveout) leave.</summary>
         int _specStep;
         float _leftFor;
@@ -160,7 +172,14 @@ namespace IronClash.Client
         /// <summary>-tuning: try these balance numbers (a run without it uses the built-in ones).</summary>
         public static string TuningPath => Requested ? Arg("-tuning", null) : null;
 
-        static string Arg(string name, string fallback)
+        /// <summary>-accounts http://127.0.0.1:port: logs in through the test account service (Tools/login_check.py) in place of
+        /// Unity's, as -facebook id:Name, whom nobody asks.</summary>
+        /// <summary>-ads good (or none, fail, stuck, silent, late): how the stand-in ads behave. No ads without it.</summary>
+        public static string AdsLike => Requested ? Arg("-ads", null) : null;
+        public static string AccountsHost => Requested ? Arg("-accounts", null) : null;
+        public static string FakeFacebook => Arg("-facebook", "test:Sam Rivers");
+
+        internal static string Arg(string name, string fallback)
         {
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, name);
@@ -200,7 +219,11 @@ namespace IronClash.Client
 
             if (Has("-uikitshot")) { _kit = UI.UiKitPreview.Build(); _kitWait = 1.2f; _kitShot = "uikit.png"; }
             else if (Has("-wearshot")) { _kit = WearPreview.Build(Arg("-wearshot", "brawler_bolt")); _kitWait = 1.5f; _kitShot = "wear.png"; }
-            else if (Has("-tiershot")) { _kit = TierPreview.Build(); _kitWait = 1.5f; _kitShot = "tiers.png"; }
+            else if (Has("-fitshot")) { string who = Arg("-fitshot", "brawler_bolt"); _kit = FitPreview.Build(who); _kitWait = 2f; _kitShot = "fit_" + who + ".png"; }
+            else if (Has("-sawshot")) { _kit = SawPreview.Build(Arg("-sawshot", "")); _kitWait = 2f; _kitShot = "saw_0.png"; }
+            else if (Has("-coloursheet")) { string place = Arg("-coloursheet", "garage"); _kit = ColourPreview.Build(place); _kitWait = 2f; _kitShot = $"colours_{place}_red.png"; }
+            else if (Has("-portraits")) { _kit = PortraitShots.Build(_dir); _kitWait = 1f; _kitShot = "portraits_done.png"; }
+            else if (Has("-fxsheet")) { _kit = FxPreview.Build(_dir); _kitWait = float.MaxValue; _kitShot = "fx.png"; }
             else if (Has("-paintshot")) { _kit = PaintPreview.Build(); _kitWait = 1.5f; _kitShot = "paint.png"; }
             else if (Has("-reachshot"))
             {
@@ -212,6 +235,7 @@ namespace IronClash.Client
             GameSettings.ForceColourBlind = Has("-colourblind"); // the colour-blind friendly corner colours, this run only
             if (Has("-motionshot")) StartCoroutine(MotionShots());
             if (Has("-padnav")) StartCoroutine(PadShots());
+            if (Has("-do")) StartCoroutine(Do(Arg("-do", "")));
             if (Has("-screensshot"))
             {
                 // Something to show in every screen: a damaged robot, one in repair, a duplicate add-on, daily rewards waiting
@@ -225,8 +249,8 @@ namespace IronClash.Client
                 LocalPlayer.Grant(IronClash.Core.Economy.Currency.WeaponCores, 2, "test");
                 var bolt = d.Robots.Find(x => x.DefId == "brawler_bolt"); // a paint job to see in the garage and in battle
                 bolt.Paint.SecondaryColor = 0xC9A227FF;
-                bolt.Paint.FinishId = "metallic";
-                bolt.Paint.PatternId = "flames";
+                if (!Has("-plain")) bolt.Paint.FinishId = "metallic";
+                if (!Has("-plain")) bolt.Paint.PatternId = "flames";
                 bolt.Paint.AccentColor = 0x121315FF;
                 bolt.Paint.NumberPlate = "07";
                 bolt.Paint.DecalIds = new[] { "skull", "bolt", "crown" };
@@ -276,6 +300,27 @@ namespace IronClash.Client
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new JoinScreen()); }, "screen_join"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new FriendlyScreen()); }, "screen_friendly"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new GarageScreen()); }, "screen_garage"));
+                // Bolt with its blade, which goes on the back, and the picker, which leaves out what a robot has no version of
+                _tour.Enqueue((() =>
+                {
+                    var bolt = LocalPlayer.Data.Robots.Find(x => x.DefId == "brawler_bolt");
+                    LocalPlayer.Fit(bolt, new List<IronClash.Core.Progression.AddOnInstance> { LocalPlayer.Data.AddOns.Find(a => a.DefId == "blade_t0"), LocalPlayer.Data.AddOns.Find(a => a.DefId == "shield_wrap_t0") });
+                    r.Reset(new HomeScreen());
+                    r.Push(new GarageScreen());
+                }, "screen_garage_rear"));
+                _tour.Enqueue((() => Press("Slot0"), "screen_garage_picker"));
+                foreach (var id in new[] { "jugg_anvil", "ripper_roborage" })
+                {
+                    _tour.Enqueue((() =>
+                    {
+                        LocalPlayer.Select(LocalPlayer.Data.Robots.Find(x => x.DefId == id));
+                        r.Reset(new HomeScreen());
+                        r.Push(new GarageScreen());
+                    }, null));
+                    _tour.Enqueue((() => Press("Slot0"), "screen_garage_picker_" + id));
+                }
+                _tour.Enqueue((() => LocalPlayer.Select(LocalPlayer.Data.Robots.Find(x => x.DefId == "brawler_bolt")), null));
+                _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new GarageScreen()); }, null));
                 for (int t = 0; t < 5; t++)
                 {
                     int tab = t;
@@ -338,6 +383,38 @@ namespace IronClash.Client
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new WorkshopScreen()); }, "screen_workshop"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new InventoryScreen()); }, "screen_inventory"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new CraftingScreen()); }, "screen_crafting"));
+                // Crafting, the Shop over it, two of one add-on bought there, and Back: the new pair must be on the bench
+                _tour.Enqueue((() =>
+                {
+                    LocalPlayer.Data.AddOns.RemoveAll(x => !LocalPlayer.Data.Robots.Exists(b => b.AddOnIds != null && b.AddOnIds.Contains(x.InstanceId)));
+                    r.Reset(new HomeScreen());
+                    r.Push(new CraftingScreen());
+                }, "screen_crafting_empty"));
+                _tour.Enqueue((() => r.Push(new ShopScreen()), "screen_crafting_shop"));
+                _tour.Enqueue((() => { LocalPlayer.GiveAddOn("chainsaw_t0"); LocalPlayer.GiveAddOn("chainsaw_t0"); r.Back(); }, "screen_crafting_back"));
+                // The ladder of tiers: one copy short, the last step, and what is finished
+                _tour.Enqueue((() => { LocalPlayer.GiveAddOn("flamer_t2"); (r.Current as CraftingScreen)?.ShowItem("flamer_t2"); }, "screen_crafting_need"));
+                _tour.Enqueue((() => { LocalPlayer.GiveAddOn("shield_front_t4"); LocalPlayer.GiveAddOn("shield_front_t4"); (r.Current as CraftingScreen)?.ShowItem("shield_front_t4"); }, "screen_crafting_last"));
+                _tour.Enqueue((() => { LocalPlayer.GiveAddOn("blade_t5"); (r.Current as CraftingScreen)?.ShowItem("blade_t5"); }, "screen_crafting_max"));
+                // The fights after the tour want one of each again
+                _tour.Enqueue((() => { foreach (var x in GameData.AllAddOns()) if (!LocalPlayer.Data.AddOns.Exists(o => o.DefId == x.Id)) LocalPlayer.GiveAddOn(x.Id); }, "screen_crafting_all"));
+                _tour.Enqueue((() => { InventoryScreen.ShowTab(2); r.Push(new InventoryScreen()); }, "screen_crafting_inventory"));
+                // A badly worn robot in the garage, then a blade fitted on its back: it turns to show it
+                _tour.Enqueue((() =>
+                {
+                    var bolt = LocalPlayer.Data.Robots.Find(x => x.DefId == "brawler_bolt");
+                    bolt.Condition = 0.17f;
+                    LocalPlayer.Select(bolt);
+                    LocalPlayer.Fit(bolt, new List<IronClash.Core.Progression.AddOnInstance> { LocalPlayer.GiveAddOn("shield_wrap_t0") });
+                    r.Reset(new HomeScreen());
+                    r.Push(new GarageScreen());
+                }, "screen_worn"));
+                _tour.Enqueue((() =>
+                {
+                    var bolt = LocalPlayer.SelectedRobot;
+                    LocalPlayer.Fit(bolt, new List<IronClash.Core.Progression.AddOnInstance> { LocalPlayer.FittedTo(bolt)[0], LocalPlayer.GiveAddOn("blade_t0") });
+                    (r.Current as GarageScreen)?.Build();
+                }, "screen_worn_rear"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new ShopScreen()); }, "screen_shop"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new ShopScreen(ShopScreen.RobotsTab)); }, "screen_shop_robots"));
                 _tour.Enqueue((() => (r.Current as ShopScreen)?.ShowRobot("jugg_bulwark"), "screen_shop_detail"));
@@ -390,7 +467,8 @@ namespace IronClash.Client
                     r.Reset(new HomeScreen());
                 }, null));
                 // Skill trials: none played, then some medals won; a result with medals paid and one with none
-                _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new ModeSelectScreen()); r.Push(new TrialsScreen()); }, "screen_trials"));
+                _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new ModeSelectScreen()); r.Push(new TrialsScreen(0)); }, "screen_trials"));
+                _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new ModeSelectScreen()); r.Push(new TrialsScreen(1)); }, "screen_trials_courses"));
                 _tour.Enqueue((() =>
                 {
                     var tr = LocalPlayer.Data.Trials;
@@ -399,7 +477,7 @@ namespace IronClash.Client
                     tr.Add(new IronClash.Core.Progression.TrialRecord { Id = "punish", Best = 3, Medal = 1 });
                     r.Reset(new HomeScreen());
                     r.Push(new ModeSelectScreen());
-                    r.Push(new TrialsScreen());
+                    r.Push(new TrialsScreen(0));
                 }, "screen_trials_some"));
                 _tour.Enqueue((() =>
                 {
@@ -446,6 +524,14 @@ namespace IronClash.Client
                 _tour.Enqueue((() => { r.Back(); r.Push(new CollectionScreen(4)); }, "screen_collection_horns"));
                 _tour.Enqueue((() => { r.Back(); r.Push(new CollectionScreen(1)); }, "screen_collection_glows"));
                 _tour.Enqueue((() => { r.Back(); r.Push(new CollectionScreen(3)); }, "screen_collection_flags"));
+                // The Titan trophies: two won (in colour), the rest still greyed
+                _tour.Enqueue((() =>
+                {
+                    var won = LocalPlayer.Data.Trophies;
+                    foreach (var id in new[] { "brawler_bolt", "jugg_anvil" }) if (!won.Contains(id)) won.Add(id);
+                    r.Back();
+                    r.Push(new CollectionScreen(6));
+                }, "screen_collection_trophies"));
                 _tour.Enqueue((() => { LocalPlayer.Data.Finishers.Clear(); r.Reset(new HomeScreen()); r.Push(new GarageScreen()); Click("Best"); }, "screen_garage_best"));
                 _tour.Enqueue((() => Click("Set1"), "screen_garage_set2"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new PartsScreen(dart)); }, "screen_parts"));
@@ -483,6 +569,16 @@ namespace IronClash.Client
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new CraftingScreen()); }, "full_crafting"));
                 _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new GarageScreen()); Press("Slot0"); }, "full_picker"));
                 _tour.Enqueue((() => { foreach (var robot in d.Robots) robot.Condition = 1f; r.Reset(new HomeScreen()); }, null));
+                // -only trials,mode_: just the pictures whose names contain one of these
+                if (Has("-only"))
+                {
+                    var wanted = Arg("-only", "").Split(',');
+                    var all = _tour.ToArray();
+                    _tour.Clear();
+                    _tour.Enqueue((() => { }, null)); // the first step is already open when the tour starts
+                    foreach (var step in all)
+                        if (step.name != null && Array.Exists(wanted, w => w.Length > 0 && step.name.Contains(w))) _tour.Enqueue(step);
+                }
                 _touring = true;
                 _tourWait = 1.5f;
             }
@@ -491,7 +587,7 @@ namespace IronClash.Client
         PerfMeter _perf;
         int _pauseStep;
         float _pauseTime, _pauseAt;
-        bool _perfListed;
+        bool _perfListed, _perfParts;
         bool _tutorial;
         float _tutTime;
         int _tutShots;
@@ -539,7 +635,7 @@ namespace IronClash.Client
             _tour.Enqueue((() => { r.Back(); }, "robot_8_garage"));
             // Test builds can begin again as a new player
             _tour.Enqueue((() => { r.Reset(new HomeScreen()); r.Push(new SettingsScreen(SettingsScreen.AccountTabIndex)); }, "robot_9_settings"));
-            _tour.Enqueue((() => Press("Act4"), "robot_10_confirm"));
+            _tour.Enqueue((() => Press("Act3"), "robot_10_confirm")); // (tag, Google, Facebook, start over)
             _tour.Enqueue((() => { Press("Yes"); Report(); }, "robot_11_startover"));
             _tour.Enqueue((() => { }, null));
             _touring = _lastTour = true;
@@ -584,7 +680,7 @@ namespace IronClash.Client
             var rnd = new System.Random(_matchIndex * 7919 + 17);
             var robots = GameData.Robots;
             int first = int.TryParse(Arg("-robot", "0"), out int r0) ? r0 : 0;
-            var a = robots[(_matchIndex + first) % robots.Count];
+            var a = robots[((Has("-samerobot") ? 0 : _matchIndex) + first) % robots.Count]; // -samerobot: the same one every match (its own ghost on a course)
             var b = robots[(_matchIndex + 2) % robots.Count];
             // The player's robot goes through the real profile: select it and fit two random add-ons
             var mine = NewPlayer ? LocalPlayer.SelectedRobot : LocalPlayer.Data.Robots.Find(r => r.DefId == a.Id);
@@ -592,6 +688,7 @@ namespace IronClash.Client
             if (!NewPlayer)
             {
                 var ids = MatchSetup.RandomAddOns(a, rnd.Next);
+                if (Arg("-addons", null) is string chosen) ids = new List<string>(chosen.Split(',')); // for example blade_t0,flamer_t0
                 LocalPlayer.Fit(mine, ids.ConvertAll(id => LocalPlayer.Data.AddOns.Find(x => x.DefId == id)));
             }
             if (!NewPlayer && !Has("-screensshot")) mine.Paint = IronClash.Core.Progression.Cosmetics.Random(rnd.Next);
@@ -627,8 +724,8 @@ namespace IronClash.Client
             }
             // -gauntlet: rounds of a Gauntlet run, one a match; a new run when the last one ended
             if (Has("-gauntlet") && !IronClash.Core.Matchmaking.Gauntlet.Running(LocalPlayer.Gauntlet)) LocalPlayer.StartGauntlet();
-            var trialDef = Has("-trials") ? IronClash.Core.Progression.Trials.All[_matchIndex % IronClash.Core.Progression.Trials.All.Length] : null;
-            var setup = trialDef != null ? _flow.TrialSetup(trialDef) : Has("-circuit") ? _flow.CircuitSetup(CircuitPick()) : Has("-gauntlet") ? _flow.GauntletSetup() : Has("-rumble") ? _flow.RumbleSetup() : Has("-hill") ? _flow.HillSetup() : Has("-push") ? _flow.PushSetup() : Has("-melt") ? _flow.MeltdownSetup() : Has("-boss") ? _flow.BossSetup() : Has("-testdrive") ? _flow.TestDriveSetup(robots[(_matchIndex + 3) % robots.Count]) : Has("-challenge") ? _flow.ChallengeSetup() : Has("-quickmatch") ? _flow.QuickMatchSetup() : _flow.SetupFor(b.Id, MatchSetup.RandomAddOns(b, rnd.Next), Arenas.All[_matchIndex % Arenas.All.Count], BotDifficulty.Hard);
+            var trialDef = Has("-trial") ? IronClash.Core.Progression.Trials.Get(Arg("-trial", "dodge")) : Has("-trials") ? IronClash.Core.Progression.Trials.All[_matchIndex % IronClash.Core.Progression.Trials.All.Length] : null;
+            var setup = trialDef != null ? _flow.TrialSetup(trialDef) : Has("-circuit") ? _flow.CircuitSetup(CircuitPick()) : Has("-gauntlet") ? _flow.GauntletSetup() : Has("-rumble") ? _flow.RumbleSetup() : Has("-hill") ? _flow.HillSetup() : Has("-push") ? _flow.PushSetup() : Has("-melt") ? _flow.MeltdownSetup() : Has("-team") ? _flow.TeamSetup() : Has("-boss") ? _flow.BossSetup() : Has("-testdrive") ? _flow.TestDriveSetup(robots[(_matchIndex + 3) % robots.Count]) : Has("-challenge") ? _flow.ChallengeSetup() : Has("-quickmatch") ? _flow.QuickMatchSetup() : _flow.SetupFor(b.Id, MatchSetup.RandomAddOns(b, rnd.Next), Arenas.All[_matchIndex % Arenas.All.Count], BotDifficulty.Hard);
             setup.Training |= Has("-training") || Has("-spar");
             setup.Sparring |= Has("-spar"); // the dummy strikes back
             // -arena <id>: duels in that arena (for example substation)
@@ -654,12 +751,15 @@ namespace IronClash.Client
                 _flow.Router.Push(new FriendlyScreen(Arg("-connect", "127.0.0.1:7777"), mode, room[1]));
             }
             else if (Has("-connect")) _flow.Router.Push(new JoinScreen(Arg("-connect", "127.0.0.1:7777")));
-            else _flow.Versus(setup, Has("-circuit") ? MatchMode.Circuit : Has("-gauntlet") ? MatchMode.Gauntlet : Has("-rumble") ? MatchMode.Rumble : Has("-hill") ? MatchMode.Hill : Has("-push") ? MatchMode.PushOut : Has("-melt") ? MatchMode.Meltdown : Has("-boss") ? MatchMode.BossBrawl : Has("-quickmatch") ? MatchMode.BotBackfill : MatchMode.Practice);
+            else _flow.Versus(setup, Has("-circuit") ? MatchMode.Circuit : Has("-gauntlet") ? MatchMode.Gauntlet : Has("-rumble") ? MatchMode.Rumble : Has("-hill") ? MatchMode.Hill : Has("-push") ? MatchMode.PushOut : Has("-melt") ? MatchMode.Meltdown : Has("-team") ? MatchMode.TeamBrawl : Has("-boss") ? MatchMode.BossBrawl : Has("-quickmatch") ? MatchMode.BotBackfill : MatchMode.Practice);
             _rumbleShot = _hillShot = _hillWreckStep = _seriesShot = 0;
             _trialMid = false;
             _hillLogged = false;
             _meltLogged = _shotBurn = false;
             _bossLogged = _shotSlam = _shotRage = false;
+            _teamLogged = false;
+            _teamSeen.Clear();
+            _weakAt = 8f;
             _shotOut = false;
             _specStep = 0;
             if (setup.Rumble)
@@ -682,6 +782,7 @@ namespace IronClash.Client
             if (e.Type == SimEventType.Eliminated)
                 Debug.Log($"[AutoPlay] Rumble: slot {e.Robot} out at {st?.FightTime:0.0}s, place {(int)e.Amount}, {(e.Zone == IronClash.Core.Data.HitZone.Rear ? "fell" : "destroyed")}, credited to {e.Other}");
             if (e.Type == SimEventType.Entered) Debug.Log($"[AutoPlay] Rumble: slot {e.Robot} dropped in at {st?.FightTime:0.0}s");
+            if (e.Type == SimEventType.Rescued) Debug.Log($"[AutoPlay] Team: slot {e.Robot} rescued by {e.Other} at {st?.FightTime:0.0}s, {e.Amount:0} rescues left");
             if (e.Type != SimEventType.Trait) return;
             string key = (e.Robot == 0 ? "me." : "foe.") + IronClash.Core.Data.GameData.Weapon(e.Weapon).Effect;
             _traits[key] = _traits.TryGetValue(key, out int n) ? n + 1 : 1;
@@ -719,6 +820,140 @@ namespace IronClash.Client
         }
 
         void Shot(string name) => Capture(Path.Combine(_dir, $"m{_matchIndex + 1}_{name}.png"));
+
+        /// <summary>
+        /// -fxshot: the owner's effect pictures set off one at a time beside the player's robot in a real fight and
+        /// photographed, the ones that point a way pointing right, left, away and towards the camera in turn.
+        /// </summary>
+        System.Collections.IEnumerator FxShots()
+        {
+            var session = _flow.Session;
+            var fx = session.Effects;
+            var cam = session.FightCamera;
+            if (fx == null || cam == null) yield break;
+            float keep = Time.timeScale;
+            Time.timeScale = 0.02f; // the fight all but stands still while each picture is taken
+            Vector3 right = cam.transform.right, away = cam.transform.forward;
+            right.y = away.y = 0f;
+            right.Normalize();
+            away.Normalize();
+            var at = Greybox.World(session.State.Robots[0].Pos) + right * 2.2f;
+            var up = Vector3.up * 0.7f;
+            var shots = new (string name, System.Action fire)[]
+            {
+                ("impact", () => fx.Impact(at + up, 2.2f)),
+                ("sparks", () => fx.Sparks(at + up, 26)),
+                ("short", () => fx.Electric(at + up, 30)),
+                ("slam", () => { fx.Shockwave(at, 4.5f); fx.Crack(at, 2.6f); }),
+                ("explosion", () => fx.Explosion(at)),
+                ("wreck", () => fx.Wreck(at)),
+                ("boost_right", () => fx.Boost(at, right)),
+                ("boost_left", () => fx.Boost(at, -right)),
+                ("boost_away", () => fx.Boost(at, away)),
+                ("boost_near", () => fx.Boost(at, -away)),
+                ("jet_right", () => fx.FlameJet(at + up, right)),
+                ("jet_left", () => fx.FlameJet(at + up, -right)),
+                ("jet_up", () => fx.FlameJet(at, Vector3.up, 2.4f)),
+            };
+            System.Collections.IEnumerator Hold(float seconds)
+            {
+                // A heavy hit's hit-stop puts the time back: keep the fight all but still while waiting
+                for (float until = Time.unscaledTime + seconds; Time.unscaledTime < until; )
+                {
+                    Time.timeScale = 0.02f;
+                    yield return null;
+                }
+            }
+            foreach (var (name, fire) in shots)
+            {
+                fire();
+                yield return Hold(0.06f);
+                Capture(Path.Combine(_dir, $"fx_{name}.png"));
+                yield return Hold(0.12f);
+            }
+            Time.timeScale = keep;
+            Debug.Log("[AutoPlay] Fx shots done");
+        }
+
+        /// <summary>
+        /// -lookshot: the first two robots of a real fight photographed close up, at the angle of the owner's own renders
+        /// (ArtSource/OwnerArtPacks/Robots/models/*_Red.png), with what each part is drawn with written to the log, to hold the robots' colours to
+        /// the owner's art.
+        /// </summary>
+        System.Collections.IEnumerator LookShots()
+        {
+            var session = _flow.Session;
+            var fight = session.FightCamera;
+            float keep = Time.timeScale;
+            for (int slot = 0; slot < 2; slot++)
+            {
+                var view = session.ViewOf(slot);
+                if (view == null || fight == null) continue;
+                LookReport(view);
+                foreach (var (name, yaw, pitch, dist) in new[] { ("front", 35f, 34f, 3.4f), ("side", 100f, 18f, 3.2f), ("top", 0f, 62f, 4.2f) })
+                {
+                    Time.timeScale = 0.02f;
+                    yield return null;
+                    var target = view.transform.position + Vector3.up * 0.35f;
+                    var go = new GameObject("Look Camera");
+                    var cam = go.AddComponent<Camera>();
+                    cam.CopyFrom(fight);
+                    var turn = Quaternion.Euler(pitch, view.transform.eulerAngles.y + 180f + yaw, 0f);
+                    go.transform.position = target - turn * Vector3.forward * dist;
+                    go.transform.rotation = turn;
+                    cam.fieldOfView = 40f;
+                    var data = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
+                    var fightData = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(fight);
+                    data.renderPostProcessing = fightData.renderPostProcessing;
+                    data.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                    var rt = new RenderTexture(1024, 1024, 24, RenderTextureFormat.ARGB32);
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    var was = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = was;
+                    File.WriteAllBytes(Path.Combine(_dir, $"look_{slot}_{name}.png"), tex.EncodeToPNG());
+                    cam.targetTexture = null;
+                    Destroy(tex);
+                    rt.Release();
+                    Destroy(rt);
+                    Destroy(go);
+                }
+            }
+            Time.timeScale = keep;
+            Debug.Log("[AutoPlay] Look shots done");
+        }
+
+        /// <summary>What a robot's parts are drawn with: materials, keywords, swatch slices, and the shared robot textures.</summary>
+        static void LookReport(RobotView view)
+        {
+            var sb = new System.Text.StringBuilder($"[Look] {view.name}: swatches {Shader.GetGlobalTexture("_IC_Swatches")?.name ?? "MISSING"}, " +
+                $"normal {Shader.GetGlobalTexture("_IC_SwatchNormal")?.name ?? "MISSING"}, wear {Shader.GetGlobalTexture("_IC_WearMap")?.name ?? "MISSING"}\n");
+            var block = new MaterialPropertyBlock();
+            foreach (var r in view.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                var f = r.GetComponent<MeshFilter>();
+                sb.Append("  ").Append(r.name).Append(r.enabled && r.gameObject.activeInHierarchy ? "" : " (hidden)")
+                  .Append(" mesh ").Append(f != null && f.sharedMesh != null ? f.sharedMesh.name : "-");
+                if (r.HasPropertyBlock()) { r.GetPropertyBlock(block); sb.Append(" block"); }
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null) { sb.Append(" [null]"); continue; }
+                    sb.Append(" [").Append(m.name).Append(' ').Append(m.shader.name);
+                    foreach (var k in m.shaderKeywords) sb.Append(' ').Append(k);
+                    if (m.HasProperty("_Swatch")) sb.Append(" swatch ").Append(m.GetFloat("_Swatch"));
+                    if (m.HasProperty("_BaseColor")) sb.Append(" colour ").Append(ColorUtility.ToHtmlStringRGB(m.GetColor("_BaseColor")));
+                    if (m.HasProperty("_Metallic")) sb.Append($" metal {m.GetFloat("_Metallic"):0.00} shine {m.GetFloat("_Smoothness"):0.00}");
+                    sb.Append(']');
+                }
+                sb.Append('\n');
+            }
+            Debug.Log(sb.ToString());
+        }
 
         /// <summary>-motionshot: the menus' motion photographed frame by frame (a screen opening, a pop-up, going back).</summary>
         bool _motionShooting;
@@ -779,6 +1014,77 @@ namespace IronClash.Client
 
         /// <summary>A virtual controller drives the menus: Home, a screen and back, Choose a mode, a dialog, a long list.
         /// Then the fights run, and Start pauses one (see PadPause).</summary>
+        bool _doing;
+
+        /// <summary>
+        /// -do "wait:4;press:Facebook;shot:name": a few steps in the menus, then quits (Tools/login_check.py). press takes a button's
+        /// name or path, match plays n matches on paper, state logs who is playing and where.
+        /// </summary>
+        System.Collections.IEnumerator Do(string steps)
+        {
+            _doing = true;
+            foreach (var step in steps.Split(';'))
+            {
+                var p = step.Split(':');
+                string what = p[0], arg = p.Length > 1 ? p[1] : "";
+                var d = LocalPlayer.Data;
+                switch (what)
+                {
+                    case "wait": yield return new WaitForSecondsRealtime(float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
+                    case "press":
+                        var b = GameObject.Find(arg);
+                        if (b == null) Debug.LogError($"[AutoPlay] No button {arg}");
+                        else if (!b.GetComponent<UnityEngine.UI.Button>().interactable) Debug.LogError($"[AutoPlay] Button {arg} is off");
+                        else b.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                        yield return new WaitForSecondsRealtime(0.5f);
+                        break;
+                    case "account": _flow.Router.Reset(new HomeScreen()); _flow.Router.Push(new SettingsScreen(SettingsScreen.AccountTabIndex)); yield return null; break;
+                    case "profile": _flow.Router.Reset(new HomeScreen()); _flow.Router.Push(new ProfileScreen()); yield return null; break;
+                    case "home": _flow.Router.Reset(new HomeScreen()); yield return null; break;
+                    case "back": _flow.Router.Back(); yield return null; break;
+                    case "name": d.Name = arg; LocalPlayer.Save(); break;
+                    case "match": d.Matches += int.Parse(arg); d.QuickMatches += int.Parse(arg); d.Wins += int.Parse(arg) / 2; LocalPlayer.Save(); break;
+                    case "daily": _flow.Router.Reset(new HomeScreen()); _flow.Router.Push(new DailyRewardsScreen()); yield return null; break;
+                    case "shop": _flow.Router.Reset(new HomeScreen()); _flow.Router.Push(new ShopScreen()); yield return null; break;
+                    case "workshop": _flow.Router.Reset(new HomeScreen()); _flow.Router.Push(new WorkshopScreen()); yield return null; break;
+                    case "later": LocalPlayer.ClockShift += int.Parse(arg); break; // seconds the clock jumps on
+                    case "since": d.Ads.MatchesSince = int.Parse(arg); LocalPlayer.Save(); break; // matches since the last ad
+                    case "damage": // the robot that is not the starter, worn down and in the workshop
+                        if (!d.Robots.Exists(r => !r.IsStarter)) LocalPlayer.GiveRobot("jugg_anvil");
+                        var hurt = d.Robots.Find(r => !r.IsStarter);
+                        hurt.Condition = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
+                        LocalPlayer.StartRepair(hurt);
+                        break;
+                    case "fight": // a quick match against a robot one hit from the end, up to its results
+                        var setup = _flow.QuickMatchSetup();
+                        setup.OpponentCondition = 0.02f;
+                        _flow.Versus(setup, arg == "practice" ? MatchMode.Practice : MatchMode.QuickMatch);
+                        for (float t = 0f; t < 90f && !(_flow.Router.Current is ResultsScreen); t += Time.unscaledDeltaTime) yield return null;
+                        yield return new WaitForSecondsRealtime(1.5f);
+                        break;
+                    case "again": // Play Again, up to the next results
+                        _flow.PlayAgain();
+                        for (float t = 0f; t < 90f && (_flow.Router.Current is ResultsScreen || Ads.Busy); t += Time.unscaledDeltaTime) yield return null;
+                        Debug.Log($"[AutoPlay] Again: ads busy={Ads.Busy}");
+                        for (float t = 0f; t < 180f && !(_flow.Router.Current is ResultsScreen); t += Time.unscaledDeltaTime) yield return null;
+                        yield return new WaitForSecondsRealtime(1.5f);
+                        break;
+                    case "adstate":
+                        Debug.Log($"[AutoPlay] Ads {arg}: screen={_flow.Router.Current?.GetType().Name} busy={Ads.Busy} muted={AudioListener.pause} watched={string.Join("/", d.Ads.Watched)} breaks={d.Ads.Breaks} since={d.Ads.MatchesSince} " +
+                            $"coins={LocalPlayer.Balance(Currency.Coins)} scrap={LocalPlayer.Balance(Currency.MetalScraps)} repair={(d.Repairs.Count > 0 ? d.Repairs[0].RemainingSeconds(LocalPlayer.Now) : -1)} button={GameObject.Find("Ad")?.GetComponentInChildren<UnityEngine.UI.Text>()?.text ?? "-"}");
+                        break;
+                    case "shot":
+                        Capture(Path.Combine(_dir, arg + ".png"));
+                        yield return new WaitForSecondsRealtime(0.4f);
+                        break;
+                    case "state":
+                        Debug.Log($"[AutoPlay] State {arg}: screen={_flow.Router.Current?.GetType().Name} tutorial={_flow.Tutorial} loggedIn={Account.LoggedIn} ended={Account.LoginEnded} name={d.Name} matches={d.Matches}");
+                        break;
+                }
+            }
+            Quit();
+        }
+
         System.Collections.IEnumerator PadShots()
         {
             _padShooting = true;
@@ -852,11 +1158,18 @@ namespace IronClash.Client
 
         void Update()
         {
-            if (_motionShooting || _padShooting) return;
+            if (_motionShooting || _padShooting || _doing) return;
             if (_kit != null)
             {
                 _kitWait -= Time.deltaTime;
-                if (_kitWait <= 0f && _kitWait > -1f) { Capture(Path.Combine(_dir, _kitShot)); _kitWait = -1f; return; }
+                if (_kitWait <= 0f && _kitWait > -1f)
+                {
+                    if (Has("-lookshot")) foreach (var v in _kit.GetComponentsInChildren<RobotView>()) { LookReport(v); break; }
+                    Capture(Path.Combine(_dir, _kitShot)); _kitWait = -1f;
+                    if (_kit.TryGetComponent<SawPreview>(out var saws)) _kitWait = saws.Next(ref _kitShot);
+                    if (_kit.TryGetComponent<ColourPreview>(out var colours)) _kitWait = colours.Next(ref _kitShot);
+                    return;
+                }
                 if (_kitWait <= -1f) { Destroy(_kit); _kit = null; }
                 return;
             }
@@ -943,6 +1256,7 @@ namespace IronClash.Client
             _matchTime += Time.deltaTime;
             if (_perf != null && !s.IsOver && s.FightTime > 0.5f && Time.frameCount - _capturedAt > 3) _perf.Sample();
             if (_perf != null && !_perfListed && s.FightTime > 4f) { _perfListed = true; Debug.Log("[AutoPlay] On screen: " + PerfMeter.Breakdown()); }
+            if (_perf != null && !_perfParts && Has("-perfparts") && s.FightTime > (s.Rumble != null ? 40f : 8f)) { _perfParts = true; StartCoroutine(_perf.Parts(t => Debug.Log("[AutoPlay] " + t))); }
 
             if (CutsLink)
             {
@@ -978,9 +1292,34 @@ namespace IronClash.Client
             if (!_shotCount && s.Phase == MatchPhase.Countdown && s.PhaseTimer < 1.6f) { Shot("0a_countdown"); _shotCount = true; }
             if (!_shotGo && s.Phase == MatchPhase.Fighting && s.FightTime > 0.35f) { Shot("0b_fight"); _shotGo = true; }
             if (!_shotFight && s.Phase == MatchPhase.Fighting && s.FightTime > 6f) { Shot("1_fight"); _shotFight = true; }
+            if (!_lookShots && Has("-lookshot") && s.Phase == MatchPhase.Fighting && s.FightTime > 1.5f) { _lookShots = true; StartCoroutine(LookShots()); }
+            if (!_fxShots && Has("-fxshot") && s.Phase == MatchPhase.Fighting && s.FightTime > 8f) { _fxShots = true; StartCoroutine(FxShots()); }
             if (!_shotLate && s.Phase == MatchPhase.Fighting && s.FightTime > 25f) { Shot("2_later"); _shotLate = true; }
             if (!_shotFinal && s.Phase == MatchPhase.FinalBlow && s.FinalBlowElapsed > 0.15f) { Shot("3_finalblow"); _shotFinal = true; }
-            if (s.Rumble != null && s.Rumble.Hill == null && s.Rumble.Push == null && s.Rumble.Melt == null && s.Rumble.Boss == null && s.Phase == MatchPhase.Fighting && _rumbleShot < RumbleShots.Length && s.FightTime > RumbleShots[_rumbleShot].at) Shot(RumbleShots[_rumbleShot++].name);
+            if (s.Rumble != null && s.Rumble.Hill == null && s.Rumble.Push == null && s.Rumble.Melt == null && s.Rumble.Boss == null && s.Rumble.Team == null && s.Phase == MatchPhase.Fighting && _rumbleShot < RumbleShots.Length && s.FightTime > RumbleShots[_rumbleShot].at) Shot(RumbleShots[_rumbleShot++].name);
+            if (s.Rumble?.Team != null)
+            {
+                if (Has("-weak") && s.Phase == MatchPhase.Fighting && s.FightTime > _weakAt && !s.Robots[0].Disabled)
+                {
+                    // One hit from a wreck again and again: down, rescued, down, rescued, out for good
+                    s.Robots[0].Health = Mathf.Min(s.Robots[0].Health, 1f);
+                    _weakAt = s.FightTime + 6f;
+                }
+                if (s.Phase == MatchPhase.Fighting && _hillShot < TeamShots.Length && s.FightTime > TeamShots[_hillShot].at) Shot(TeamShots[_hillShot++].name);
+                if (s.Phase == MatchPhase.Fighting)
+                    foreach (var r in s.Robots)
+                    {
+                        if (!IronClash.Core.Combat.TeamBrawl.Down(s, r)) continue;
+                        TeamMoment(r.Slot == 0 ? "t5_you_down" : r.Team == 0 ? "t6_mate_down" : "t7_foe_down", r.RescueWork > 0.02f || r.SinceHitBy > 1.5f);
+                        TeamMoment(r.Slot == 0 ? "t8_you_rescued" : r.Team == 0 ? "t9_mate_rescued" : "t10_foe_rescued", r.RescueWork > 0.6f);
+                        TeamMoment("t11_contested", IronClash.Core.Combat.TeamBrawl.Contested(s, r));
+                    }
+                if (s.IsOver && !_teamLogged)
+                {
+                    _teamLogged = true;
+                    Debug.Log($"[AutoPlay] Team: over at {s.FightTime:0.0}s, reason {s.Reason}, winner {s.Winner}, champion {IronClash.Core.Combat.TeamBrawl.Champion(s)?.Slot ?? -1}, robots [{string.Join(", ", System.Array.ConvertAll(s.Robots, r => $"{r.Slot}:team{r.Team} ko{r.Knockouts} rescues{r.Rescues} rescued{r.Rescued} {(r.Out ? "out" : r.Disabled ? "down" : "running")} hp{r.HealthFraction:0.00}"))}]");
+                }
+            }
             if (s.Rumble?.Boss != null)
             {
                 if (s.Phase == MatchPhase.Fighting && _hillShot < BossShots.Length && s.FightTime > BossShots[_hillShot].at) Shot(BossShots[_hillShot++].name);

@@ -24,6 +24,11 @@ SETS = {
     "colour-blind": [("red (you)", (0.9, 0.12, 0.08)), ("blue", (0, 0.45, 0.8)), ("yellow", (0.94, 0.89, 0.26)),
                      ("sky blue", (0.34, 0.71, 0.91)), ("reddish purple", (0.8, 0.47, 0.65)),
                      ("bluish green", (0, 0.62, 0.45)), ("white", (0.88, 0.88, 0.88)), ("steel grey", (0.42, 0.43, 0.46))],
+    # Team Brawl: the player and two team-mates, then the other three (CrewPaints + FoePaints, SafeCrew + SafeFoes)
+    "team brawl, standard": [("red (you)", (0.9, 0.12, 0.08)), ("orange", (1, 0.55, 0.12)), ("yellow", (1, 0.82, 0.15)),
+                             ("blue", (0.12, 0.43, 1.0)), ("cyan", (0.15, 0.9, 0.95)), ("violet", (0.62, 0.4, 1))],
+    "team brawl, colour-blind": [("red (you)", (0.9, 0.12, 0.08)), ("orange", (0.9, 0.62, 0)), ("yellow", (0.94, 0.89, 0.26)),
+                                 ("blue", (0, 0.45, 0.8)), ("sky blue", (0.34, 0.71, 0.91)), ("bluish green", (0, 0.62, 0.45))],
 }
 
 

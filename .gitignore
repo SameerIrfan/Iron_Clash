@@ -44,8 +44,5 @@ Tools/shots/
 # Downloaded sound recordings: licensed for use inside the game only, never redistributed as files (Docs/AudioCredits.md)
 ArtSource/audio/raw/
 
-# Downloaded effect zips (the sheets used are in ArtSource/vfx/sheets and Resources/Vfx)
-ArtSource/vfx/raw/
-
 # The developer code (only its hash is in the game)
 Tools/DEVELOPER_CODE.txt

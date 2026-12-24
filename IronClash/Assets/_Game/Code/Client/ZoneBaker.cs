@@ -13,7 +13,7 @@ namespace IronClash.Client
     {
         const string RobotShader = "IronClash/Robot";
 
-        static Material _zones;
+        static Material _zones, _chain;
 
         /// <summary>The one material all baked zones share.</summary>
         static Material Zones(Material any)
@@ -27,14 +27,24 @@ namespace IronClash.Client
             return _zones;
         }
 
-        public static bool IsZone(Material m) => m != null && m.shader.name == RobotShader && !m.IsKeywordEnabled("_PAINTJOB") && !m.IsKeywordEnabled("_ZONES");
+        /// <summary>The same for a chainsaw's chain, whose links the shader carries round the bar (SawChain).</summary>
+        static Material Chain(Material any)
+        {
+            if (_chain != null) return _chain;
+            _chain = new Material(Zones(any)) { name = "Chain zones" };
+            _chain.DisableKeyword("_ZONES");
+            _chain.EnableKeyword("_CHAIN");
+            return _chain;
+        }
+
+        public static bool IsZone(Material m) => m != null && m.shader.name == RobotShader && !m.IsKeywordEnabled("_PAINTJOB") && m.GetFloat("_Chrome") <= 0f /* the vertices have no room for the mirror */ && !m.IsKeywordEnabled("_ZONES") && !m.IsKeywordEnabled("_CHAIN");
 
         /// <summary>A mesh in the making.</summary>
         sealed class Builder
         {
             readonly List<Vector3> _pos = new List<Vector3>(), _normal = new List<Vector3>();
             readonly List<Vector4> _colour = new List<Vector4>(), _glow = new List<Vector4>();
-            readonly List<Vector4> _wear = new List<Vector4>(); // metallic, everyday wear, swatch slice + 1
+            readonly List<Vector4> _wear = new List<Vector4>(); // metallic, everyday wear, swatch slice + 1, chain link
             readonly List<Vector2> _uv = new List<Vector2>();
             readonly List<Vector4> _tangent = new List<Vector4>();
             readonly List<List<List<int>>> _tris = new List<List<List<int>>>(); // submesh, detail level
@@ -42,7 +52,7 @@ namespace IronClash.Client
             public bool Empty => _pos.Count == 0;
 
             /// <summary>Adds one submesh of a model, moved by at, to submesh number into of the new mesh, with so many detail levels.</summary>
-            public void Add(Mesh mesh, int sub, Matrix4x4 at, Material mat, Color? paint, int into, int levels = 1)
+            public void Add(Mesh mesh, int sub, Matrix4x4 at, Material mat, Color? paint, int into, int levels = 1, int links = 0)
             {
                 while (_tris.Count <= into) _tris.Add(new List<List<int>>());
                 while (_tris[into].Count < levels) _tris[into].Add(new List<int>());
@@ -50,6 +60,7 @@ namespace IronClash.Client
                 var normals = mesh.normals;
                 var uvs = mesh.uv;
                 var tangents = mesh.tangents;
+                var marks = links > 0 ? mesh.uv2 : null;
                 bool hasUv = uvs.Length == verts.Length, hasTangent = tangents.Length == verts.Length;
                 var turn = at.inverse.transpose;
                 bool mirrored = at.determinant < 0f;
@@ -79,6 +90,7 @@ namespace IronClash.Client
                                 _normal.Add(turn.MultiplyVector(normals[v]).normalized);
                                 _colour.Add(colour);
                                 _glow.Add(glow);
+                                if (marks != null) wear.w = 1 + Mathf.FloorToInt(marks[v].x * links) + (marks[v].y > 0.5f ? 0.5f : 0f);
                                 _wear.Add(wear);
                                 _uv.Add(hasUv ? uvs[v] : Vector2.zero);
                                 if (hasTangent)
@@ -137,7 +149,9 @@ namespace IronClash.Client
 
             string key = mesh.GetInstanceID().ToString();
             foreach (var m in mats) key += "," + m.GetInstanceID();
-            var kept = new List<Material> { Zones(mats[0]) };
+            int links = SawChain.Links(r.name);
+            if (mesh.uv2.Length != mesh.vertexCount) links = 0;
+            var kept = new List<Material> { links > 0 ? Chain(mats[0]) : Zones(mats[0]) };
             foreach (var m in mats) if (!IsZone(m)) kept.Add(m);
             if (!made.TryGetValue(key, out var baked))
             {
@@ -146,7 +160,7 @@ namespace IronClash.Client
                 for (int i = 0; i < mats.Length; i++)
                 {
                     bool zone = IsZone(mats[i]);
-                    b.Add(mesh, i, Matrix4x4.identity, zone ? mats[i] : null, null, zone ? 0 : next++, mesh.lodCount);
+                    b.Add(mesh, i, Matrix4x4.identity, zone ? mats[i] : null, null, zone ? 0 : next++, mesh.lodCount, links);
                 }
                 made[key] = baked = b.Build(mesh.name + " zones", mesh);
             }
@@ -204,7 +218,7 @@ namespace IronClash.Client
         public static bool CanMerge(Renderer r)
         {
             foreach (var m in r.sharedMaterials)
-                if (m == null || (!IsZone(m) && m.shader.name != "IronClash/Glass")) return false;
+                if (m == null || !IsZone(m)) return false;
             return true;
         }
     }

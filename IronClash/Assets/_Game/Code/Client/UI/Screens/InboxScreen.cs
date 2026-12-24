@@ -140,7 +140,7 @@ namespace IronClash.Client.UI.Screens
                     for (int i = 0; i < 7; i++)
                     {
                         var day = EventCalendar.For(monday + i);
-                        sb.Append("\n").Append(L.T("inbox.week.spot", L.T("calendar.weekday." + day.Weekday), L.T(ModeKey(day.Spotlight))));
+                        sb.Append("\n").Append(L.T("inbox.week.spot", L.T("calendar.weekday." + day.Weekday), L.T(Art.ModeKey(day.Spotlight))));
                     }
                     break;
                 }
@@ -162,8 +162,6 @@ namespace IronClash.Client.UI.Screens
             sb.Append("\n\n").Append(L.T("inbox.sign", Rival(l)?.Name ?? L.T("inbox.chief_short")));
             return sb.ToString();
         }
-
-        static string ModeKey(MatchMode m) => m == MatchMode.Rumble ? "mode.rumble" : m == MatchMode.Hill ? "mode.hill" : m == MatchMode.PushOut ? "mode.push" : "mode.melt";
 
         static string When(long time)
         {

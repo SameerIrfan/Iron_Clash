@@ -56,6 +56,7 @@ namespace IronClash.Client.UI
 
         void Update()
         {
+            if (Flow.Ads.Busy) { Show(false); return; }
             var pad = Gamepad.current;
             var keys = Keyboard.current;
             if (Active && PointerUsed()) Leave();

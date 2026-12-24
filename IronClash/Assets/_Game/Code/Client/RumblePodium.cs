@@ -76,6 +76,9 @@ namespace IronClash.Client
             float widest = 0f;
             foreach (int slot in Slots) if (slot >= 0) widest = Mathf.Max(widest, s.Robots[slot].Def.Radius);
             _width = Mathf.Max(2f, widest * 2f + 0.5f);
+            // The owner's steps (Venues/Props/PR_Podium) are 2.52 m across: never narrower than that, wider for a big robot
+            _owners = Resources.Load<GameObject>("Venues/Props/PR_Podium");
+            if (_owners != null) _width = Mathf.Max(_width, OwnerStep);
 
             // Every robot in the arena leaves the floor to the three
             foreach (var v in views)
@@ -115,11 +118,15 @@ namespace IronClash.Client
             GameAudio.Play("crowd_cheer", 0.5f);
         }
 
+        const float OwnerStep = 2.52f;
+        readonly GameObject _owners;
+
         Transform BuildStep(int place, float x)
         {
             var step = new GameObject("Step" + (place + 1)).transform;
             step.SetParent(_root.transform, false);
             step.localPosition = new Vector3(x, -Height[place], 0f); // below the floor until it rises
+            if (OwnerSteps(step, place)) return step;
             float h = Height[place], w = _width;
             Greybox.Box(step, new Vector3(0f, h / 2f, 0f), new Vector3(w, h, w), new Color(0.17f, 0.18f, 0.2f), "Body");
             Greybox.Box(step, new Vector3(0f, h + 0.03f, 0f), new Vector3(w + 0.12f, 0.06f, w + 0.12f), Trim[place], "Top");
@@ -133,6 +140,33 @@ namespace IronClash.Client
             }
             Greybox.Box(step, new Vector3(0f, h - 0.1f, w / 2f + 0.015f), new Vector3(w, 0.05f, 0.03f), Trim[place] * 0.7f, "Band", unlit: true);
             return step;
+        }
+
+        /// <summary>The owner's step for this place (STEP_1 to STEP_3, the same heights), its front to the camera, widened for a
+        /// big robot. False when the podium is missing: then the greybox step is built.</summary>
+        bool OwnerSteps(Transform step, int place)
+        {
+            if (_owners == null) return false;
+            // The whole podium as imported, the other two steps left out, slid so this one stands on the step's spot; a holder
+            // in the step's own axes widens it
+            var holder = new GameObject("Owner").transform;
+            holder.SetParent(step, false);
+            var inst = Object.Instantiate(_owners, holder, false);
+            Transform mine = null;
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.StartsWith("STEP_")) continue;
+                if (t.name == "STEP_" + (place + 1)) mine = t;
+                else t.gameObject.SetActive(false);
+            }
+            if (mine == null) { Object.Destroy(holder.gameObject); return false; }
+            var off = holder.InverseTransformPoint(mine.position);
+            inst.transform.localPosition -= new Vector3(off.x, 0f, off.z);
+            float s = _width / OwnerStep;
+            holder.localScale = new Vector3(s, 1f, s);
+            ArenaView.Dress(inst.transform, null);
+            foreach (var c in inst.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+            return true;
         }
 
         static float Smooth(float t) => t * t * (3f - 2f * t);

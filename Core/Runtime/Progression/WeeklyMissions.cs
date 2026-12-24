@@ -117,7 +117,7 @@ namespace IronClash.Core.Progression
             var finished = new List<WeeklyMission>();
             if (!DailyMissions.Counts(m) || s.Missions == null) return finished;
             bool rumble = m.Mode == MatchMode.Rumble;
-            bool crowd = rumble || m.Mode == MatchMode.Meltdown; // last robot standing: its knockouts count
+            bool crowd = rumble || m.Mode == MatchMode.Meltdown || m.Mode == MatchMode.TeamBrawl; // wrecks decide it: its knockouts count
             foreach (var mission in s.Missions)
             {
                 if (mission.Done) continue;
@@ -171,7 +171,7 @@ namespace IronClash.Core.Progression
             if (valid)
                 foreach (var m in s.Missions)
                 {
-                    if (m == null || GoalOf(m.Kind) != m.Goal) { valid = false; break; }
+                    if (m == null || m.Goal <= 0 || GoalOf(m.Kind) != m.Goal) { valid = false; break; } // an unknown kind has no goal
                     m.Robots ??= new List<string>();
                     int progress = Math.Clamp(m.Progress, 0, m.Goal);
                     if (m.Kind == WeeklyKind.RobotsWon) progress = Math.Min(progress, m.Robots.Count);

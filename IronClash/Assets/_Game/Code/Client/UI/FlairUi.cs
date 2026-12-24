@@ -83,8 +83,13 @@ namespace IronClash.Client.UI
         public static string How(string key)
         {
             var item = Item(key);
-            return item == null ? "" : L.T("flair.how_toast", Name(key), L.T("flair.how." + item.Need, item.Need == Flair.Need.Event ? EventName(item) : (object)item.Amount));
+            return item == null ? "" : L.T("flair.how_toast", Name(key), Earn(item));
         }
+
+        /// <summary>What earns a piece of flair: "win 10 fights." Empty for what everyone has from the start.</summary>
+        public static string Earn(Flair.Item item) =>
+            item == null || item.Need == Flair.Need.Free ? ""
+            : L.T("flair.how." + item.Need, item.Need == Flair.Need.Event ? EventName(item) : (object)item.Amount);
 
         /// <summary>The weekend event whose last goal wins an event flag, by name.</summary>
         static string EventName(Flair.Item item)

@@ -63,7 +63,7 @@ namespace IronClash.Client.UI.Screens
     /// </summary>
     public sealed class GauntletScreen : UiScreen
     {
-        public override string Background => "Bg_title";
+        public override string Background => "Bg_gauntlet";
         public override string TitleKey => "gauntlet.title";
 
         const float Rung = 236f, RungW = 222f, RungH = 262f;
@@ -148,8 +148,8 @@ namespace IronClash.Client.UI.Screens
                 next ? UiKit.TextColour : UiKit.Muted);
             skill.fontStyle = next ? FontStyle.Bold : FontStyle.Normal;
             Hub.Small(card, L.T("gauntlet.power", Mathf.RoundToInt(round_.PowerScale * 100f)), 20, new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(RungW - 16f, 32f), UiKit.Muted);
-            UiKit.Img("Coin", card, Hub.CurrencyIcon(Currency.Coins), new Vector2(0.5f, 0f), new Vector2(-44f, 18f), new Vector2(44f, 44f));
-            var pay = Hub.Small(card, "+" + round_.Coins.ToString("N0"), 26, new Vector2(0.5f, 0f), new Vector2(26f, 22f), new Vector2(110f, 36f), UiKit.Hazard, TextAnchor.MiddleLeft);
+            UiKit.Img("Coin", card, Hub.CurrencyIcon(Currency.Coins), new Vector2(0.5f, 0f), new Vector2(-34f, 18f), new Vector2(44f, 44f));
+            var pay = Hub.Small(card, "+" + round_.Coins.ToString("N0"), 26, new Vector2(0.5f, 0f), new Vector2(50f, 22f), new Vector2(110f, 36f), UiKit.Hazard, TextAnchor.MiddleLeft);
             pay.fontStyle = FontStyle.Bold;
         }
 

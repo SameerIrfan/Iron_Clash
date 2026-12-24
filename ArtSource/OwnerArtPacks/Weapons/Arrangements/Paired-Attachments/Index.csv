@@ -1,0 +1,273 @@
+﻿Robot and colour,Collection,IDs,Equipment,Original parts to hide
+Anvil_Blue,Pair AN-01 + AN-03,AN-01 + AN-03,Flamethrower - front shield + Spinning blade,None
+Anvil_Blue,Pair AN-01 + AN-05,AN-01 + AN-05,Flamethrower - front shield + Electric shockers,None
+Anvil_Blue,Pair AN-01 + AN-07,AN-01 + AN-07,Flamethrower - front shield + Wrap armour,None
+Anvil_Blue,Pair AN-02 + AN-03,AN-02 + AN-03,Flamethrower - rear outlet + Spinning blade,None
+Anvil_Blue,Pair AN-02 + AN-05,AN-02 + AN-05,Flamethrower - rear outlet + Electric shockers,None
+Anvil_Blue,Pair AN-02 + AN-06,AN-02 + AN-06,Flamethrower - rear outlet + Front shield,None
+Anvil_Blue,Pair AN-03 + AN-05,AN-03 + AN-05,Spinning blade + Electric shockers,None
+Anvil_Blue,Pair AN-03 + AN-07,AN-03 + AN-07,Spinning blade + Wrap armour,None
+Anvil_Blue,Pair AN-05 + AN-07,AN-05 + AN-07,Electric shockers + Wrap armour,None
+Anvil_Blue,Pair AN-06 + AN-01,AN-06 + AN-01,Front shield + Flamethrower - front shield,None
+Anvil_Blue,Pair AN-06 + AN-03,AN-06 + AN-03,Front shield + Spinning blade,None
+Anvil_Blue,Pair AN-06 + AN-05,AN-06 + AN-05,Front shield + Electric shockers,None
+Anvil_Blue,Pair AN-06 + AN-07,AN-06 + AN-07,Front shield + Wrap armour,None
+Anvil_Blue,Pair AN-07 + AN-02,AN-07 + AN-02,Wrap armour + Flamethrower - rear outlet,None
+Anvil_Red,Pair AN-01 + AN-03,AN-01 + AN-03,Flamethrower - front shield + Spinning blade,None
+Anvil_Red,Pair AN-01 + AN-05,AN-01 + AN-05,Flamethrower - front shield + Electric shockers,None
+Anvil_Red,Pair AN-01 + AN-07,AN-01 + AN-07,Flamethrower - front shield + Wrap armour,None
+Anvil_Red,Pair AN-02 + AN-03,AN-02 + AN-03,Flamethrower - rear outlet + Spinning blade,None
+Anvil_Red,Pair AN-02 + AN-05,AN-02 + AN-05,Flamethrower - rear outlet + Electric shockers,None
+Anvil_Red,Pair AN-02 + AN-06,AN-02 + AN-06,Flamethrower - rear outlet + Front shield,None
+Anvil_Red,Pair AN-03 + AN-05,AN-03 + AN-05,Spinning blade + Electric shockers,None
+Anvil_Red,Pair AN-03 + AN-07,AN-03 + AN-07,Spinning blade + Wrap armour,None
+Anvil_Red,Pair AN-05 + AN-07,AN-05 + AN-07,Electric shockers + Wrap armour,None
+Anvil_Red,Pair AN-06 + AN-01,AN-06 + AN-01,Front shield + Flamethrower - front shield,None
+Anvil_Red,Pair AN-06 + AN-03,AN-06 + AN-03,Front shield + Spinning blade,None
+Anvil_Red,Pair AN-06 + AN-05,AN-06 + AN-05,Front shield + Electric shockers,None
+Anvil_Red,Pair AN-06 + AN-07,AN-06 + AN-07,Front shield + Wrap armour,None
+Anvil_Red,Pair AN-07 + AN-02,AN-07 + AN-02,Wrap armour + Flamethrower - rear outlet,None
+Bolt_Blue,Pair BO-01 + BO-02,BO-01 + BO-02,Spinning blade + Chainsaw,None
+Bolt_Blue,Pair BO-01 + BO-03,BO-01 + BO-03,Spinning blade + Flamethrower,None
+Bolt_Blue,Pair BO-01 + BO-04,BO-01 + BO-04,Spinning blade + Hammer,None
+Bolt_Blue,Pair BO-01 + BO-05,BO-01 + BO-05,Spinning blade + Front shield,Arc_-1 and Arc_1
+Bolt_Blue,Pair BO-01 + BO-06,BO-01 + BO-06,Spinning blade + Wrap armour,None
+Bolt_Blue,Pair BO-02 + BO-03,BO-02 + BO-03,Chainsaw + Flamethrower,None
+Bolt_Blue,Pair BO-02 + BO-05,BO-02 + BO-05,Chainsaw + Front shield,Arc_-1 and Arc_1
+Bolt_Blue,Pair BO-02 + BO-06,BO-02 + BO-06,Chainsaw + Wrap armour,None
+Bolt_Blue,Pair BO-03 + BO-04,BO-03 + BO-04,Flamethrower + Hammer,None
+Bolt_Blue,Pair BO-03 + BO-05,BO-03 + BO-05,Flamethrower + Front shield,Arc_-1 and Arc_1
+Bolt_Blue,Pair BO-03 + BO-06,BO-03 + BO-06,Flamethrower + Wrap armour,None
+Bolt_Blue,Pair BO-04 + BO-02,BO-04 + BO-02,Hammer + Chainsaw,None
+Bolt_Blue,Pair BO-04 + BO-05,BO-04 + BO-05,Hammer + Front shield,Arc_-1 and Arc_1
+Bolt_Blue,Pair BO-04 + BO-06,BO-04 + BO-06,Hammer + Wrap armour,None
+Bolt_Blue,Pair BO-05 + BO-06,BO-05 + BO-06,Front shield + Wrap armour,Arc_-1 and Arc_1
+Bolt_Red,Pair BO-01 + BO-02,BO-01 + BO-02,Spinning blade + Chainsaw,None
+Bolt_Red,Pair BO-01 + BO-03,BO-01 + BO-03,Spinning blade + Flamethrower,None
+Bolt_Red,Pair BO-01 + BO-04,BO-01 + BO-04,Spinning blade + Hammer,None
+Bolt_Red,Pair BO-01 + BO-05,BO-01 + BO-05,Spinning blade + Front shield,Arc_-1 and Arc_1
+Bolt_Red,Pair BO-01 + BO-06,BO-01 + BO-06,Spinning blade + Wrap armour,None
+Bolt_Red,Pair BO-02 + BO-03,BO-02 + BO-03,Chainsaw + Flamethrower,None
+Bolt_Red,Pair BO-02 + BO-05,BO-02 + BO-05,Chainsaw + Front shield,Arc_-1 and Arc_1
+Bolt_Red,Pair BO-02 + BO-06,BO-02 + BO-06,Chainsaw + Wrap armour,None
+Bolt_Red,Pair BO-03 + BO-04,BO-03 + BO-04,Flamethrower + Hammer,None
+Bolt_Red,Pair BO-03 + BO-05,BO-03 + BO-05,Flamethrower + Front shield,Arc_-1 and Arc_1
+Bolt_Red,Pair BO-03 + BO-06,BO-03 + BO-06,Flamethrower + Wrap armour,None
+Bolt_Red,Pair BO-04 + BO-02,BO-04 + BO-02,Hammer + Chainsaw,None
+Bolt_Red,Pair BO-04 + BO-05,BO-04 + BO-05,Hammer + Front shield,Arc_-1 and Arc_1
+Bolt_Red,Pair BO-04 + BO-06,BO-04 + BO-06,Hammer + Wrap armour,None
+Bolt_Red,Pair BO-05 + BO-06,BO-05 + BO-06,Front shield + Wrap armour,Arc_-1 and Arc_1
+Bulwark_Blue,Pair BU-01 + BU-02,BU-01 + BU-02,Spinning blade + Chainsaw,None
+Bulwark_Blue,Pair BU-01 + BU-03,BU-01 + BU-03,Spinning blade + Electric shockers,None
+Bulwark_Blue,Pair BU-01 + BU-04,BU-01 + BU-04,Spinning blade + Flamethrower,None
+Bulwark_Blue,Pair BU-01 + BU-05,BU-01 + BU-05,Spinning blade + Hammer,None
+Bulwark_Blue,Pair BU-01 + BU-07,BU-01 + BU-07,Spinning blade + Wrap armour,None
+Bulwark_Blue,Pair BU-02 + BU-03,BU-02 + BU-03,Chainsaw + Electric shockers,None
+Bulwark_Blue,Pair BU-02 + BU-04,BU-02 + BU-04,Chainsaw + Flamethrower,None
+Bulwark_Blue,Pair BU-02 + BU-05,BU-02 + BU-05,Chainsaw + Hammer,None
+Bulwark_Blue,Pair BU-02 + BU-06,BU-02 + BU-06,Chainsaw + Front shield,None
+Bulwark_Blue,Pair BU-02 + BU-07,BU-02 + BU-07,Chainsaw + Wrap armour,None
+Bulwark_Blue,Pair BU-03 + BU-04,BU-03 + BU-04,Electric shockers + Flamethrower,None
+Bulwark_Blue,Pair BU-03 + BU-05,BU-03 + BU-05,Electric shockers + Hammer,None
+Bulwark_Blue,Pair BU-03 + BU-07,BU-03 + BU-07,Electric shockers + Wrap armour,None
+Bulwark_Blue,Pair BU-04 + BU-05,BU-04 + BU-05,Flamethrower + Hammer,None
+Bulwark_Blue,Pair BU-04 + BU-07,BU-04 + BU-07,Flamethrower + Wrap armour,None
+Bulwark_Blue,Pair BU-05 + BU-06,BU-05 + BU-06,Hammer + Front shield,None
+Bulwark_Blue,Pair BU-05 + BU-07,BU-05 + BU-07,Hammer + Wrap armour,None
+Bulwark_Blue,Pair BU-06 + BU-01,BU-06 + BU-01,Front shield + Spinning blade,None
+Bulwark_Blue,Pair BU-06 + BU-03,BU-06 + BU-03,Front shield + Electric shockers,None
+Bulwark_Blue,Pair BU-06 + BU-04,BU-06 + BU-04,Front shield + Flamethrower,None
+Bulwark_Blue,Pair BU-06 + BU-07,BU-06 + BU-07,Front shield + Wrap armour,None
+Bulwark_Red,Pair BU-01 + BU-02,BU-01 + BU-02,Spinning blade + Chainsaw,None
+Bulwark_Red,Pair BU-01 + BU-03,BU-01 + BU-03,Spinning blade + Electric shockers,None
+Bulwark_Red,Pair BU-01 + BU-04,BU-01 + BU-04,Spinning blade + Flamethrower,None
+Bulwark_Red,Pair BU-01 + BU-05,BU-01 + BU-05,Spinning blade + Hammer,None
+Bulwark_Red,Pair BU-01 + BU-07,BU-01 + BU-07,Spinning blade + Wrap armour,None
+Bulwark_Red,Pair BU-02 + BU-03,BU-02 + BU-03,Chainsaw + Electric shockers,None
+Bulwark_Red,Pair BU-02 + BU-04,BU-02 + BU-04,Chainsaw + Flamethrower,None
+Bulwark_Red,Pair BU-02 + BU-05,BU-02 + BU-05,Chainsaw + Hammer,None
+Bulwark_Red,Pair BU-02 + BU-06,BU-02 + BU-06,Chainsaw + Front shield,None
+Bulwark_Red,Pair BU-02 + BU-07,BU-02 + BU-07,Chainsaw + Wrap armour,None
+Bulwark_Red,Pair BU-03 + BU-04,BU-03 + BU-04,Electric shockers + Flamethrower,None
+Bulwark_Red,Pair BU-03 + BU-05,BU-03 + BU-05,Electric shockers + Hammer,None
+Bulwark_Red,Pair BU-03 + BU-07,BU-03 + BU-07,Electric shockers + Wrap armour,None
+Bulwark_Red,Pair BU-04 + BU-05,BU-04 + BU-05,Flamethrower + Hammer,None
+Bulwark_Red,Pair BU-04 + BU-07,BU-04 + BU-07,Flamethrower + Wrap armour,None
+Bulwark_Red,Pair BU-05 + BU-06,BU-05 + BU-06,Hammer + Front shield,None
+Bulwark_Red,Pair BU-05 + BU-07,BU-05 + BU-07,Hammer + Wrap armour,None
+Bulwark_Red,Pair BU-06 + BU-01,BU-06 + BU-01,Front shield + Spinning blade,None
+Bulwark_Red,Pair BU-06 + BU-03,BU-06 + BU-03,Front shield + Electric shockers,None
+Bulwark_Red,Pair BU-06 + BU-04,BU-06 + BU-04,Front shield + Flamethrower,None
+Bulwark_Red,Pair BU-06 + BU-07,BU-06 + BU-07,Front shield + Wrap armour,None
+Dart_Blue,Pair DA-01 + DA-02,DA-01 + DA-02,Spinning blade + Chainsaw,None
+Dart_Blue,Pair DA-01 + DA-03,DA-01 + DA-03,Spinning blade + Electric shockers,None
+Dart_Blue,Pair DA-01 + DA-04,DA-01 + DA-04,Spinning blade + Flamethrower,None
+Dart_Blue,Pair DA-01 + DA-05,DA-01 + DA-05,Spinning blade + Front shield,None
+Dart_Blue,Pair DA-01 + DA-06,DA-01 + DA-06,Spinning blade + Wrap armour,None
+Dart_Blue,Pair DA-02 + DA-03,DA-02 + DA-03,Chainsaw + Electric shockers,None
+Dart_Blue,Pair DA-02 + DA-04,DA-02 + DA-04,Chainsaw + Flamethrower,None
+Dart_Blue,Pair DA-02 + DA-05,DA-02 + DA-05,Chainsaw + Front shield,None
+Dart_Blue,Pair DA-02 + DA-06,DA-02 + DA-06,Chainsaw + Wrap armour,None
+Dart_Blue,Pair DA-03 + DA-04,DA-03 + DA-04,Electric shockers + Flamethrower,None
+Dart_Blue,Pair DA-03 + DA-05,DA-03 + DA-05,Electric shockers + Front shield,None
+Dart_Blue,Pair DA-03 + DA-06,DA-03 + DA-06,Electric shockers + Wrap armour,None
+Dart_Blue,Pair DA-04 + DA-05,DA-04 + DA-05,Flamethrower + Front shield,None
+Dart_Blue,Pair DA-04 + DA-06,DA-04 + DA-06,Flamethrower + Wrap armour,None
+Dart_Blue,Pair DA-06 + DA-05,DA-06 + DA-05,Wrap armour + Front shield,None
+Dart_Red,Pair DA-01 + DA-02,DA-01 + DA-02,Spinning blade + Chainsaw,None
+Dart_Red,Pair DA-01 + DA-03,DA-01 + DA-03,Spinning blade + Electric shockers,None
+Dart_Red,Pair DA-01 + DA-04,DA-01 + DA-04,Spinning blade + Flamethrower,None
+Dart_Red,Pair DA-01 + DA-05,DA-01 + DA-05,Spinning blade + Front shield,None
+Dart_Red,Pair DA-01 + DA-06,DA-01 + DA-06,Spinning blade + Wrap armour,None
+Dart_Red,Pair DA-02 + DA-03,DA-02 + DA-03,Chainsaw + Electric shockers,None
+Dart_Red,Pair DA-02 + DA-04,DA-02 + DA-04,Chainsaw + Flamethrower,None
+Dart_Red,Pair DA-02 + DA-05,DA-02 + DA-05,Chainsaw + Front shield,None
+Dart_Red,Pair DA-02 + DA-06,DA-02 + DA-06,Chainsaw + Wrap armour,None
+Dart_Red,Pair DA-03 + DA-04,DA-03 + DA-04,Electric shockers + Flamethrower,None
+Dart_Red,Pair DA-03 + DA-05,DA-03 + DA-05,Electric shockers + Front shield,None
+Dart_Red,Pair DA-03 + DA-06,DA-03 + DA-06,Electric shockers + Wrap armour,None
+Dart_Red,Pair DA-04 + DA-05,DA-04 + DA-05,Flamethrower + Front shield,None
+Dart_Red,Pair DA-04 + DA-06,DA-04 + DA-06,Flamethrower + Wrap armour,None
+Dart_Red,Pair DA-06 + DA-05,DA-06 + DA-05,Wrap armour + Front shield,None
+Ironcrusher_Blue,Pair IC-01 + IC-02,IC-01 + IC-02,Spinning blade + Chainsaw,None
+Ironcrusher_Blue,Pair IC-01 + IC-03,IC-01 + IC-03,Spinning blade + Electric shockers,None
+Ironcrusher_Blue,Pair IC-01 + IC-04,IC-01 + IC-04,Spinning blade + Flamethrower,None
+Ironcrusher_Blue,Pair IC-01 + IC-05,IC-01 + IC-05,Spinning blade + Hammer,None
+Ironcrusher_Blue,Pair IC-01 + IC-07,IC-01 + IC-07,Spinning blade + Wrap armour,None
+Ironcrusher_Blue,Pair IC-02 + IC-03,IC-02 + IC-03,Chainsaw + Electric shockers,None
+Ironcrusher_Blue,Pair IC-02 + IC-04,IC-02 + IC-04,Chainsaw + Flamethrower,None
+Ironcrusher_Blue,Pair IC-02 + IC-05,IC-02 + IC-05,Chainsaw + Hammer,None
+Ironcrusher_Blue,Pair IC-02 + IC-07,IC-02 + IC-07,Chainsaw + Wrap armour,None
+Ironcrusher_Blue,Pair IC-03 + IC-04,IC-03 + IC-04,Electric shockers + Flamethrower,None
+Ironcrusher_Blue,Pair IC-03 + IC-05,IC-03 + IC-05,Electric shockers + Hammer,None
+Ironcrusher_Blue,Pair IC-03 + IC-07,IC-03 + IC-07,Electric shockers + Wrap armour,None
+Ironcrusher_Blue,Pair IC-04 + IC-07,IC-04 + IC-07,Flamethrower + Wrap armour,None
+Ironcrusher_Blue,Pair IC-05 + IC-04,IC-05 + IC-04,Hammer + Flamethrower,None
+Ironcrusher_Blue,Pair IC-05 + IC-06,IC-05 + IC-06,Hammer + Front shield,None
+Ironcrusher_Blue,Pair IC-05 + IC-07,IC-05 + IC-07,Hammer + Wrap armour,None
+Ironcrusher_Blue,Pair IC-06 + IC-01,IC-06 + IC-01,Front shield + Spinning blade,None
+Ironcrusher_Blue,Pair IC-06 + IC-02,IC-06 + IC-02,Front shield + Chainsaw,None
+Ironcrusher_Blue,Pair IC-06 + IC-03,IC-06 + IC-03,Front shield + Electric shockers,None
+Ironcrusher_Blue,Pair IC-06 + IC-04,IC-06 + IC-04,Front shield + Flamethrower,None
+Ironcrusher_Blue,Pair IC-06 + IC-07,IC-06 + IC-07,Front shield + Wrap armour,None
+Ironcrusher_Red,Pair IC-01 + IC-02,IC-01 + IC-02,Spinning blade + Chainsaw,None
+Ironcrusher_Red,Pair IC-01 + IC-03,IC-01 + IC-03,Spinning blade + Electric shockers,None
+Ironcrusher_Red,Pair IC-01 + IC-04,IC-01 + IC-04,Spinning blade + Flamethrower,None
+Ironcrusher_Red,Pair IC-01 + IC-05,IC-01 + IC-05,Spinning blade + Hammer,None
+Ironcrusher_Red,Pair IC-01 + IC-07,IC-01 + IC-07,Spinning blade + Wrap armour,None
+Ironcrusher_Red,Pair IC-02 + IC-03,IC-02 + IC-03,Chainsaw + Electric shockers,None
+Ironcrusher_Red,Pair IC-02 + IC-04,IC-02 + IC-04,Chainsaw + Flamethrower,None
+Ironcrusher_Red,Pair IC-02 + IC-05,IC-02 + IC-05,Chainsaw + Hammer,None
+Ironcrusher_Red,Pair IC-02 + IC-07,IC-02 + IC-07,Chainsaw + Wrap armour,None
+Ironcrusher_Red,Pair IC-03 + IC-04,IC-03 + IC-04,Electric shockers + Flamethrower,None
+Ironcrusher_Red,Pair IC-03 + IC-05,IC-03 + IC-05,Electric shockers + Hammer,None
+Ironcrusher_Red,Pair IC-03 + IC-07,IC-03 + IC-07,Electric shockers + Wrap armour,None
+Ironcrusher_Red,Pair IC-04 + IC-07,IC-04 + IC-07,Flamethrower + Wrap armour,None
+Ironcrusher_Red,Pair IC-05 + IC-04,IC-05 + IC-04,Hammer + Flamethrower,None
+Ironcrusher_Red,Pair IC-05 + IC-06,IC-05 + IC-06,Hammer + Front shield,None
+Ironcrusher_Red,Pair IC-05 + IC-07,IC-05 + IC-07,Hammer + Wrap armour,None
+Ironcrusher_Red,Pair IC-06 + IC-01,IC-06 + IC-01,Front shield + Spinning blade,None
+Ironcrusher_Red,Pair IC-06 + IC-02,IC-06 + IC-02,Front shield + Chainsaw,None
+Ironcrusher_Red,Pair IC-06 + IC-03,IC-06 + IC-03,Front shield + Electric shockers,None
+Ironcrusher_Red,Pair IC-06 + IC-04,IC-06 + IC-04,Front shield + Flamethrower,None
+Ironcrusher_Red,Pair IC-06 + IC-07,IC-06 + IC-07,Front shield + Wrap armour,None
+Riveter_Blue,Pair RI-01 + RI-02,RI-01 + RI-02,Spinning blade + Chainsaw,None
+Riveter_Blue,Pair RI-01 + RI-03,RI-01 + RI-03,Spinning blade + Electric shockers,None
+Riveter_Blue,Pair RI-01 + RI-04,RI-01 + RI-04,Spinning blade + Flamethrower,None
+Riveter_Blue,Pair RI-01 + RI-05,RI-01 + RI-05,Spinning blade + Hammer,None
+Riveter_Blue,Pair RI-01 + RI-07,RI-01 + RI-07,Spinning blade + Wrap armour,None
+Riveter_Blue,Pair RI-02 + RI-03,RI-02 + RI-03,Chainsaw + Electric shockers,None
+Riveter_Blue,Pair RI-02 + RI-04,RI-02 + RI-04,Chainsaw + Flamethrower,None
+Riveter_Blue,Pair RI-02 + RI-05,RI-02 + RI-05,Chainsaw + Hammer,None
+Riveter_Blue,Pair RI-02 + RI-06,RI-02 + RI-06,Chainsaw + Front shield,None
+Riveter_Blue,Pair RI-02 + RI-07,RI-02 + RI-07,Chainsaw + Wrap armour,None
+Riveter_Blue,Pair RI-03 + RI-04,RI-03 + RI-04,Electric shockers + Flamethrower,None
+Riveter_Blue,Pair RI-03 + RI-05,RI-03 + RI-05,Electric shockers + Hammer,None
+Riveter_Blue,Pair RI-03 + RI-07,RI-03 + RI-07,Electric shockers + Wrap armour,None
+Riveter_Blue,Pair RI-04 + RI-05,RI-04 + RI-05,Flamethrower + Hammer,None
+Riveter_Blue,Pair RI-04 + RI-06,RI-04 + RI-06,Flamethrower + Front shield,None
+Riveter_Blue,Pair RI-04 + RI-07,RI-04 + RI-07,Flamethrower + Wrap armour,None
+Riveter_Blue,Pair RI-05 + RI-06,RI-05 + RI-06,Hammer + Front shield,None
+Riveter_Blue,Pair RI-05 + RI-07,RI-05 + RI-07,Hammer + Wrap armour,None
+Riveter_Blue,Pair RI-06 + RI-01,RI-06 + RI-01,Front shield + Spinning blade,None
+Riveter_Blue,Pair RI-06 + RI-03,RI-06 + RI-03,Front shield + Electric shockers,None
+Riveter_Blue,Pair RI-06 + RI-07,RI-06 + RI-07,Front shield + Wrap armour,None
+Riveter_Red,Pair RI-01 + RI-02,RI-01 + RI-02,Spinning blade + Chainsaw,None
+Riveter_Red,Pair RI-01 + RI-03,RI-01 + RI-03,Spinning blade + Electric shockers,None
+Riveter_Red,Pair RI-01 + RI-04,RI-01 + RI-04,Spinning blade + Flamethrower,None
+Riveter_Red,Pair RI-01 + RI-05,RI-01 + RI-05,Spinning blade + Hammer,None
+Riveter_Red,Pair RI-01 + RI-07,RI-01 + RI-07,Spinning blade + Wrap armour,None
+Riveter_Red,Pair RI-02 + RI-03,RI-02 + RI-03,Chainsaw + Electric shockers,None
+Riveter_Red,Pair RI-02 + RI-04,RI-02 + RI-04,Chainsaw + Flamethrower,None
+Riveter_Red,Pair RI-02 + RI-05,RI-02 + RI-05,Chainsaw + Hammer,None
+Riveter_Red,Pair RI-02 + RI-06,RI-02 + RI-06,Chainsaw + Front shield,None
+Riveter_Red,Pair RI-02 + RI-07,RI-02 + RI-07,Chainsaw + Wrap armour,None
+Riveter_Red,Pair RI-03 + RI-04,RI-03 + RI-04,Electric shockers + Flamethrower,None
+Riveter_Red,Pair RI-03 + RI-05,RI-03 + RI-05,Electric shockers + Hammer,None
+Riveter_Red,Pair RI-03 + RI-07,RI-03 + RI-07,Electric shockers + Wrap armour,None
+Riveter_Red,Pair RI-04 + RI-05,RI-04 + RI-05,Flamethrower + Hammer,None
+Riveter_Red,Pair RI-04 + RI-06,RI-04 + RI-06,Flamethrower + Front shield,None
+Riveter_Red,Pair RI-04 + RI-07,RI-04 + RI-07,Flamethrower + Wrap armour,None
+Riveter_Red,Pair RI-05 + RI-06,RI-05 + RI-06,Hammer + Front shield,None
+Riveter_Red,Pair RI-05 + RI-07,RI-05 + RI-07,Hammer + Wrap armour,None
+Riveter_Red,Pair RI-06 + RI-01,RI-06 + RI-01,Front shield + Spinning blade,None
+Riveter_Red,Pair RI-06 + RI-03,RI-06 + RI-03,Front shield + Electric shockers,None
+Riveter_Red,Pair RI-06 + RI-07,RI-06 + RI-07,Front shield + Wrap armour,None
+Roborage_Blue,Pair RR-01 + RR-02,RR-01 + RR-02,Electric shockers + Flamethrower,None
+Roborage_Blue,Pair RR-01 + RR-02B,RR-01 + RR-02B,Electric shockers + Flamethrower - Front outlets,None
+Roborage_Blue,Pair RR-01 + RR-04,RR-01 + RR-04,Electric shockers + Wrap armour,None
+Roborage_Blue,Pair RR-02 + RR-03,RR-02 + RR-03,Flamethrower + Front shield,None
+Roborage_Blue,Pair RR-02B + RR-04,RR-02B + RR-04,Flamethrower - Front outlets + Wrap armour,None
+Roborage_Blue,Pair RR-03 + RR-01,RR-03 + RR-01,Front shield + Electric shockers,None
+Roborage_Blue,Pair RR-03 + RR-02B,RR-03 + RR-02B,Front shield + Flamethrower - Front outlets,None
+Roborage_Blue,Pair RR-03 + RR-04,RR-03 + RR-04,Front shield + Wrap armour,None
+Roborage_Blue,Pair RR-04 + RR-02,RR-04 + RR-02,Wrap armour + Flamethrower,None
+Roborage_Red,Pair RR-01 + RR-02,RR-01 + RR-02,Electric shockers + Flamethrower,None
+Roborage_Red,Pair RR-01 + RR-02B,RR-01 + RR-02B,Electric shockers + Flamethrower - Front outlets,None
+Roborage_Red,Pair RR-01 + RR-04,RR-01 + RR-04,Electric shockers + Wrap armour,None
+Roborage_Red,Pair RR-02 + RR-03,RR-02 + RR-03,Flamethrower + Front shield,None
+Roborage_Red,Pair RR-02B + RR-04,RR-02B + RR-04,Flamethrower - Front outlets + Wrap armour,None
+Roborage_Red,Pair RR-03 + RR-01,RR-03 + RR-01,Front shield + Electric shockers,None
+Roborage_Red,Pair RR-03 + RR-02B,RR-03 + RR-02B,Front shield + Flamethrower - Front outlets,None
+Roborage_Red,Pair RR-03 + RR-04,RR-03 + RR-04,Front shield + Wrap armour,None
+Roborage_Red,Pair RR-04 + RR-02,RR-04 + RR-02,Wrap armour + Flamethrower,None
+Yarddog_Blue,Pair YD-01 + YD-02,YD-01 + YD-02,Spinning blade + Chainsaw,None
+Yarddog_Blue,Pair YD-01 + YD-03,YD-01 + YD-03,Spinning blade + Electric shockers,None
+Yarddog_Blue,Pair YD-01 + YD-04,YD-01 + YD-04,Spinning blade + Flamethrower,None
+Yarddog_Blue,Pair YD-01 + YD-04B,YD-01 + YD-04B,Spinning blade + Flamethrower - Larger outlets,None
+Yarddog_Blue,Pair YD-01 + YD-06,YD-01 + YD-06,Spinning blade + Wrap armour,None
+Yarddog_Blue,Pair YD-02 + YD-03,YD-02 + YD-03,Chainsaw + Electric shockers,None
+Yarddog_Blue,Pair YD-02 + YD-04,YD-02 + YD-04,Chainsaw + Flamethrower,None
+Yarddog_Blue,Pair YD-02 + YD-04B,YD-02 + YD-04B,Chainsaw + Flamethrower - Larger outlets,None
+Yarddog_Blue,Pair YD-02 + YD-05,YD-02 + YD-05,Chainsaw + Front shield,None
+Yarddog_Blue,Pair YD-02 + YD-06,YD-02 + YD-06,Chainsaw + Wrap armour,None
+Yarddog_Blue,Pair YD-03 + YD-04,YD-03 + YD-04,Electric shockers + Flamethrower,None
+Yarddog_Blue,Pair YD-03 + YD-04B,YD-03 + YD-04B,Electric shockers + Flamethrower - Larger outlets,None
+Yarddog_Blue,Pair YD-03 + YD-05,YD-03 + YD-05,Electric shockers + Front shield,None
+Yarddog_Blue,Pair YD-03 + YD-06,YD-03 + YD-06,Electric shockers + Wrap armour,None
+Yarddog_Blue,Pair YD-04 + YD-06,YD-04 + YD-06,Flamethrower + Wrap armour,None
+Yarddog_Blue,Pair YD-04B + YD-06,YD-04B + YD-06,Flamethrower - Larger outlets + Wrap armour,None
+Yarddog_Blue,Pair YD-05 + YD-01,YD-05 + YD-01,Front shield + Spinning blade,None
+Yarddog_Blue,Pair YD-05 + YD-04,YD-05 + YD-04,Front shield + Flamethrower,None
+Yarddog_Blue,Pair YD-05 + YD-04B,YD-05 + YD-04B,Front shield + Flamethrower - Larger outlets,None
+Yarddog_Blue,Pair YD-05 + YD-06,YD-05 + YD-06,Front shield + Wrap armour,None
+Yarddog_Red,Pair YD-01 + YD-02,YD-01 + YD-02,Spinning blade + Chainsaw,None
+Yarddog_Red,Pair YD-01 + YD-03,YD-01 + YD-03,Spinning blade + Electric shockers,None
+Yarddog_Red,Pair YD-01 + YD-04,YD-01 + YD-04,Spinning blade + Flamethrower,None
+Yarddog_Red,Pair YD-01 + YD-04B,YD-01 + YD-04B,Spinning blade + Flamethrower - Larger outlets,None
+Yarddog_Red,Pair YD-01 + YD-06,YD-01 + YD-06,Spinning blade + Wrap armour,None
+Yarddog_Red,Pair YD-02 + YD-03,YD-02 + YD-03,Chainsaw + Electric shockers,None
+Yarddog_Red,Pair YD-02 + YD-04,YD-02 + YD-04,Chainsaw + Flamethrower,None
+Yarddog_Red,Pair YD-02 + YD-04B,YD-02 + YD-04B,Chainsaw + Flamethrower - Larger outlets,None
+Yarddog_Red,Pair YD-02 + YD-05,YD-02 + YD-05,Chainsaw + Front shield,None
+Yarddog_Red,Pair YD-02 + YD-06,YD-02 + YD-06,Chainsaw + Wrap armour,None
+Yarddog_Red,Pair YD-03 + YD-04,YD-03 + YD-04,Electric shockers + Flamethrower,None
+Yarddog_Red,Pair YD-03 + YD-04B,YD-03 + YD-04B,Electric shockers + Flamethrower - Larger outlets,None
+Yarddog_Red,Pair YD-03 + YD-05,YD-03 + YD-05,Electric shockers + Front shield,None
+Yarddog_Red,Pair YD-03 + YD-06,YD-03 + YD-06,Electric shockers + Wrap armour,None
+Yarddog_Red,Pair YD-04 + YD-06,YD-04 + YD-06,Flamethrower + Wrap armour,None
+Yarddog_Red,Pair YD-04B + YD-06,YD-04B + YD-06,Flamethrower - Larger outlets + Wrap armour,None
+Yarddog_Red,Pair YD-05 + YD-01,YD-05 + YD-01,Front shield + Spinning blade,None
+Yarddog_Red,Pair YD-05 + YD-04,YD-05 + YD-04,Front shield + Flamethrower,None
+Yarddog_Red,Pair YD-05 + YD-04B,YD-05 + YD-04B,Front shield + Flamethrower - Larger outlets,None
+Yarddog_Red,Pair YD-05 + YD-06,YD-05 + YD-06,Front shield + Wrap armour,None

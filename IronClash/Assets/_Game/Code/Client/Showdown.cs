@@ -21,7 +21,7 @@ namespace IronClash.Client
         readonly float _winnerHeading, _loserHeading, _side, _yaw;
         float _t, _real, _tick, _beat = 0.35f;
 
-        public Showdown(RobotView winner, RobotView loser, Fx fx, CameraRig cam, float arenaHalf)
+        public Showdown(RobotView winner, RobotView loser, Fx fx, CameraRig cam, float arenaHalf, IronClash.Core.Combat.ArenaDef arena = null)
         {
             _winner = winner;
             _loser = loser;
@@ -34,7 +34,7 @@ namespace IronClash.Client
             var d = _loserAt - _winnerFrom;
             d.y = 0f;
             _yaw = d.sqrMagnitude > 0.01f ? Quaternion.LookRotation(d).eulerAngles.y : winner.transform.eulerAngles.y;
-            _side = Finisher.CameraSide(Vector3.Lerp(_winnerFrom, _loserAt, 0.5f), _yaw, arenaHalf);
+            _side = Finisher.CameraSide(Vector3.Lerp(_winnerFrom, _loserAt, 0.5f), _yaw, arenaHalf, arena);
             GameAudio.Play("fb_heartbeat", 0.9f);
         }
 

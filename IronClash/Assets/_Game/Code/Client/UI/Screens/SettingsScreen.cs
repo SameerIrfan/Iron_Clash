@@ -8,7 +8,8 @@ namespace IronClash.Client.UI.Screens
 {
     /// <summary>
     /// Settings (README.md, Appendix D section 3), in five tabs. Every change applies at once and is saved on the device.
-    /// Account links wait for the live accounts (Phase 5); delete account wipes the local profile after a confirmation.
+    /// Facebook login is offered once it can work (Flow.Account); Google Play Games waits for its own set-up. Delete account
+    /// deletes the account and its saved progress, or a guest's progress on this phone, after a confirmation.
     /// </summary>
     public sealed class SettingsScreen : UiScreen
     {
@@ -164,7 +165,7 @@ namespace IronClash.Client.UI.Screens
             tag.color = UiKit.Hazard;
             _row = 1;
             ActionRow("settings.link_google", "settings.link", null, false, "settings.needs_accounts");
-            ActionRow("settings.link_facebook", "settings.link", null, false, "settings.needs_accounts");
+            FacebookRows();
             if (TuningFile.Problem != null || Tuning.Changed > 0)
             {
                 var numbers = UiKit.Label("Numbers", _body, TuningFile.Problem != null ? "settings.tuning_bad" : "settings.tuning", 22, TextAnchor.MiddleLeft, TopLeft,
@@ -179,12 +180,37 @@ namespace IronClash.Client.UI.Screens
                         GameFlow.Instance.StartTutorial();
                     }));
             ActionRow("settings.delete_account", "settings.delete", () =>
-                Router.Confirm(L.T("settings.delete_confirm"), "settings.delete", () =>
+                Router.Confirm(L.T(Account.LoggedIn ? "account.delete_confirm" : "settings.delete_confirm"), "settings.delete", () =>
                 {
+                    if (Account.LoggedIn) { Account.Delete(Rebuild); return; }
                     LocalPlayer.Reset();
                     Router.Toast(L.T("settings.deleted"));
                     Build();
                 }));
+        }
+
+        void Rebuild() { if (Router.Current == this) Build(); }
+
+        /// <summary>Log in, log out, and how safe the progress is. Not in a fight: logging out would take the robot out of it.</summary>
+        void FacebookRows()
+        {
+            if (!Account.Available) { ActionRow("settings.link_facebook", "account.login", null, false, "settings.needs_accounts"); return; }
+            if (!Account.LoggedIn) { ActionRow("settings.link_facebook", "account.login", () => Account.Login(Rebuild), !_inBattle, "account.login_note"); return; }
+            if (Account.LoginEnded)
+            {
+                ActionRow("settings.link_facebook", "account.login_again", () => Account.Login(Rebuild), !_inBattle, "account.ended_note");
+                ActionRow("account.logout_row", "account.logout", () => Router.Confirm(L.T("account.logout_lose"), "account.logout", Account.LogoutAnyway), !_inBattle);
+                return;
+            }
+            ActionRow("settings.link_facebook", "account.logout", () => Router.Confirm(L.T("account.logout_confirm"), "account.logout", () => Account.Logout(Rebuild)), !_inBattle, "account.logged_in_note");
+            _accountNote = _body.Find("Note" + (_row - 1)).GetComponent<Text>();
+        }
+
+        Text _accountNote;
+
+        public override void Tick()
+        {
+            if (_accountNote != null && Account.LoggedIn) _accountNote.text = L.T("account.logged_in_note", Account.Name) + "\n" + Account.SavedLine;
         }
 
         void AboutTab()

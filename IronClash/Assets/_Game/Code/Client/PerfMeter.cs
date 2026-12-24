@@ -118,6 +118,44 @@ namespace IronClash.Client
                    string.Join("\n", groups.OrderByDescending(g => g.Value.draws).Take(60).Select(g => $"  {g.Key}: {g.Value.renderers}r {g.Value.draws}d {g.Value.shadows}s {g.Value.tris}t"));
         }
 
+        /// <summary>
+        /// Autoplay's -perfparts: what each part of the picture costs, by hiding it for a few frames and counting the draws
+        /// without it: every canvas, the particles, the arena, the robots, then the other meshes.
+        /// </summary>
+        public System.Collections.IEnumerator Parts(System.Action<string> done)
+        {
+            var draws = _counters.First(c => c.Name == "Draw Calls Count").Recorder;
+            var passes = _counters.First(c => c.Name == "SetPass Calls Count").Recorder;
+            var lines = new List<string>();
+            var canvases = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas).ToList();
+            var renderers = FindObjectsByType<Renderer>(FindObjectsSortMode.None).ToList();
+            bool Under<T>(Renderer r) where T : Component => r.GetComponentInParent<T>() != null;
+            var groups = new List<(string name, List<Behaviour> canvas, List<Renderer> meshes)>();
+            foreach (var c in canvases) groups.Add(("UI " + c.name, new List<Behaviour> { c }, null));
+            groups.Add(("particles", null, renderers.Where(r => r is ParticleSystemRenderer).ToList()));
+            groups.Add(("arena", null, renderers.Where(r => !(r is ParticleSystemRenderer) && Under<ArenaView>(r)).ToList()));
+            groups.Add(("robots", null, renderers.Where(r => !(r is ParticleSystemRenderer) && Under<RobotView>(r)).ToList()));
+            groups.Add(("other meshes", null, renderers.Where(r => !(r is ParticleSystemRenderer) && !Under<ArenaView>(r) && !Under<RobotView>(r)).ToList()));
+            foreach (var (name, canvas, meshes) in groups)
+            {
+                long[] sum = new long[4];
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool hide = pass == 1;
+                    if (hide) { canvas?.ForEach(c => c.gameObject.layer = 31); meshes?.ForEach(r => { if (r != null) r.forceRenderingOff = true; }); }
+                    var groupsOff = new List<CanvasGroup>();
+                    if (hide && canvas != null) foreach (var c in canvas) { var g = c.gameObject.AddComponent<CanvasGroup>(); g.alpha = 0f; groupsOff.Add(g); }
+                    yield return null; yield return null; yield return null;
+                    for (int i = 0; i < 4; i++) { sum[pass * 2] += draws.LastValue; sum[pass * 2 + 1] += passes.LastValue; yield return null; }
+                    if (hide) { canvas?.ForEach(c => c.gameObject.layer = 5); meshes?.ForEach(r => { if (r != null) r.forceRenderingOff = false; }); }
+                    foreach (var g in groupsOff) Destroy(g);
+                }
+                float d = (sum[0] - sum[2]) / 4f, p = (sum[1] - sum[3]) / 4f;
+                if (Mathf.Abs(d) >= 1f) lines.Add($"  {name}: {d:0} draws, {p:0} setpass (of {sum[0] / 4f:0}, {sum[1] / 4f:0})");
+            }
+            done("What each part costs\n" + string.Join("\n", lines));
+        }
+
         public string Report()
         {
             if (_frames.Count == 0) return "no frames";

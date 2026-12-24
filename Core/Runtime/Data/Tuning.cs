@@ -59,6 +59,7 @@ namespace IronClash.Core.Data
                 Fight(k + "front_damage", () => r.Zones.Front, v => r.Zones.Front = v);
                 Fight(k + "side_damage", () => r.Zones.Side, v => r.Zones.Side = v);
                 Fight(k + "rear_damage", () => r.Zones.Rear, v => r.Zones.Rear = v);
+                Fight(k + "crowd_damage", () => r.CrowdDamage, v => r.CrowdDamage = v);
             }
             foreach (var weapon in GameData.WeaponTemplates)
             {
@@ -141,6 +142,17 @@ namespace IronClash.Core.Data
                 Add($"spin.{i + 1}.percent", 0, 100, true, () => DailyRewards.SpinSegments[i].weight, v => DailyRewards.SpinSegments[i].weight = (int)v);
             }
 
+            foreach (AdPrize prize in Enum.GetValues(typeof(AdPrize)))
+            {
+                int i = (int)prize;
+                Add("ads." + prize.ToString().ToLowerInvariant() + "_a_day", 0, 10, true, () => AdRules.PrizesPerDay[i], v => AdRules.PrizesPerDay[i] = (int)v);
+            }
+            Add("ads.most_coins", 0, 1000, true, () => AdRules.MostCoins, v => AdRules.MostCoins = (long)v);
+            Add("ads.calm_matches", 0, 100, true, () => AdRules.CalmMatches, v => AdRules.CalmMatches = (int)v);
+            Add("ads.matches_between", 2, 50, true, () => AdRules.MatchesBetween, v => AdRules.MatchesBetween = (int)v);
+            Add("ads.seconds_between", 180, 7200, true, () => AdRules.SecondsBetween, v => AdRules.SecondsBetween = (int)v);
+            Add("ads.after_match_a_day", 0, 20, true, () => AdRules.BreaksPerDay, v => AdRules.BreaksPerDay = (int)v);
+
             Coins("level.coins", () => Milestones.LevelCoins, v => Milestones.LevelCoins = v);
             Add("level.coins_per_level", 0, 100, true, () => Milestones.LevelCoinsPerLevel, v => Milestones.LevelCoinsPerLevel = (long)v);
             Add("level.special_cash", 0, 10, true, () => Milestones.LevelCash, v => Milestones.LevelCash = (long)v);
@@ -182,6 +194,11 @@ namespace IronClash.Core.Data
             Add("hill.other_coins", 0, 1000, true, () => Combat.Hill.OtherCoins, v => Combat.Hill.OtherCoins = (long)v);
             Add("hill.knockout_coins", 0, 200, true, () => Combat.Hill.KnockoutCoins, v => Combat.Hill.KnockoutCoins = (long)v);
             Add("series.win_bonus", 0, 2, false, () => Matchmaking.Series.WinBonusShare, v => Matchmaking.Series.WinBonusShare = (float)v);
+            Add("team.win_coins", 0, 1000, true, () => Combat.TeamBrawl.WinCoins, v => Combat.TeamBrawl.WinCoins = (long)v);
+            Add("team.loss_coins", 0, 1000, true, () => Combat.TeamBrawl.LossCoins, v => Combat.TeamBrawl.LossCoins = (long)v);
+            Add("team.knockout_coins", 0, 200, true, () => Combat.TeamBrawl.KnockoutCoins, v => Combat.TeamBrawl.KnockoutCoins = (long)v);
+            Add("team.rescue_coins", 0, 200, true, () => Combat.TeamBrawl.RescueCoins, v => Combat.TeamBrawl.RescueCoins = (long)v);
+            Add("team.fight_seconds", 60, 600, false, () => Combat.TeamBrawl.FightSeconds, v => Combat.TeamBrawl.FightSeconds = (float)v);
             Add("melt.first_coins", 0, 1000, true, () => Combat.Meltdown.FirstCoins, v => Combat.Meltdown.FirstCoins = (long)v);
             Add("melt.second_coins", 0, 1000, true, () => Combat.Meltdown.SecondCoins, v => Combat.Meltdown.SecondCoins = (long)v);
             Add("melt.third_coins", 0, 1000, true, () => Combat.Meltdown.ThirdCoins, v => Combat.Meltdown.ThirdCoins = (long)v);

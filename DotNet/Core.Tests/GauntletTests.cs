@@ -166,6 +166,19 @@ namespace IronClash.Core.Tests
         }
 
         [Test]
+        public void A_save_with_negative_scores_is_put_right_without_throwing()
+        {
+            var s = new GauntletState { Week = Gauntlet.Week(Monday), BestScore = -40, BestAtStart = 7, AllTimeScore = -9, Score = -1, Runs = -2, Clears = -1 };
+            Assert.DoesNotThrow(() => Gauntlet.Clean(s, Monday));
+            Assert.That(s.BestScore, Is.Zero);
+            Assert.That(s.BestAtStart, Is.Zero);
+            Assert.That(s.AllTimeScore, Is.Zero);
+            Assert.That(s.Runs, Is.Zero);
+            Assert.That(s.Clears, Is.Zero);
+            Assert.That(Gauntlet.Clean(s, Monday), Is.Zero, "clean stays clean");
+        }
+
+        [Test]
         public void Gauntlet_fights_count_for_daily_missions()
         {
             Assert.That(DailyMissions.Counts(new MatchSummary { Mode = MatchMode.Gauntlet }));

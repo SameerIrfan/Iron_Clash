@@ -62,10 +62,13 @@ namespace IronClash.Client.Flow
             TrainingPanel.Create(transform, session);
             PracticeHelpers.Create(transform, session);
             CourseView.Create(transform, session);
+            GhostView.Create(transform, session);
             Showcase = Showcase.Create(transform, fx, cam.Cam);
             Battle.PauseRequested += Pause;
             Router.BackInBattle += Pause;
             Router.BackAtRoot += () => Router.Confirm(L.T("home.quit_confirm"), "home.quit", Application.Quit);
+            Account.Create(transform);
+            Ads.Create(transform);
             GameAudio.Music("music_menu");
             Router.Reset(new SplashScreen());
         }
@@ -93,19 +96,42 @@ namespace IronClash.Client.Flow
 
         // ---------- Skill trials (README 7j) ----------
 
-        /// <summary>The trials' dummy (the first robot, bare) and arena, the same for every player and every trial.</summary>
+        /// <summary>The trials' dummy (the first robot, bare), the same for every player and every trial.</summary>
         static string TrialDummy => GameData.Robots[0].Id;
 
         /// <summary>A skill trial with the selected robot: the dummy standing or striking back, the trial's targets set.</summary>
         public MatchSetup TrialSetup(TrialDef t)
         {
-            var setup = SetupFor(TrialDummy, new List<string>(), Arenas.All[0], BotDifficulty.Normal);
+            var setup = SetupFor(TrialDummy, new List<string>(), Arenas.ById(t.Arena), BotDifficulty.Normal);
             setup.Training = true;
             setup.Sparring = t.Sparring;
             setup.BestOf = 1;
             setup.Trial = t.Id;
             setup.TrialTargets = TrialTargets(t, setup);
+            if (t.Kind == TrialKind.Course && GameSettings.CourseGhost)
+            {
+                setup.Ghost = Trials.GhostOf(LocalPlayer.Data.Ghosts, t.Id, setup.PlayerRobot);
+                setup.GhostIsBest = setup.Ghost != null;
+                if (setup.Ghost == null)
+                {
+                    var (me, dummy) = TrialRobots(setup);
+                    setup.Ghost = Trials.PaceGhost(t, setup.Arena, me, dummy);
+                }
+            }
             return setup;
+        }
+
+        /// <summary>The two robots a trial's targets are worked out with: the player's at its best (a damaged robot is not made easier), and the dummy.</summary>
+        static (RobotLoadout me, RobotLoadout dummy) TrialRobots(MatchSetup setup)
+        {
+            var a = MatchSetup.Loadout(setup.PlayerRobot, setup.PlayerAddOns);
+            a.RobotLevel = a.PrimaryLevel = setup.PlayerLevel;
+            a.Condition = 1f;
+            a.Parts = setup.PlayerParts;
+            var b = MatchSetup.Loadout(setup.OpponentRobot, setup.OpponentAddOns);
+            b.RobotLevel = b.PrimaryLevel = setup.OpponentLevel;
+            b.Condition = setup.OpponentCondition;
+            return (a, b);
         }
 
         public void StartTrial(TrialDef t) => Versus(TrialSetup(t), MatchMode.Practice);
@@ -119,17 +145,11 @@ namespace IronClash.Client.Flow
         public int[] TrialTargets(TrialDef t, MatchSetup setup = null)
         {
             if (t.Targets != null) return Trials.TargetsFor(t, 0f);
-            setup ??= SetupFor(TrialDummy, new List<string>(), Arenas.All[0], BotDifficulty.Normal);
+            setup ??= SetupFor(TrialDummy, new List<string>(), Arenas.ById(t.Arena), BotDifficulty.Normal);
             string key = $"{t.Id}|{setup.PlayerRobot}|{setup.PlayerLevel}|{string.Join(",", setup.PlayerAddOns)}|{(setup.PlayerParts == null ? "" : string.Join(",", setup.PlayerParts.Select(f => f.Def == null ? "-" : f.Def.Id + f.Level)))}";
             if (!_trialPar.TryGetValue(key, out float par))
             {
-                var a = MatchSetup.Loadout(setup.PlayerRobot, setup.PlayerAddOns);
-                a.RobotLevel = a.PrimaryLevel = setup.PlayerLevel;
-                a.Condition = 1f; // the targets are for the robot at its best: a damaged robot is not made easier
-                a.Parts = setup.PlayerParts;
-                var b = MatchSetup.Loadout(setup.OpponentRobot, setup.OpponentAddOns);
-                b.RobotLevel = b.PrimaryLevel = setup.OpponentLevel;
-                b.Condition = setup.OpponentCondition;
+                var (a, b) = TrialRobots(setup);
                 _trialPar[key] = par = Trials.Par(t, setup.Arena, a, b);
             }
             return Trials.TargetsFor(t, par);
@@ -140,7 +160,7 @@ namespace IronClash.Client.Flow
         {
             _resultsShown = true;
             var run = Session.Trial;
-            LastTrial = LocalPlayer.RecordTrial(run.Def.Id, run.Score, run.Targets);
+            LastTrial = LocalPlayer.RecordTrial(run.Def.Id, run.Score, run.Targets, Session.Setup.PlayerRobot, Session.CourseRun);
             foreach (var (medal, reward) in LastTrial.NewMedals)
                 _news.Enqueue(L.T("trials.medal_toast", L.T("trials.medal." + medal.ToString().ToLowerInvariant()), L.T("trials.name." + run.Def.Id),
                     reward.Amount.ToString("N0"), Hub.CurrencyName(reward.Currency, reward.Amount)));
@@ -273,6 +293,33 @@ namespace IronClash.Client.Flow
             setup.OpponentLevel = titan.Robot.Level;
             setup.OpponentCondition = 1f;
             setup.OpponentPaintJob = null;
+            return setup;
+        }
+
+        /// <summary>
+        /// Team Brawl against bots: the player and two named rivals against three others, all built to the player's power, in
+        /// the Scrapheap. The other team is skilled as in a rumble, and so are the team-mates, but never Easy: they must be
+        /// worth having. No lasting damage.
+        /// </summary>
+        public MatchSetup TeamSetup()
+        {
+            int side = IronClash.Core.Combat.TeamBrawl.Side;
+            var setup = CrowdSetup(side * 2, IronClash.Core.Combat.Rumble.Scrapheap, false);
+            setup.Team = true;
+            for (int i = 0; i < side - 1; i++)
+            {
+                var mate = setup.Rumblers[i];
+                mate.Condition = 1f;
+                if (mate.Difficulty == BotDifficulty.Easy) mate.Difficulty = BotDifficulty.Normal;
+            }
+            // The Opponent fields describe the other team's first robot
+            var foe = setup.Rumblers[side - 1];
+            setup.OpponentRobot = foe.Robot;
+            setup.OpponentAddOns = foe.AddOns;
+            setup.OpponentLevel = foe.Level;
+            setup.OpponentCondition = foe.Condition;
+            setup.OpponentPaintJob = foe.Paint;
+            setup.Difficulty = foe.Difficulty;
             return setup;
         }
 
@@ -762,6 +809,7 @@ namespace IronClash.Client.Flow
             else if (LastMode == MatchMode.Hill) { if (ReadyForCompetitive()) Versus(HillSetup(), LastMode); }
             else if (LastMode == MatchMode.PushOut) { if (ReadyForCompetitive()) Versus(PushSetup(), LastMode); }
             else if (LastMode == MatchMode.Meltdown) { if (ReadyForCompetitive()) Versus(MeltdownSetup(), LastMode); }
+            else if (LastMode == MatchMode.TeamBrawl) { if (ReadyForCompetitive()) Versus(TeamSetup(), LastMode); }
             else if (LastMode == MatchMode.BossBrawl) { if (ReadyForCompetitive()) Versus(BossSetup(), LastMode); }
             else if (LastMode == MatchMode.Circuit)
             {
@@ -827,7 +875,7 @@ namespace IronClash.Client.Flow
         void Announce()
         {
             _announceIn -= Time.unscaledDeltaTime;
-            if (_announceIn > 0f || Router.Current is SplashScreen || Tutorial) return;
+            if (_announceIn > 0f || Router.Current is SplashScreen || Router.Current is VersusScreen || Router.Current is WelcomeScreen || Router.Current is AccountChoiceScreen || Tutorial) return; // (over the versus screen it would cover the fight's title, and on the account's the question)
             if (!_deviceChecked && Router.Current is HomeScreen && !AutoPlay.Requested) // autoplay photographs it on its own (-lowend)
             {
                 // Once, on a phone short of what the game needs: what it lacks and what to expect
@@ -954,7 +1002,9 @@ namespace IronClash.Client.Flow
                     }
                     _resultsShown = true;
                     ForgetRejoin();
-                    bool won = s.Winner == 0 && s.Reason != WinReason.Forfeit, draw = s.Reason == WinReason.Draw; // a Boss Brawl left while wrecked is a loss
+                    // As the banner and the results show it: an opponent who walked out of an online match lost it (a Boss Brawl
+                    // left while wrecked already goes to the crew's next robot, so it is a loss for the player)
+                    bool won = s.Winner == 0, draw = s.Reason == WinReason.Draw;
                     if (MatchSeries != null && Session.Online == null)
                     {
                         int sw = Series.Winner(MatchSeries);
@@ -1028,6 +1078,7 @@ namespace IronClash.Client.Flow
                     if (Tutorial) { FinishTutorial(); return; }
                     TrackEnd(won, draw);
                     LastXp = testDrive ? 0 : (int)MatchRewards.Xp(LastSetup?.Challenge != null && Session.Online == null ? MatchMode.QuickMatch : LastMode, won); // as RecordMatch counts it
+                    Ads.MatchDone(!testDrive && LastMode != MatchMode.Practice && LastMode != MatchMode.Friendly);
                     Router.ShowMenus();
                     Router.Push(new ResultsScreen());
                 }
